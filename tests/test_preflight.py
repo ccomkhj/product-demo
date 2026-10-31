@@ -24,7 +24,8 @@ def local(tmp_path, monkeypatch):
     def run(argv, **kwargs):
         assert kwargs["timeout"] == 10
         assert argv[1:] in (["-version"], ["--version"], ["-v", "?"], ["-hide_banner", "-filters"])
-        output = "Samantha  en_US  Voice" if argv[0] == "say" else " ... subtitles V->V subtitles"
+        outputs = {"say": "Samantha  en_US  Voice", "node": "v22.12.0"}
+        output = outputs.get(argv[0], " ... subtitles V->V subtitles")
         return subprocess.CompletedProcess(argv, 0, stdout=output, stderr="")
 
     monkeypatch.setattr(preflight.subprocess, "run", run)
@@ -67,6 +68,30 @@ def test_broken_executable(local, monkeypatch, failure):
     report = preflight.run_checks(local)
     assert check(report, "ffmpeg")["status"] == "fail"
     assert "private data" not in json.dumps(report)
+
+
+@pytest.mark.parametrize(
+    "version,status",
+    [("v20.19.0", "pass"), ("v22.12.1", "pass"), ("v24.0.0", "pass"), ("v22.11.0", "warning"),
+     ("v21.7.3", "warning"), ("v18.20.4", "warning")],
+)  # fmt: skip
+def test_node_must_run_the_browser_mcp(local, monkeypatch, version, status):
+    def run(argv, **kwargs):
+        output = version if argv[0] == "node" else "Samantha  en_US  Voice"
+        return subprocess.CompletedProcess(argv, 0, stdout=output, stderr="")
+
+    monkeypatch.setattr(preflight.subprocess, "run", run)
+    node = check(preflight.run_checks(local), "node")
+    assert node["status"] == status
+    assert status == "pass" or "Node 20.19+ or 22.12+" in node["remedy"]
+
+
+def test_missing_node_warns(local, monkeypatch):
+    monkeypatch.setattr(
+        preflight.shutil, "which", lambda name, **kw: None if name == "node" else "/bin/" + name
+    )
+    report = preflight.run_checks(local)
+    assert report["ready"] and check(report, "node")["status"] == "warning"
 
 
 def test_unwritable_output(local, monkeypatch):
