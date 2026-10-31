@@ -1,6 +1,6 @@
 ---
 name: run
-description: Narrated product-demo video from a short interview, recorded live in the Chrome DevTools MCP browser with a visible cursor, clicks and key presses, voiced and subtitled. Use when the user wants a product demo, walkthrough or screen-recorded tour of a web app, or wants to re-narrate or re-compose an existing demo folder, or to configure its voice, presenter or subtitles.
+description: Narrated product-demo video of a web app being used (clicks, typing, navigation), planned in a short interview and recorded live in the Chrome DevTools MCP browser with a visible cursor, clicks and key presses, voiced and subtitled; not for static HTML learning pages. Use when the user wants a product demo, walkthrough or screen-recorded tour of a web app, or wants to re-narrate or re-compose an existing demo folder, or to configure its voice, presenter or subtitles.
 argument-hint: "[--configure] <what to demo>"
 ---
 
