@@ -1010,3 +1010,25 @@ def test_a_desktop_scene_composes_the_same_beside_a_phone_scene(tmp_path):
 
     assert all(result.returncode == 0 for result in results), results
     assert frame_hashes(default_out(mixed), 90) == frame_hashes(default_out(alone), 90)
+
+
+def test_subtitles_sit_on_a_translucent_backing_so_page_text_does_not_show_through():
+    svg, _ = cue_svg("Two cases from practice.", 1920, 1080)
+    style = " ".join(subtitles_burn_cmd("v.mp4", "s.srt", "o.mp4"))
+
+    assert "<rect" in svg and 'fill-opacity="0.65"' in svg
+    assert "BorderStyle=3" in style and "OutlineColour=&H59000000" in style
+
+
+def test_the_backing_fits_the_widest_line_not_the_frame():
+    svg, _ = cue_svg("Short.", 1920, 1080)
+
+    width = float(svg.split("<rect")[1].split('width="')[1].split('"')[0])
+    assert 100 < width < 400
+
+
+def test_the_libass_band_reaches_the_top_of_the_cue_backing():
+    from compose import LIBASS_FONT, LIBASS_HEIGHT, LIBASS_MARGIN_V, _libass_band
+
+    one_line = (LIBASS_MARGIN_V + LIBASS_FONT * 1.25) * 1080 / LIBASS_HEIGHT
+    assert _libass_band("Short.", 1920, 1080, 0) > one_line + 1
