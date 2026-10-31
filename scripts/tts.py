@@ -3,11 +3,12 @@
 
 Usage:
     uv run python scripts/tts.py demos/<slug>/demo.json [--backend say|kokoro|openai|elevenlabs|qwen3]
-                           [--out-dir DIR]
+                           [--out-dir DIR] [--scenes ID,ID]
 
 Writes <out-dir>/<scene-id>.wav (48 kHz, mono, 16-bit PCM) for every scene and
 <out-dir>/durations.json mapping scene id -> seconds, in spec order. The default
-out-dir is the `audio/` folder next to the demo spec.
+out-dir is the `audio/` folder next to the demo spec. `--scenes` redoes only those scenes
+and keeps the others' WAVs and durations.
 
 Backends: `say` (macOS), `kokoro` (the free, local Kokoro-82M model, needs uv),
 `openai` (gpt-4o-mini-tts, needs OPENAI_API_KEY) and `elevenlabs` (needs
@@ -298,9 +299,10 @@ def choose_backend(flag, spec, env):
     return next((name for name in PREFERRED if BACKENDS[name].available(env)), "say")
 
 
-def generate(spec, backend, out_dir, env, transport=urllib_transport, spec_dir=None):
+def generate(spec, backend, out_dir, env, transport=urllib_transport, spec_dir=None, only=None):
     """Write one normalised WAV per scene and durations.json; return the durations."""
     chosen = BACKENDS[backend]
+    durations = _kept_durations(spec, out_dir, only)
     if chosen.api_key and not (env.get(chosen.api_key) or "").strip():
         raise TtsError(
             f"{chosen.api_key} is not set; the {backend} backend needs it "
@@ -317,16 +319,36 @@ def generate(spec, backend, out_dir, env, transport=urllib_transport, spec_dir=N
     scenes = [
         {**scene, "narration": spoken(scene["narration"], spec.get("voice"))}
         for scene in spec["scenes"]
+        if only is None or scene["id"] in only
     ]
     out_dir.mkdir(parents=True, exist_ok=True)
-    durations = {}
     with tempfile.TemporaryDirectory(prefix="tts-") as tmp:
         for scene_id, raw in chosen.synthesize(scenes, config, Path(tmp), env, transport):
             wav = out_dir / f"{scene_id}.wav"
             normalise_to_wav(raw, wav, config.get("speed", 1))
             durations[scene_id] = round(measure_seconds(wav), 3)
+    durations = {scene["id"]: durations[scene["id"]] for scene in spec["scenes"]}
     demo_paths.durations(out_dir).write_text(json.dumps(durations, indent=2) + "\n")
     return durations
+
+
+def _kept_durations(spec, out_dir, only):
+    """So redoing one misread scene costs one synthesis, not the whole demo's."""
+    if only is None:
+        return {}
+    ids = [scene["id"] for scene in spec["scenes"]]
+    unknown = [scene_id for scene_id in only if scene_id not in ids]
+    if unknown:
+        raise TtsError(f"unknown scene {unknown[0]!r} (scenes: {', '.join(ids)})")
+    path = demo_paths.durations(out_dir)
+    try:
+        kept = json.loads(path.read_text())
+    except (OSError, ValueError) as exc:
+        raise TtsError(f"--scenes needs the earlier {path}: {exc}") from exc
+    missing = [scene_id for scene_id in ids if scene_id not in only and scene_id not in kept]
+    if missing:
+        raise TtsError(f"{path} has no duration for {missing[0]!r}; synthesize it too")
+    return {scene_id: kept[scene_id] for scene_id in ids if scene_id not in only}
 
 
 def normalise_to_wav(source, target, speed=1):
@@ -380,13 +402,23 @@ def main(argv=None):
         type=Path,
         help="where to write WAVs and durations.json (default: <spec dir>/audio)",
     )
+    parser.add_argument(
+        "--scenes",
+        type=lambda value: [part.strip() for part in value.split(",") if part.strip()],
+        help="comma-separated scene ids to resynthesize; the others keep their audio",
+    )
     args = parser.parse_args(argv)
     try:
         spec = load_spec(args.spec)
         backend = choose_backend(args.backend, spec, os.environ)
         out_dir = args.out_dir or demo_paths.audio_dir(args.spec.parent)
         durations = generate(
-            spec, backend, out_dir, os.environ, spec_dir=args.spec.resolve().parent
+            spec,
+            backend,
+            out_dir,
+            os.environ,
+            spec_dir=args.spec.resolve().parent,
+            only=args.scenes,
         )
     except (SpecError, TtsError, ValueError, OSError) as exc:
         print(f"tts: error: {exc}", file=sys.stderr)
