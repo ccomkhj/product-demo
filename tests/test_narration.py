@@ -52,3 +52,37 @@ def test_a_phrase_not_in_the_narration_names_its_index():
 def test_a_phrase_must_be_non_empty_text(phrase):
     with pytest.raises(PhraseError, match="must be a phrase"):
         Narration("Click Save.").phrase_shares([phrase])
+
+
+LONG = (
+    "The expected cost is the classifier, plus the cheap pass, plus p times the escalation "
+    "cost: everyone pays the first two, only the escalating fraction pays the third."
+)
+
+
+def test_a_long_sentence_is_cut_at_a_clause_into_cues_of_two_lines_at_most():
+    from narration import MAX_CUE_CHARS
+
+    cues = Narration(LONG).cue_shares()
+
+    texts = [text for _, _, text in cues]
+    assert len(texts) >= 2
+    assert all(len(text) <= MAX_CUE_CHARS for text in texts)
+    assert " ".join(texts) == LONG
+    assert texts[0].endswith((",", ":"))  # cut after punctuation, not mid-clause
+    assert cues[0][0] == 0 and cues[-1][1] == pytest.approx(1)
+    assert all(a[1] == pytest.approx(b[0]) for a, b in zip(cues, cues[1:]))
+
+
+def test_a_long_clause_without_punctuation_is_cut_between_words():
+    from narration import MAX_CUE_CHARS
+
+    words = " ".join(["word"] * 40) + "."
+    texts = [text for _, _, text in Narration(words).cue_shares()]
+
+    assert all(len(text) <= MAX_CUE_CHARS for text in texts)
+    assert " ".join(texts) == words
+
+
+def test_a_short_sentence_stays_one_cue():
+    assert [t for _, _, t in Narration("Short and sweet.").cue_shares()] == ["Short and sweet."]

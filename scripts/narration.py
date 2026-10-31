@@ -54,6 +54,10 @@ ABBREVIATIONS = frozenset(
 _BOUNDARY = re.compile(r"[.!?]+[\"')\]]*\s+")
 
 
+MAX_CUE_CHARS = 90  # two subtitle lines at 1080p beside the presenter bubble
+CLAUSE_ENDS = (",", ":", ";", "—")
+
+
 class PhraseError(ValueError):
     """A phrase that can't be placed in the narration; ``index`` is its place in the list."""
 
@@ -76,12 +80,15 @@ class Narration:
         self._chars = sum(len(sentence) for _, sentence in spans)
 
     def cue_shares(self):
-        """One (start, end, sentence) per sentence, start and end as shares of the audio."""
+        """Cue timing as shares of the audio, so subtitles follow any voice's pace."""
         cues, done = [], 0
         for _, sentence in self._spans:
-            start = done / self._chars
-            done += len(sentence)
-            cues.append((start, done / self._chars, sentence))
+            pieces = _cue_pieces(sentence)
+            weight = len(sentence) / sum(len(piece) for piece in pieces)
+            for piece in pieces:
+                start = done / self._chars
+                done += len(piece) * weight
+                cues.append((start, done / self._chars, piece))
         return tuple(cues)
 
     def phrase_shares(self, phrases):
@@ -126,6 +133,18 @@ def spoken(narration, voice):
     keys = sorted(pronounce, key=len, reverse=True)
     pattern = r"(?<!\w)(?:" + "|".join(map(re.escape, keys)) + r")(?!\w)"
     return re.sub(pattern, lambda m: pronounce[m[0]], narration)
+
+
+def _cue_pieces(text):
+    """A taller cue rises over the clear zone and hides the highlight it is talking about."""
+    words = text.split(" ")
+    if len(text) <= MAX_CUE_CHARS or len(words) == 1:
+        return [text]
+    cuts = range(1, len(words))
+    clauses = [i for i in cuts if words[i - 1].endswith(CLAUSE_ENDS)]
+    middle = len(text) / 2
+    cut = min(clauses or cuts, key=lambda i: abs(len(" ".join(words[:i])) - middle))
+    return _cue_pieces(" ".join(words[:cut])) + _cue_pieces(" ".join(words[cut:]))
 
 
 def _split_sentences(text):
