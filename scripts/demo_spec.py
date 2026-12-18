@@ -69,6 +69,8 @@ def validate_spec(spec):
         _validate_checks(scene, where)
         _check_device(scene.setdefault("device", default_device), f"{where}: device")
         scene_id = scene.get("id")
+        if scene_id is not None and not isinstance(scene_id, str):
+            raise SpecError(f"{where}: id must be a string, got {scene_id!r}")
         if not scene_id:
             raise SpecError(f"{where}: missing id")
         if scene_id in seen_ids:
@@ -82,7 +84,10 @@ def validate_spec(spec):
         url = scene.get("url")
         if not _non_empty(url):
             raise SpecError(f"{where}: missing url")
-        for position, action in enumerate(scene.get("actions", []), start=1):
+        actions = scene.get("actions", [])
+        if not isinstance(actions, list):
+            raise SpecError(f"{where}: actions must be a list, got {actions!r}")
+        for position, action in enumerate(actions, start=1):
             if not isinstance(action, dict):
                 raise SpecError(
                     f"{where}, action {position}: must be a JSON object, got {action!r}"
@@ -97,7 +102,7 @@ def validate_spec(spec):
                 _validate_upload(action, f"{where}, action {position}")
         anchored = [
             (number, action["at"])
-            for number, action in enumerate(scene.get("actions", []), start=1)
+            for number, action in enumerate(actions, start=1)
             if "at" in action
         ]
         try:
@@ -210,7 +215,7 @@ def _validate_checks(scene, where):
 
 def _describe(index, scene):
     label = f"scene {index}"
-    if scene.get("id"):
+    if _non_empty(scene.get("id")):
         label += f" '{scene['id']}'"
     if scene.get("title"):
         label += f" ({scene['title']})"
