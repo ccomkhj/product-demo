@@ -57,9 +57,11 @@ def test_spec_without_scenes_is_rejected(scenes):
         validate_spec(make_spec(scenes=scenes))
 
 
-def test_scene_without_id_is_rejected_naming_the_scene():
+@pytest.mark.parametrize("id_field", [{}, {"id": None}, {"id": ""}])
+def test_scene_without_id_is_rejected_naming_the_scene(id_field):
     spec = make_spec()
     del spec["scenes"][1]["id"]
+    spec["scenes"][1].update(id_field)
 
     with pytest.raises(SpecError) as excinfo:
         validate_spec(spec)
@@ -82,7 +84,7 @@ def test_duplicate_scene_id_is_rejected_naming_the_id():
     assert "scene 2" in message
 
 
-@pytest.mark.parametrize("scene_id", [["details"], {"slug": "details"}, 7, True])
+@pytest.mark.parametrize("scene_id", [["details"], {"slug": "details"}, [], {}, 7, 0, True, False])
 def test_scene_id_that_is_not_a_string_is_rejected_naming_the_scene(scene_id):
     spec = make_spec()
     spec["scenes"][1]["id"] = scene_id

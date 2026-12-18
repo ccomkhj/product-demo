@@ -69,10 +69,10 @@ def validate_spec(spec):
         _validate_checks(scene, where)
         _check_device(scene.setdefault("device", default_device), f"{where}: device")
         scene_id = scene.get("id")
+        if scene_id is not None and not isinstance(scene_id, str):
+            raise SpecError(f"{where}: id must be a string, got {scene_id!r}")
         if not scene_id:
             raise SpecError(f"{where}: missing id")
-        if not isinstance(scene_id, str):
-            raise SpecError(f"{where}: id must be a string, got {scene_id!r}")
         if scene_id in seen_ids:
             raise SpecError(
                 f"{where}: duplicate id '{scene_id}' (already used by scene {seen_ids[scene_id]})"
