@@ -1058,3 +1058,260 @@ def test_music_plays_under_both_cards_and_clicks_shift_with_the_title_card():
     assert [step.op for step in result.steps] == ["cards", "click_sounds", "music"]
     assert result.steps[2].params["total_s"] == pytest.approx(SOURCE_S + 5)
     assert result.steps[1].params["times"] == (6.6, 10.1)
+
+
+# --- redact and zoom -------------------------------------------------------------------
+
+
+def solid(start=None, end=None, box=(100, 100, 200, 100), **more):
+    entry = {"box": list(box), "style": "solid", **more}
+    entry.update({key: t for key, t in (("start", start), ("end", end)) if t is not None})
+    return entry
+
+
+def zoom(start, end, box=(640, 0, 640, 360)):
+    return {"box": list(box), "start": start, "end": end}
+
+
+def step_of(result, op):
+    return next(step for step in result.steps if step.op == op)
+
+
+@pytest.mark.parametrize(
+    "recipe, message",
+    [
+        ({"redact": {"box": [0, 0, 10, 10]}}, "redact must be a list"),
+        ({"redact": [{"start": 1}]}, r"redact\[0\] needs 'box'"),
+        ({"redact": [{"box": [0, 0, 10, 10], "style": "pixelate"}]}, "style must be one of blur"),
+        ({"redact": [{"box": [0, 0, 10, 10], "fade": 1}]}, r"unknown key 'fade' in redact\[0\]"),
+        ({"redact": [{"box": [0, 0, 0, 10]}]}, r"redact\[0\].box must be \[x, y, w, h\]"),
+        ({"redact": [{"box": [0, 0, 10]}]}, r"redact\[0\].box must be \[x, y, w, h\]"),
+        ({"redact": [{"box": [0.5, 0, 10, 10]}]}, r"redact\[0\].box must be .*whole"),
+        ({"redact": [{"box": [True, 0, 10, 10]}]}, r"redact\[0\].box must be"),
+        ({"redact": [{"box": [-1, 0, 10, 10]}]}, r"redact\[0\].box must be .*x and y >= 0"),
+        (
+            {"redact": [{"box": [1200, 700, 100, 100]}]},
+            r"redact\[0\].box \[1200, 700, 100, 100\] is outside the 1280x720 video",
+        ),
+        ({"redact": [solid(3, 2)]}, r"redact\[0\].end must be after redact\[0\].start"),
+        ({"redact": [solid(2, 2)]}, r"redact\[0\].end must be after"),
+        ({"redact": [solid(color="pink")]}, r"redact\[0\].color must be a hex colour"),
+        (
+            {"redact": [{"box": [0, 0, 10, 10], "color": "#fff"}]},
+            r"redact\[0\].color is for style solid only",
+        ),
+        ({"redact": [solid("1s")]}, r"redact\[0\].start must be seconds"),
+        ({"redact": [solid(end=13)]}, r"redact\[0\].end is past the end"),
+        ({"zoom": zoom(2, 4)}, "zoom must be a list"),
+        ({"zoom": [{"box": [0, 0, 640, 360], "start": 2}]}, r"zoom\[0\] needs 'end'"),
+        ({"zoom": [{**zoom(2, 4), "ease": 1}]}, r"unknown key 'ease' in zoom\[0\]"),
+        ({"zoom": [zoom(2, 4, box=(0, 0, 640))]}, r"zoom\[0\].box must be \[x, y, w, h\]"),
+        ({"zoom": [zoom(2, 4, box=(800, 400, 640, 360))]}, r"zoom\[0\].box .* is outside"),
+        (
+            {"zoom": [zoom(2, 4, box=(0, 0, 300, 400))]},
+            r"zoom\[0\].box must be at least a quarter of the 1280x720 video's width and "
+            r"height \(320x180\), got 300x400",
+        ),
+        ({"zoom": [zoom(2, 4, box=(0, 0, 400, 170))]}, r"zoom\[0\].box must be at least a"),
+        ({"zoom": [zoom(2, 2.5)]}, r"zoom\[0\] must last at least 1 s in the output"),
+        ({"speed": 2, "zoom": [zoom(2, 3.5)]}, r"zoom\[0\] must last at least 1 s in the output"),
+        ({"zoom": [zoom(4, 2)]}, r"zoom\[0\] must last at least 1 s"),
+        ({"zoom": [zoom(5, 7), zoom(2, 6)]}, r"zoom\[1\] and zoom\[0\] overlap"),
+        (
+            {"trim": {"cuts": [{"from": 3, "to": 5}]}, "zoom": [zoom(2, 4)]},
+            r"zoom\[0\].end: 4.000s is inside a cut",
+        ),
+    ],
+)
+def test_bad_redact_and_zoom_entries_name_their_key(recipe, message):
+    with pytest.raises(RecipeError, match=message):
+        overlay_plan(recipe)
+
+
+def test_redact_and_zoom_need_the_video_size():
+    with pytest.raises(RecipeError, match="redact needs the video's size"):
+        plan({"redact": [solid()]})
+    with pytest.raises(RecipeError, match="zoom needs the video's size"):
+        plan({"zoom": [zoom(2, 4)]})
+
+
+def test_redact_runs_before_callouts_and_zoom_after_them_before_the_watermark():
+    result = overlay_plan(
+        {
+            "progress_bar": {},
+            "watermark": {"text": "x"},
+            "zoom": [zoom(2, 4)],
+            "callouts": [label(1.0, 2.0)],
+            "redact": [solid()],
+            "speed": 1.5,
+        }
+    )
+
+    assert [step.op for step in result.steps] == [
+        "speed",
+        "redact",
+        "callouts",
+        "zoom",
+        "watermark",
+        "progress_bar",
+    ]
+
+
+def test_a_redact_window_snaps_outward_to_whole_frames():
+    result = overlay_plan({"redact": [solid(1.0, 2.0), solid(1.01, 1.99)]})
+
+    assert step_of(result, "redact").line == "redact\t2\tsolid 1.000s-2.000s, solid 1.000s-2.000s"
+    # half a frame earlier: the frame at 1.000s is in, the one at 2.000s is out
+    assert "enable='gte(t,0.9833)*lt(t,1.9833)'" in graph_of(step_of(result, "redact"))
+
+
+def test_a_redact_window_reaching_either_end_of_the_demo_has_no_bound_there():
+    result = overlay_plan(
+        {
+            "trim": {"start": 1.0},
+            "redact": [{"box": [0, 0, 10, 10]}, solid(end=2.0), solid(start=1.0, end=12.0)],
+        }
+    )
+    step = step_of(result, "redact")
+
+    assert step.line == "redact\t3\tblur whole video, solid 0.000s-1.000s, solid whole video"
+    graph = graph_of(step)
+    assert "enable='lt(t,0.9833)'" in graph
+    assert graph.count("enable=") == 1
+
+
+def test_redact_windows_go_through_cuts_and_a_wholly_cut_one_is_dropped_with_a_warning():
+    result = overlay_plan(
+        {
+            "trim": {"cuts": [{"from": 1.0, "to": 2.0}]},
+            "redact": [solid(3, 4), solid(0.5, 1.5), solid(1.2, 1.8)],
+        },
+        cues=(),
+    )
+
+    assert step_of(result, "redact").line == "redact\t2\tsolid 2.000s-3.000s, solid 0.500s-1.000s"
+    assert result.warnings == ("redact[2] is entirely inside a cut, so it is dropped",)
+
+
+def test_a_redact_wholly_inside_a_cut_still_warns_but_runs_nothing():
+    result = overlay_plan(
+        {"trim": {"cuts": [{"from": 1.0, "to": 2.0}]}, "redact": [solid(1, 2)]}, cues=()
+    )
+
+    assert [step.op for step in result.steps] == ["trim"]
+    assert result.warnings == ("redact[0] is entirely inside a cut, so it is dropped",)
+
+
+def test_redact_through_speed_gains_a_frame_each_side():
+    result = overlay_plan({"speed": 2.0, "redact": [solid(2, 4)]})
+
+    # source 2-4 s is output 1-2 s, one frame wider each side
+    assert step_of(result, "redact").line == "redact\t1\tsolid 0.967s-2.033s"
+
+
+def test_redact_after_a_title_card_is_timed_on_the_demo_and_reported_in_output_time():
+    result = overlay_plan({"cards": {"title": {"seconds": 2}}, "redact": [solid(1, 2)]}, demo=DEMO)
+    step = step_of(result, "redact")
+
+    assert step.line == "redact\t1\tsolid 3.000s-4.000s"
+    assert "enable='gte(t,0.9833)*lt(t,1.9833)'" in graph_of(step)
+
+
+def test_redact_blurs_only_the_box_or_fills_it_and_copies_the_audio():
+    step = step_of(
+        overlay_plan(
+            {"redact": [{"box": [10, 20, 30, 40]}, solid(box=(1, 2, 3, 4), color="#f0a"), solid()]}
+        ),
+        "redact",
+    )
+    graph = graph_of(step)
+
+    assert "crop=30:40:10:20:exact=1,gblur=sigma=16" in graph
+    assert "overlay=x=10:y=20" in graph
+    assert "drawbox=x=1:y=2:w=3:h=4:color=0xff00aa:t=fill" in graph
+    assert "drawbox=x=100:y=100:w=200:h=100:color=0x000000:t=fill" in graph
+    args = step.cmd("in.mp4", "out.mp4")
+    assert args[args.index("-c:a") + 1] == "copy"
+
+
+def test_the_blur_grows_with_a_larger_frame():
+    big = build_post_plan(
+        {"redact": [{"box": [0, 0, 10, 10]}]}, SOURCE_S, CUES, EDIT_MAP, frame=(1920, 1080)
+    )
+
+    assert "gblur=sigma=22" in graph_of(big.steps[0])
+
+
+def test_redact_does_not_warn_about_subtitles_or_the_bubble():
+    low = solid(box=(0, 600, 1280, 120))
+
+    assert overlay_plan({"redact": [low]}, bubble=("bottom-left", 0.2)).warnings == ()
+
+
+@pytest.mark.parametrize(
+    "box, view, factor",
+    [
+        ((640, 0, 640, 360), (640, 0, 640, 360), "2.0x"),
+        # taller than the frame's shape: widened about its centre
+        ((800, 40, 320, 280), (711.11, 40, 497.78, 280), "2.6x"),
+        # at the frame's edge: shifted back inside
+        ((960, 0, 320, 360), (640, 0, 640, 360), "2.0x"),
+        ((0, 0, 1280, 720), (0, 0, 1280, 720), "1.0x"),
+    ],
+)
+def test_the_zoom_view_has_the_frames_shape_holds_the_box_and_stays_inside(box, view, factor):
+    step = step_of(overlay_plan({"zoom": [zoom(2, 4, box=box)]}), "zoom")
+
+    [placed] = step.params["zooms"]
+    assert placed.view == pytest.approx(view, abs=0.01)
+    assert step.line == f"zoom\t1\t{factor} 2.000s-4.000s"
+
+
+def test_zoom_windows_go_through_cuts_speed_and_a_title_card():
+    result = overlay_plan(
+        {
+            "trim": {"cuts": [{"from": 1.0, "to": 2.0}]},
+            "speed": 2.0,
+            "cards": {"title": {"seconds": 2}},
+            "zoom": [zoom(4, 8)],
+        },
+        demo=DEMO,
+    )
+    step = step_of(result, "zoom")
+
+    assert step.line == "zoom\t1\t2.0x 3.500s-5.500s"
+    assert "enable='between(t,1.5000,3.5000)'" in graph_of(step)
+
+
+def test_zoom_windows_may_touch_and_ease_over_four_tenths_of_a_second():
+    step = step_of(overlay_plan({"zoom": [zoom(4, 6), zoom(2, 4)]}), "zoom")
+    graph = graph_of(step)
+
+    assert step.line == "zoom\t2\t2.0x 4.000s-6.000s, 2.0x 2.000s-4.000s"
+    assert "between(t,4.0000,6.0000)+between(t,2.0000,4.0000)" in graph
+    assert "(t-2.0000)/0.4" in graph and "(4.0000-t)/0.4" in graph
+    args = step.cmd("in.mp4", "out.mp4")
+    assert args[args.index("-c:a") + 1] == "copy"
+
+
+def test_a_zoom_over_burned_in_subtitles_while_a_cue_shows_warns():
+    result = overlay_plan({"zoom": [zoom(2, 4)]})
+
+    assert result.warnings == (
+        "zoom[0] zooms the burned-in subtitles at 2.000s-4.000s, so they are cropped or "
+        "enlarged; re-compose with --no-burn-subs to keep them readable",
+    )
+    assert overlay_plan({"zoom": [zoom(2, 4)]}, cues=()).warnings == ()
+    clean = replace(EDIT_MAP, subtitles_burned=False)
+    assert overlay_plan({"zoom": [zoom(2, 4)]}, edit_map=clean).warnings == ()
+    assert overlay_plan({"zoom": [zoom(2, 4, box=(0, 0, 1280, 720))]}).warnings == ()
+
+
+def test_a_zoom_view_over_the_presenter_bubble_warns():
+    clean = replace(EDIT_MAP, subtitles_burned=False)
+    bubble = ("bottom-left", 0.2)
+
+    assert overlay_plan(
+        {"zoom": [zoom(2, 4, box=(0, 360, 640, 360))]}, edit_map=clean, bubble=bubble
+    ).warnings == ("zoom[0] overlaps the presenter bubble (bottom-left)",)
+    assert overlay_plan({"zoom": [zoom(2, 4)]}, edit_map=clean, bubble=bubble).warnings == ()
