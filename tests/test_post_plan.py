@@ -216,8 +216,9 @@ def test_trim_step_cuts_video_and_audio_with_fades_at_every_cut():
 
     args = step.cmd("in.mp4", "out.mp4")
     graph = args[args.index("-filter_complex") + 1]
-    assert "[0:v]trim=start=1.000:end=5.000,setpts=PTS-STARTPTS[v0]" in graph
-    assert "[0:v]trim=start=6.000:end=12.000,setpts=PTS-STARTPTS[v1]" in graph
+    # the picture is cut half a frame early, so each frame falls clearly on one side
+    assert "[0:v]trim=start=0.9833:end=4.9833,setpts=PTS-STARTPTS[v0]" in graph
+    assert "[0:v]trim=start=5.9833:end=11.9833,setpts=PTS-STARTPTS[v1]" in graph
     # fades at both ends of the first range, only at the start of the last (source end)
     assert (
         "[0:a]atrim=start=1.000:end=5.000,asetpts=PTS-STARTPTS,"

@@ -1364,7 +1364,11 @@ def trim_cmd(src, out, kept, source_s):
             fades.append(
                 f"afade=t=out:st={end - start - _fade(start, end):.3f}:d={_fade(start, end):.3f}"
             )
-        chain.append(f"[0:v]trim=start={start:.3f}:end={end:.3f},setpts=PTS-STARTPTS[v{index}]")
+        # half a frame early, so rounding the times never moves a frame across a cut
+        chain.append(
+            f"[0:v]trim=start={max(start - 0.5 / FPS, 0):.4f}:end={end - 0.5 / FPS:.4f},"
+            f"setpts=PTS-STARTPTS[v{index}]"
+        )
         chain.append(
             f"[0:a]atrim=start={start:.3f}:end={end:.3f},asetpts=PTS-STARTPTS"
             f"{''.join(',' + fade for fade in fades)}[a{index}]"
