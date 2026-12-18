@@ -457,8 +457,8 @@ def test_overlays_run_after_speed_and_before_exports():
 
     assert [step.op for step in result.steps] == [
         "speed",
-        "watermark",
         "callouts",
+        "watermark",
         "progress_bar",
         "contact_sheet",
     ]
