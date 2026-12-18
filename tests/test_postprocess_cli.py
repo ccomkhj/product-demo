@@ -683,3 +683,23 @@ def test_zoom_fills_the_frame_with_the_box_and_leaves_the_watermark_in_place(tmp
     for at_s in (1.6, 4.4):
         assert is_colour(pixel(out, at_s, 50, 40), RED)
     assert float(probe(out)["format"]["duration"]) == pytest.approx(SOURCE_S, abs=0.05)
+
+
+@needs_ffmpeg
+def test_trim_keeps_exactly_the_planned_frames_so_a_redaction_never_starts_late(tmp_path):
+    # frame n of the source is n + 1 white columns wide
+    counter = f"color=c=black:s=320x240:r=30:d={SOURCE_S},format=gray,geq=lum='255*lt(X,N+1)'"
+    cuts = [{"from": 32 / 30, "to": 62 / 30}, {"from": 94 / 30, "to": 101 / 30}]
+    demo = make_demo(tmp_path, {"trim": {"start": 2 / 30, "cuts": cuts}}, picture=counter)
+
+    result = run_post(demo / "post.json")
+
+    assert result.returncode == 0, result.stderr
+    rows = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(demo / "smoke-post.mp4"), "-vf", "scale=320:1:flags=area",
+         "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+        capture_output=True,
+        check=True,
+    ).stdout  # fmt: skip
+    shown = [sum(b > 128 for b in rows[i : i + 320]) - 1 for i in range(0, len(rows), 320)]
+    assert shown == [*range(2, 32), *range(62, 94), *range(101, 180)]
