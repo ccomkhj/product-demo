@@ -82,6 +82,40 @@ def test_duplicate_scene_id_is_rejected_naming_the_id():
     assert "scene 2" in message
 
 
+@pytest.mark.parametrize("scene_id", [["details"], {"slug": "details"}, 7, True])
+def test_scene_id_that_is_not_a_string_is_rejected_naming_the_scene(scene_id):
+    spec = make_spec()
+    spec["scenes"][1]["id"] = scene_id
+
+    with pytest.raises(SpecError) as excinfo:
+        validate_spec(spec)
+
+    message = str(excinfo.value)
+    assert "id must be a string" in message
+    assert "scene 2" in message
+    assert "Details" in message
+
+
+@pytest.mark.parametrize("actions", [3, True, None, "click", {"type": "click"}])
+def test_actions_that_are_not_a_list_are_rejected_naming_the_scene(actions):
+    spec = make_spec()
+    spec["scenes"][1]["actions"] = actions
+
+    with pytest.raises(SpecError) as excinfo:
+        validate_spec(spec)
+
+    message = str(excinfo.value)
+    assert "actions must be a list" in message
+    assert "'details'" in message
+
+
+def test_scene_without_actions_is_accepted():
+    spec = make_spec()
+    del spec["scenes"][1]["actions"]
+
+    validate_spec(spec)
+
+
 def test_unknown_action_type_is_rejected_naming_the_scene_and_type():
     spec = make_spec()
     spec["scenes"][0]["actions"].append({"type": "hover", "target": "logo"})
