@@ -11,9 +11,11 @@ Every time in the recipe is seconds in the source video, or a scene anchor
 resolved through the edit map.
 
 Adding an operation: a validator in ``VALIDATORS`` (or ``EXPORT_VALIDATORS``) and a step
-builder in its ``STEPS`` slot; a video step names its command builder (``Step.builder``),
-any other step needs a runner in postprocess.py. The SVGs it draws (cards, callouts, watermark text, contact
-sheet) live in post_draw.py; .srt reading and writing in subtitles.py.
+builder in its ``STEPS`` slot, returning a Step, None (off) or Skipped (nothing to run, but
+warnings); a video step names its command builder (``Step.builder``), any other step needs
+a runner in postprocess.py. Redact and zoom are plain video steps built here. The SVGs it
+draws (cards, callouts, watermark text, contact sheet) live in post_draw.py; .srt reading
+and writing in subtitles.py.
 """
 
 import math
@@ -49,6 +51,13 @@ WATERMARK_SIZE, WATERMARK_OPACITY = 0.06, 0.8  # share of the video's height; 0-
 MIN_WATERMARK, MAX_WATERMARK = 0.02, 0.3
 CALLOUT_TYPES = ("arrow", "text")
 CALLOUT_FADE_S = 0.25
+REDACT_STYLES = ("blur", "solid")
+REDACT_COLOR = "#000000"
+# Blur sigma: at least BLUR_SIGMA px, BLUR_SHARE of the frame's height on larger frames,
+# so detail of 4 px (small UI text) is gone (decisions.md).
+BLUR_SIGMA, BLUR_SHARE = 16, 0.02
+ZOOM_KEYS = ("box", "start", "end")
+ZOOM_EASE_S, MIN_ZOOM_S, MAX_ZOOM = 0.4, 1.0, 4  # output seconds; zoom factor
 SUBTITLE_BAND = 0.2  # burned-in subtitles sit in the bottom 20% of the frame
 AUDIO_FORMAT = "aformat=sample_rates=48000:channel_layouts=stereo"
 CARD_KEYS = {"title": ("title", "subtitle", "logo"), "closing": ("text", "url")}
@@ -124,6 +133,33 @@ class Layer:
     start_s: float | None = None
     end_s: float | None = None
     fade_s: float = 0.0
+
+
+@dataclass(frozen=True)
+class Redaction:
+    """One hidden box, placed and snapped by the plan so redact_cmd only draws it."""
+
+    box: tuple  # (x, y, w, h) in source pixels
+    style: str  # one of REDACT_STYLES
+    color: str  # the fill of a solid one
+    start_s: float | None  # seconds of the video the step reads; None: no bound that side
+    end_s: float | None
+
+
+@dataclass(frozen=True)
+class Zoom:
+    """One zoom window, placed by the plan so zoom_cmd only eases into it."""
+
+    view: tuple  # (x, y, w, h): the rectangle that fills the frame mid-window, as floats
+    start_s: float  # seconds of the video the step reads
+    end_s: float
+
+
+@dataclass(frozen=True)
+class Skipped:
+    """A step builder's result when nothing is left to run but its warnings must reach the plan."""
+
+    warnings: tuple
 
 
 # --- time map ------------------------------------------------------------------------
@@ -259,9 +295,11 @@ def build_post_plan(
         frame,
         bubble,
     )
-    steps = tuple(step for build in STEPS.values() if (step := build(recipe, plan)))
+    built = [result for build in STEPS.values() if (result := build(recipe, plan))]
     return replace(
-        plan, steps=steps, warnings=(*plan.warnings, *(w for step in steps for w in step.warnings))
+        plan,
+        steps=tuple(result for result in built if isinstance(result, Step)),
+        warnings=(*plan.warnings, *(w for result in built for w in result.warnings)),
     )
 
 
@@ -607,6 +645,65 @@ def _check_callouts(value, where):
         check_time(callout["end"], f"{here}.end")
 
 
+def _check_redact(value, where):
+    if not isinstance(value, list):
+        raise RecipeError(f'{where} must be a list of {{"box": [x, y, w, h], ...}} entries')
+    for index, entry in enumerate(value):
+        here = f"{where}[{index}]"
+        _check_keys(entry, here, ("box", "start", "end", "style", "color"))
+        if "box" not in entry:
+            raise RecipeError(f"{here} needs 'box'")
+        _check_box(entry["box"], f"{here}.box")
+        style = entry.get("style", REDACT_STYLES[0])
+        if style not in REDACT_STYLES:
+            raise RecipeError(f"{here}.style must be one of {', '.join(REDACT_STYLES)}")
+        if "color" in entry:
+            if style != "solid":
+                raise RecipeError(f"{here}.color is for style solid only, not {style}")
+            _check_color(entry["color"], f"{here}.color")
+        for key in ("start", "end"):
+            if key in entry:
+                check_time(entry[key], f"{here}.{key}")
+
+
+def _check_zoom(value, where):
+    if not isinstance(value, list):
+        raise RecipeError(
+            f'{where} must be a list of {{"box": [x, y, w, h], "start": t, "end": t}}'
+        )
+    for index, entry in enumerate(value):
+        here = f"{where}[{index}]"
+        _check_keys(entry, here, ZOOM_KEYS)
+        for key in ZOOM_KEYS:
+            if key not in entry:
+                raise RecipeError(f"{here} needs '{key}'")
+        _check_box(entry["box"], f"{here}.box")
+        check_time(entry["start"], f"{here}.start")
+        check_time(entry["end"], f"{here}.end")
+
+
+def _check_box(value, where):
+    """The recipe shape of a box; whether it fits the frame is checked once the size is known."""
+    if (
+        not isinstance(value, list)
+        or len(value) != 4
+        or not all(isinstance(v, int) and not isinstance(v, bool) for v in value)
+        or min(value[:2]) < 0
+        or min(value[2:]) <= 0
+    ):
+        raise RecipeError(
+            f"{where} must be [x, y, w, h] in whole video pixels, x and y >= 0, w and h > 0, "
+            f"got {value!r}"
+        )
+
+
+def _box_in_frame(box, frame, where):
+    x, y, w, h = box
+    width, height = frame
+    if x + w > width or y + h > height:
+        raise RecipeError(f"{where} {box} is outside the {width}x{height} video")
+
+
 def _check_point(value, where):
     if (
         not isinstance(value, list)
@@ -719,8 +816,10 @@ VALIDATORS = {
     "source": _check_source,
     "trim": _check_trim,
     "speed": _check_speed,
-    "watermark": _check_watermark,
+    "redact": _check_redact,
     "callouts": _check_callouts,
+    "zoom": _check_zoom,
+    "watermark": _check_watermark,
     "progress_bar": _check_progress_bar,
     "cards": _check_cards,
     "translations": _check_translations,
@@ -761,6 +860,126 @@ def _speed_step(recipe, plan):
     return Step(
         "speed", f"speed\t{recipe['speed']:.2f}x", {"speed": recipe["speed"]}, builder=speed_cmd
     )
+
+
+def _redact_step(recipe, plan):
+    if not recipe.get("redact"):
+        return None
+    width, height = _frame_of(plan, "redact")
+    time_map = plan.time_map
+    lead, last = time_map.demo_span
+    demo_s = last - lead
+    # The speed step resamples frames, so its neighbour frame may show: pad one more.
+    pad = 0 if time_map.speed == 1 else 1
+    redactions, parts, warnings = [], [], []
+    for index, entry in enumerate(recipe["redact"]):
+        where = f"redact[{index}]"
+        _box_in_frame(entry["box"], (width, height), f"{where}.box")
+        start, end = (
+            source_time(entry.get(key, default), plan.source_s, plan.edit_map, f"{where}.{key}")
+            for key, default in (("start", 0.0), ("end", plan.source_s))
+        )
+        if end <= start:
+            raise RecipeError(f"{where}.end must be after {where}.start")
+        placed = time_map.range(start, end)
+        if placed is None:
+            warnings.append(f"{where} is entirely inside a cut, so it is dropped")
+            continue
+        first_frame = math.floor((placed[0] - lead) * FPS + 1e-6) - pad
+        end_frame = math.ceil((placed[1] - lead) * FPS - 1e-6) + pad
+        start_s = first_frame / FPS if first_frame > 0 else None
+        end_s = end_frame / FPS if end_frame / FPS < demo_s - 1e-6 else None
+        style = entry.get("style", REDACT_STYLES[0])
+        redactions.append(
+            Redaction(tuple(entry["box"]), style, entry.get("color", REDACT_COLOR), start_s, end_s)
+        )
+        if start_s is None and end_s is None:
+            parts.append(f"{style} whole video")
+        else:
+            shown = (start_s or 0.0, demo_s if end_s is None else end_s)
+            parts.append(f"{style} {shown[0] + lead:.3f}s-{shown[1] + lead:.3f}s")
+    if not redactions:
+        return Skipped(tuple(warnings))
+    return Step(
+        "redact",
+        f"redact\t{len(redactions)}\t{', '.join(parts)}",
+        {"redactions": tuple(redactions), "sigma": max(BLUR_SIGMA, round(BLUR_SHARE * height))},
+        warnings=tuple(warnings),
+        builder=redact_cmd,
+    )
+
+
+def _zoom_step(recipe, plan):
+    if not recipe.get("zoom"):
+        return None
+    width, height = _frame_of(plan, "zoom")
+    lead = plan.time_map.lead_s
+    windows, warnings = [], []
+    for index, entry in enumerate(recipe["zoom"]):
+        where = f"zoom[{index}]"
+        x, y, w, h = entry["box"]
+        _box_in_frame(entry["box"], (width, height), f"{where}.box")
+        if w < width / MAX_ZOOM or h < height / MAX_ZOOM:
+            raise RecipeError(
+                f"{where}.box must be at least a quarter of the {width}x{height} video's "
+                f"width and height ({width / MAX_ZOOM:g}x{height / MAX_ZOOM:g}), got {w}x{h}"
+            )
+        start = plan.output_s(entry["start"], f"{where}.start")
+        end = plan.output_s(entry["end"], f"{where}.end")
+        if end - start < MIN_ZOOM_S - 1e-6:
+            raise RecipeError(
+                f"{where} must last at least {MIN_ZOOM_S:g} s in the output, got {end - start:.3f}s"
+            )
+        # The smallest frame-shaped view holding the box, centred on it, kept in the frame.
+        vw = max(w, h * width / height)
+        vh = vw * height / width
+        view = (
+            min(max(x + w / 2 - vw / 2, 0), width - vw),
+            min(max(y + h / 2 - vh / 2, 0), height - vh),
+            vw,
+            vh,
+        )
+        if vw < width:
+            warnings += _zoom_warnings(plan, where, view, start, end)
+        windows.append((start, end, where, view))
+    ordered = sorted(windows)
+    for (_, a_end, a, _), (b_start, _, b, _) in zip(ordered, ordered[1:]):
+        if b_start < a_end - 1e-6:
+            raise RecipeError(
+                f"{a} and {b} overlap in the output; zoom windows must not overlap "
+                f"(one may start where the other ends)"
+            )
+    return Step(
+        "zoom",
+        f"zoom\t{len(windows)}\t"
+        + ", ".join(f"{width / v[2]:.1f}x {s:.3f}s-{e:.3f}s" for s, e, _, v in windows),
+        {
+            "zooms": tuple(
+                Zoom(v, round(s - lead, 3), round(e - lead, 3)) for s, e, _, v in windows
+            ),
+            "width": width,
+            "height": height,
+        },
+        warnings=tuple(warnings),
+        builder=zoom_cmd,
+    )
+
+
+def _zoom_warnings(plan, where, view, start, end):
+    """A zoom crops or enlarges burned-in subtitles, and can cut the presenter bubble in two."""
+    width, height = plan.frame
+    warnings = []
+    if subtitles_burned(plan.edit_map) and any(
+        cue.start_s < end and cue.end_s > start for cue in plan.cues
+    ):
+        warnings.append(
+            f"{where} zooms the burned-in subtitles at {start:.3f}s-{end:.3f}s, so they are "
+            f"cropped or enlarged; re-compose with --no-burn-subs to keep them readable"
+        )
+    x, y, w, h = view
+    if plan.bubble and _overlap((x, y, x + w, y + h), _bubble_box(plan.bubble, width, height)):
+        warnings.append(f"{where} overlaps the presenter bubble ({plan.bubble[0]})")
+    return warnings
 
 
 def _watermark_step(recipe, plan):
@@ -973,13 +1192,17 @@ def _contact_sheet_step(recipe, plan):
 
 
 # The fixed step order, whatever order the recipe lists its keys in (spec #14): trim and
-# cuts -> speed -> watermark, callouts, progress bar -> cards -> subtitle tracks and
-# chapters -> click sounds and music -> exports. One slot per operation.
+# cuts -> speed -> redact -> callouts -> zoom -> watermark, progress bar -> cards ->
+# subtitle tracks and chapters -> click sounds and music -> exports. One slot per
+# operation. Redact first, so everything after is made from the hidden picture; zoom
+# after what belongs to the page, before what belongs to the video.
 STEPS = {
     "trim": _trim_step,
     "speed": _speed_step,
-    "watermark": _watermark_step,
+    "redact": _redact_step,
     "callouts": _callouts_step,
+    "zoom": _zoom_step,
+    "watermark": _watermark_step,
     "progress_bar": _progress_bar_step,
     "cards": _cards_step,
     "subtitle_tracks": _subtitle_tracks_step,
@@ -1141,7 +1364,11 @@ def trim_cmd(src, out, kept, source_s):
             fades.append(
                 f"afade=t=out:st={end - start - _fade(start, end):.3f}:d={_fade(start, end):.3f}"
             )
-        chain.append(f"[0:v]trim=start={start:.3f}:end={end:.3f},setpts=PTS-STARTPTS[v{index}]")
+        # half a frame early, so rounding the times never moves a frame across a cut
+        chain.append(
+            f"[0:v]trim=start={max(start - 0.5 / FPS, 0):.4f}:end={end - 0.5 / FPS:.4f},"
+            f"setpts=PTS-STARTPTS[v{index}]"
+        )
         chain.append(
             f"[0:a]atrim=start={start:.3f}:end={end:.3f},asetpts=PTS-STARTPTS"
             f"{''.join(',' + fade for fade in fades)}[a{index}]"
@@ -1188,10 +1415,71 @@ def overlay_cmd(src, out, layers):
 def progress_bar_cmd(src, out, edge, color, thickness, width, demo_s):
     """A ``thickness``-pixel bar along ``edge`` that fills from left to right over ``demo_s``."""
     y = "0" if edge == "top" else "H-h"
-    digits = color[1:] if len(color) == 7 else "".join(c * 2 for c in color[1:])  # ffmpeg: no #rgb
     graph = (
-        f"color=c=0x{digits}:s={width}x{thickness}:r={FPS}:d={demo_s:.3f}[bar];"
+        f"color=c={_ffmpeg_color(color)}:s={width}x{thickness}:r={FPS}:d={demo_s:.3f}[bar];"
         f"[0:v][bar]overlay=x='-w+w*t/{demo_s:.3f}':y={y}[v]"
+    )
+    return _filter_cmd(src, out, graph, audio="0:a")
+
+
+def _ffmpeg_color(color):
+    """ffmpeg takes 0xrrggbb but not the recipe's #rgb shorthand."""
+    digits = color[1:] if len(color) == 7 else "".join(c * 2 for c in color[1:])
+    return f"0x{digits}"
+
+
+def redact_cmd(src, out, redactions, sigma):
+    """Hide each box for its window; a blur reads only the box's own pixels, so nothing spreads."""
+    blurs = sum(r.style == "blur" for r in redactions)
+    split = f",split={blurs + 1}[base]" + "".join(f"[r{i}]" for i in range(blurs))
+    # fps first, so the frame grid the windows snap to is a fact; yuv444p so odd boxes are exact
+    chain = [f"[0:v]fps={FPS},format=yuv444p{split if blurs else '[base]'}"]
+    last, blurred = "base", 0
+    for index, r in enumerate(redactions):
+        x, y, w, h = r.box
+        # half a frame earlier: a frame at the start is in, a frame at the end is out
+        bounds = [
+            f"{test}(t,{edge - 0.5 / FPS:.4f})"
+            for test, edge in (("gte", r.start_s), ("lt", r.end_s))
+            if edge is not None
+        ]
+        enable = f":enable='{'*'.join(bounds)}'" if bounds else ""
+        label = "v" if index == len(redactions) - 1 else f"o{index}"
+        if r.style == "blur":
+            chain += [
+                f"[r{blurred}]crop={w}:{h}:{x}:{y}:exact=1,gblur=sigma={sigma}[b{blurred}]",
+                f"[{last}][b{blurred}]overlay=x={x}:y={y}:format=yuv444{enable}[{label}]",
+            ]
+            blurred += 1
+        else:
+            chain.append(
+                f"[{last}]drawbox=x={x}:y={y}:w={w}:h={h}:color={_ffmpeg_color(r.color)}"
+                f":t=fill{enable}[{label}]"
+            )
+        last = label
+    return _filter_cmd(src, out, ";".join(chain), audio="0:a")
+
+
+def zoom_cmd(src, out, zooms, width, height):
+    """One pass: scale and shift the picture per frame, since crop cannot change size per frame."""
+    # The view moves in a straight line from the full frame, so it stays inside it while
+    # easing. The +4 / -2 px hide ffmpeg's rounding of sizes and offsets to even pixels.
+    eases = []
+    for z in zooms:
+        u = f"clip(min((t-{z.start_s:.4f})/{ZOOM_EASE_S},({z.end_s:.4f}-t)/{ZOOM_EASE_S}),0,1)"
+        eases.append(f"({u})*({u})*(3-2*({u}))")  # smoothstep, 0 outside the window
+    shrink = "+".join(f"{width - z.view[2]:.4f}*{p}" for z, p in zip(zooms, eases))
+    zoom = f"{width}/({width}-({shrink}))"
+    x, y = (
+        "(" + "+".join(f"{z.view[i]:.4f}*{p}" for z, p in zip(zooms, eases)) + f")*{zoom}"
+        for i in (0, 1)
+    )
+    enable = "+".join(f"between(t,{z.start_s:.4f},{z.end_s:.4f})" for z in zooms)
+    graph = (
+        f"[0:v]split[base][page];"
+        f"[page]scale=w='2*ceil({width}*{zoom}/2)+4':h='2*ceil({height}*{zoom}/2)+4'"
+        f":eval=frame[big];"
+        f"[base][big]overlay=x='-2*floor({x}/2)-2':y='-2*floor({y}/2)-2':enable='{enable}'[v]"
     )
     return _filter_cmd(src, out, graph, audio="0:a")
 

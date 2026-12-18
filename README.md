@@ -66,8 +66,8 @@ You get three files in `demos/<slug>/`:
 ## What else you can do
 
 - **Post-process a finished video** with `/product-demo:postprocessing`. Ask in plain words:
-  speed up, trim, title card, logo watermark, music, translated subtitles, chapters, GIF,
-  size cap for Slack. The original stays untouched. ([guide](docs/postprocessing.md))
+  speed up, trim, blur a secret, zoom into a detail, title card, logo watermark, music,
+  translated subtitles, chapters, GIF, size cap for Slack. The original stays untouched. ([guide](docs/postprocessing.md))
 
   ```
   /product-demo:postprocessing csv-export: make it 1.25x and add our logo logo.png top-right
