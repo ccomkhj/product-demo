@@ -6,7 +6,8 @@ Usage:
 
 Defaults are relative to the demo spec's folder: raw.mp4, timeline.jsonl,
 audio/ (with <scene-id>.wav), audio/durations.json and <slug>.mp4, where <slug>
-is the folder's name.
+is the folder's name. RAW is the full take's recording; a re-take's recording is
+the file its ``rec_start`` names, relative to the timeline's folder.
 
 Next to FINAL it also writes FINAL's name with .srt (one cue per narration
 sentence), FINAL's name with .editmap.json (see edit_map.py) and transcript.md
@@ -18,16 +19,19 @@ A spec with an ``avatar`` also gets the presenter bubble drawn in its corner (se
 avatar.py), and subtitles at the same edge keep clear of it. Phone scenes are cropped to
 their recorded page and drawn in the phone frame on the backdrop (see phone_frame.py).
 
-Each scene is cut from the raw recording into segments at its beat markers,
+Each scene is cut from the recording of the newest take that marks it (the full
+take, or a re-take after it) into segments at its beat markers,
 their frozen frames are dropped with mpdecimate, each segment is held back until
 the narration reaches its action's `at` phrase, and the scene is fitted to its
 narration (see edit_plan). The scenes are joined in spec order and muxed with
-the narration as 30 fps H.264 + AAC.
+the narration as 30 fps H.264 + AAC. The output names the file of every scene
+that is cut from a re-take, and each used take's sync flash.
 A 3D page with the character (character.py) is not recorded: compose films it (film.py) from the
 page, the spec and the narration, so it needs no RAW or TIMELINE, and the character stands where the
 bubble would. --raw composes a recording of it instead.
 Every ffmpeg command is built as an argument list by a ``*_cmd`` function and
-run separately by ``run``; ``RawVideo`` is how the edit plan measures the raw video.
+run separately by ``run``; ``Recordings`` hands the edit plan each take's
+``RawVideo``, which is how the plan measures a recording.
 """
 
 import argparse
@@ -460,7 +464,7 @@ def burn_subtitles(video, cues, viewport, method, out, work_dir, reserve=0):
 
 
 class RawVideo:
-    """The raw screencast as ``build_plan`` measures it, with ffmpeg.
+    """One take's screencast as ``build_plan`` measures it, with ffmpeg.
 
     Each window it is asked about is decimated into ``work_dir`` once and kept there
     (``decimated``) for the rest of the pipeline. It only checks that the file
@@ -498,17 +502,49 @@ class RawVideo:
             raise ComposeError(f"raw recording not found: {self.path}")
 
 
-def phone_layouts(plan, spec, reserve, raw_video):
-    """Only a phone scene needs the take's size, so a desktop-only demo never probes it."""
-    pages = {scene.id: scene.phone_page for scene in plan.scenes if scene.device == "phone"}
-    if not pages:
-        return {}
+class Recordings(dict):
+    """Each take's RawVideo by its file (None: the full take), made when first asked for.
+
+    Keeping one RawVideo per file on disk is what lets ``build_plan`` tell that two
+    takes were recorded into the same file.
+    """
+
+    def __init__(self, raw, retake_dir, work_dir):
+        super().__init__()
+        self._raw, self._retake_dir, self._work_dir = raw, retake_dir, Path(work_dir)
+        self._by_path = {}
+
+    def __missing__(self, file):
+        path = Path(self._raw) if file is None else demo_paths.resolve(self._retake_dir, file)
+        video = self._by_path.get(path.resolve())
+        if video is None:
+            # a folder per recording, so their decimated files can't collide
+            work_dir = self._work_dir / f"take-{len(self._by_path)}"
+            work_dir.mkdir()
+            video = self._by_path[path.resolve()] = RawVideo(path, work_dir)
+        self[file] = video
+        return video
+
+
+def phone_layouts(plan, spec, reserve, videos):
+    """Only a phone scene needs its take's size, so a desktop-only demo never probes it."""
+    phones = [scene for scene in plan.scenes if scene.device == "phone"]
     band = subtitle_band(
-        [cue.text for cue in plan.cues if cue.scene_id in pages], spec["viewport"], reserve
+        [cue.text for cue in plan.cues if cue.scene_id in {scene.id for scene in phones}],
+        spec["viewport"],
+        reserve,
     )
-    return phone_frame.layouts(
-        pages, raw_video.size(), spec["phone"], _frame(spec["viewport"]), band
-    )
+    sizes = {scene.take: videos[scene.take.file].size() for scene in phones}
+    layouts = {}
+    for scene in phones:
+        layouts |= phone_frame.layouts(
+            {scene.id: scene.phone_page},
+            sizes[scene.take],
+            spec["phone"],
+            _frame(spec["viewport"]),
+            band,
+        )
+    return layouts
 
 
 def subtitle_band(texts, viewport, reserve=0):
@@ -538,23 +574,23 @@ def _libass_side_margin(reserve, width):
     return max(LIBASS_MARGIN, math.ceil(reserve * LIBASS_WIDTH / width) + LIBASS_BOX)
 
 
-def compose(spec, timeline, durations, raw, audio_dir, out, work_dir, method=None, avatar=None):
-    """Plan the edit against the raw recording and run the ffmpeg pipeline; return the plan.
+def compose(spec, timeline, durations, videos, audio_dir, out, work_dir, method=None, avatar=None):
+    """Plan the edit against the takes' recordings and run the ffmpeg pipeline; return the plan.
 
     With a BurnMethod ``method`` the plan's subtitle cues are drawn into the video; with
     an Avatar ``avatar`` its bubble is drawn in its corner, glowing with the narration.
     """
     audio_dir, work_dir = Path(audio_dir), Path(work_dir)
-    raw_video = RawVideo(raw, work_dir)
-    plan = build_plan(spec, timeline, durations, raw_video)
+    plan = build_plan(spec, timeline, durations, videos)
     audio_parts = narration_parts(plan, audio_dir)
     reserve = geometry(avatar, *_frame(spec["viewport"])).reserve if avatar else 0
-    layouts = phone_layouts(plan, spec, reserve, raw_video)
+    layouts = phone_layouts(plan, spec, reserve, videos)
 
     clips = []
     for index, scene in enumerate(plan.scenes):
+        video = videos[scene.take.file]
         parts = [
-            (raw_video.decimated(segment.trim_start, segment.trim_end), segment.lead_frames)
+            (video.decimated(segment.trim_start, segment.trim_end), segment.lead_frames)
             for segment in scene.segments
             if segment.frames
         ]
@@ -642,7 +678,8 @@ def main(argv=None):
     try:
         spec = load_spec(args.spec)
         page = None if args.raw else presented_page(demo_dir)
-        timeline = None if page else load_timeline(args.timeline or demo_paths.timeline(demo_dir))
+        timeline_path = args.timeline or demo_paths.timeline(demo_dir)
+        timeline = None if page else load_timeline(timeline_path)
         durations = read_json_object(
             args.durations or demo_paths.durations(audio_dir),
             "durations",
@@ -673,7 +710,7 @@ def main(argv=None):
                     spec,
                     timeline,
                     durations,
-                    raw,
+                    Recordings(raw, timeline_path.parent, work_dir),
                     audio_dir,
                     out,
                     work_dir,
@@ -705,11 +742,13 @@ def main(argv=None):
             f"{scene.id}\t{scene.fit.strategy}\t{scene.fit.speed:.2f}x\t"
             f"video {scene.video_s:.3f}s\taudio {scene.audio_s:.3f}s\tscene {scene.scene_s:.3f}s"
             + ("\tphone" if scene.device == "phone" else "")
+            + (f"\tfrom {scene.take.file}" if scene.take.file is not None else "")
         )
         for action in actions.get(scene.id, ()):
             print(action_line(action))
-    if plan.flash_s is not None:
-        print(f"sync\tflash at {plan.flash_s:.3f}s in the raw video")
+    for take in plan.takes:
+        if take.flash_s is not None:
+            print(f"sync\tflash at {take.flash_s:.3f}s in {take.recording}")
     print(f"total\t{plan.total_s:.3f}s\t{out}")
     print(
         f"subtitles\t{len(plan.cues)} cues\t{srt_path}\t"

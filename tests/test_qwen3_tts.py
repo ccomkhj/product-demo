@@ -135,8 +135,8 @@ def test_qwen_pipeline_one_worker_and_normalized_output(voice, tmp_path, monkeyp
     def run(command):
         if command[0] != "uv":
             return original_run(command)
-        launches.append(command)
         request = json.loads(Path(command[command.index("--request") + 1]).read_text())
+        launches.append([scene["id"] for scene in request["scenes"]])
         output = Path(command[command.index("--out-dir") + 1])
         output.mkdir()
         manifest = {}
@@ -163,11 +163,28 @@ def test_qwen_pipeline_one_worker_and_normalized_output(voice, tmp_path, monkeyp
         no_http,
         spec_dir=tmp_path,
     )
-    assert len(launches) == 1
+    assert launches == [["one", "two"]]
     assert durations == {"one": 0.1, "two": 0.1}
     for name in durations:
         with wave.open(str(tmp_path / "audio" / f"{name}.wav")) as wav:
             assert (wav.getframerate(), wav.getnchannels(), wav.getsampwidth()) == (48000, 1, 2)
+
+    # a re-take's new wording: only the named scene goes to the worker, the rest is kept
+    kept = (tmp_path / "audio" / "one.wav").stat().st_mtime_ns
+    (tmp_path / "audio" / "durations.json").write_text('{"gone": 9, "two": 5, "one": 7}')
+    durations = tts.generate(
+        {"voice": voice, "scenes": scenes},
+        "qwen3",
+        tmp_path / "audio",
+        {},
+        no_http,
+        spec_dir=tmp_path,
+        only=["two"],
+    )
+    assert launches[1:] == [["two"]]
+    assert list(durations.items()) == [("one", 7), ("two", 0.1)]
+    assert json.loads((tmp_path / "audio" / "durations.json").read_text()) == durations
+    assert (tmp_path / "audio" / "one.wav").stat().st_mtime_ns == kept
 
 
 @needs_ffmpeg

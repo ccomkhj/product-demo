@@ -1,12 +1,16 @@
-"""Edit planner for compose: demo spec + timeline + durations + raw video -> plan (stdlib only).
+"""Edit planner for compose: demo spec + timeline + durations + recordings -> plan (stdlib only).
 
-The plan lists every scene in spec order with its trim window in raw-video
-seconds, its narration length, how it is fitted to that narration, and where it
-lands in the final video. A scene is cut into segments at its beat markers; each
-segment after the first starts when the narration reaches its action's ``at``
-phrase, holding the previous frame until then. Nothing here runs ffmpeg: the raw
-video is passed in, and asked only where its sync flash is and how much of each
-segment is left once frozen frames are dropped (see ``build_plan``).
+The plan lists every scene in spec order with the take it is cut from, its trim
+window in that take's seconds, its narration length, how it is fitted to that
+narration, and where it lands in the final video. A timeline holds a full take
+(a ``rec_start``) and any re-takes after it (a ``rec_start`` with ``retake``, the
+file it was recorded into); each scene is cut from the newest take that marks it,
+counting from the last full take. A scene is cut into segments at its beat
+markers; each segment after the first starts when the narration reaches its
+action's ``at`` phrase, holding the previous frame until then. Nothing here runs
+ffmpeg: the recordings are passed in, and one is asked only where its sync flash
+is and how much of each segment is left once frozen frames are dropped (see
+``build_plan``).
 """
 
 import json
@@ -60,10 +64,28 @@ def fit(video_s, audio_s):
 
 
 @dataclass(frozen=True)
+class Take:
+    """One recording that scenes are cut from.
+
+    file: a re-take's FILE as its ``rec_start`` names it; None for the full take.
+    flash_s: where the sync flash is in the recording, or None when its ``rec_start``
+    has no ``sync_ms`` and the recording's time 0 is the ``rec_start`` mark.
+    """
+
+    file: str | None = None
+    flash_s: float | None = None
+
+    @property
+    def recording(self):
+        """Messages and compose output name a take's recording the same way."""
+        return "the raw video" if self.file is None else self.file
+
+
+@dataclass(frozen=True)
 class Segment:
     """One part of a scene, from a beat marker (or the scene start) to the next.
 
-    trim_start/trim_end: its window in raw-video seconds. anchor_s: when, from the
+    trim_start/trim_end: its window in seconds of the scene's take. anchor_s: when, from the
     scene start, the narration reaches its action's ``at`` phrase (0 for the first
     segment). frames: its length once frozen frames are dropped. lead_frames: how long
     its first frame is held before it plays, so that it starts on its anchor (or right
@@ -92,7 +114,8 @@ class PhonePage:
 class ScenePlan:
     """One scene of the edit plan.
 
-    trim_start/trim_end: the scene's window in raw-video seconds.
+    take: the recording it is cut from.
+    trim_start/trim_end: the scene's window in seconds of that take.
     segments: the scene cut at its beat markers, synced to their ``at`` phrases.
     audio_s: narration length. video_s: the video length the fit was worked out
     from: the segments' frames plus their leads.
@@ -113,6 +136,7 @@ class ScenePlan:
     segments: tuple = ()
     device: str = "desktop"
     phone_page: "PhonePage | None" = None  # phone scenes only
+    take: Take = Take()
 
     @property
     def frames(self):
@@ -157,12 +181,11 @@ class ActionTime:
 class Plan:
     """The scenes in spec order, laid end to end.
 
-    flash_s: where the sync flash is in the raw video, or None when the timeline
-    has no ``sync_ms`` and raw time 0 is the ``rec_start`` mark.
+    takes: the takes the scenes are cut from, in timeline order.
     """
 
     scenes: tuple
-    flash_s: float | None = None
+    takes: tuple = ()
 
     @property
     def total_s(self):
@@ -214,28 +237,31 @@ class Plan:
         return tuple(actions)
 
 
-def build_plan(spec, timeline, durations, video):
-    """Build the edit plan from a validated demo spec, timeline events, durations and raw video.
+def build_plan(spec, timeline, durations, videos):
+    """Build the edit plan from a validated demo spec, timeline events, durations and recordings.
 
-    ``video`` is the raw recording, asked only for what the plan needs:
+    ``videos`` maps a take's file to its recording: None for the full take, and each
+    re-take's FILE as the timeline names it. The same file must give the same object,
+    which is how two takes recorded into one file are caught. A recording is asked
+    only for what the plan needs, and only when a scene is cut from its take:
 
     - ``video.flash_s()``: where the sync flash first shows, in seconds, or None.
-      Called only when the last ``rec_start`` has a ``sync_ms``.
+      Called only when the take's ``rec_start`` has a ``sync_ms``.
     - ``video.frames(trim_start, trim_end)``: how many frames at FPS are left of
       that window once frozen frames are dropped. Called once per segment at least
       a frame long, in plan order, after the spec, timeline and durations have all
       been checked.
 
-    Raises PlanError when they don't line up; errors raised by ``video`` pass through.
+    Raises PlanError when they don't line up; errors raised by a recording pass through.
     """
-    windows, flash_s = _scene_windows(timeline, {scene["id"] for scene in spec["scenes"]}, video)
+    windows, takes = _scene_windows(timeline, {scene["id"] for scene in spec["scenes"]}, videos)
     scenes = []
     for scene in spec["scenes"]:
         scene_id = scene["id"]
         if scene_id not in windows:
             raise PlanError(f"scene '{scene_id}' has no start marker in the timeline")
         audio_s = _duration(durations, scene_id)
-        trim_start, trim_end, beats, start_event = windows[scene_id]
+        take, trim_start, trim_end, beats, start_event = windows[scene_id]
         device = scene.get("device", "desktop")
         page = _phone_page(scene_id, start_event) if device == "phone" else None
         phrases = [action["at"] for action in scene.get("actions", []) if "at" in action]
@@ -269,9 +295,10 @@ def build_plan(spec, timeline, durations, video):
                 segments=segments,
                 device=device,
                 phone_page=page,
+                take=take,
             )
         )
-    return _lay_out([_measure(scene, video) for scene in scenes], flash_s)
+    return _lay_out([_measure(scene, videos[scene.take.file]) for scene in scenes], takes)
 
 
 def film_plan(spec, durations):
@@ -329,84 +356,149 @@ def load_timeline(path):
     return events
 
 
-def _scene_windows(timeline, spec_ids, video):
-    """Return ({scene id: (start, end, beats, start event)} in raw-video seconds, flash_s), validating.
+def _scene_windows(timeline, spec_ids, videos):
+    """Return ({scene id: (take, start, end, beats, start event)}, takes), validating.
 
-    Every timeline scene must be one of ``spec_ids``; that is checked before its
-    markers are paired, so a stray scene is reported as such. Only the events after the last ``rec_start`` count: each re-recording appends
-    a new one, so earlier takes in the file are ignored. Raw-video time 0 is the
-    sync flash's wall-clock time minus where ``video`` shows it when the
-    ``rec_start`` has a ``sync_ms``, and the ``rec_start`` itself otherwise.
+    This alone decides which take each scene is cut from: the newest one with any
+    mark for it, counting from the last full take. Only that take's marks for the
+    scene are checked, so an aborted re-take needs no hand-editing once a good one
+    follows, and a re-take that marks a scene badly is never bypassed for an older
+    recording. Times are seconds in the scene's own take, and ``takes`` are those
+    that own a scene, in timeline order; no other recording is asked anything.
     """
-    rec_starts = [i for i, e in enumerate(timeline) if e.get("event") == "rec_start"]
-    if not rec_starts:
+    takes = _takes(timeline)
+    owners = {}
+    for index, (_, events) in enumerate(takes):
+        for scene_id, marks in _marks_by_scene(events).items():
+            owners[scene_id] = (index, marks)
+    for scene_id in owners:
+        if scene_id not in spec_ids:
+            raise PlanError(f"timeline scene '{scene_id}' is not in the demo spec")
+    files = [_file(rec_start) for rec_start, _ in takes]
+    used = sorted({index for index, _ in owners.values()})
+    _check_files(files, used, videos)
+
+    windows, cut_from = {}, []
+    for index in used:
+        take, origin_ms = _line_up(takes[index][0], files[index], videos)
+        cut_from.append(take)
+        for scene_id, (owner, marks) in owners.items():
+            if owner == index:
+                windows[scene_id] = (take, *_window(scene_id, marks, origin_ms))
+    return windows, tuple(cut_from)
+
+
+def _takes(timeline):
+    """[(rec_start, its events)] from the last full take on: a full take discards all before it."""
+    takes = []
+    for event in timeline:
+        if event.get("event") == "rec_start":
+            if "retake" not in event:
+                takes = []
+            takes.append((event, []))
+        elif takes:
+            takes[-1][1].append(event)
+    if not takes:
         raise PlanError(
             "timeline has no rec_start marker; run `mark.py TIMELINE rec_start` "
             "right after starting the screencast"
         )
-    rec_start = timeline[rec_starts[-1]]
-    origin_ms, flash_s = _t_ms(rec_start), None
+    return takes
+
+
+def _file(rec_start):
+    """The re-take's FILE, or None for a full take."""
+    file = rec_start.get("retake")
+    if "retake" in rec_start and not (isinstance(file, str) and file):
+        raise PlanError(f"rec_start has a retake {file!r} that is not a file name")
+    return file
+
+
+def _check_files(files, used, videos):
+    """A recording into another take's file overwrote it, so that take's marks point nowhere."""
+    for file in files:
+        if file is not None and videos[file] is videos[None]:
+            raise PlanError(
+                f"re-take '{file}' is recorded into the full take's own file; "
+                "record each re-take into a new file"
+            )
+    seen = {}
+    for index in used:
+        other = seen.setdefault(id(videos[files[index]]), index)
+        if other != index:
+            raise PlanError(
+                f"two re-takes are recorded into '{files[index]}'; "
+                "record each re-take into a new file"
+            )
+
+
+def _line_up(rec_start, file, videos):
+    """Return (take, the wall-clock ms of its recording's time 0).
+
+    Time 0 is the sync flash's wall-clock time minus where the recording shows it
+    when the ``rec_start`` has a ``sync_ms``, and the ``rec_start`` itself otherwise.
+    """
+    origin_ms, take = _t_ms(rec_start), Take(file)
     if rec_start.get("sync_ms") is not None:
         sync = rec_start["sync_ms"]
         if not isinstance(sync, (int, float)) or isinstance(sync, bool):
             raise PlanError(f"rec_start has a non-numeric sync_ms {sync!r}")
-        flash_s = video.flash_s()
+        flash_s = videos[file].flash_s()
         if flash_s is None:
             raise PlanError(
-                "no sync flash found in the raw video; run __demo.sync() right "
+                f"no sync flash found in {take.recording}; run __demo.sync() right "
                 "after screencast_start, then mark rec_start with --sync-ms"
             )
-        origin_ms = sync - flash_s * 1000
+        origin_ms, take = sync - flash_s * 1000, Take(file, flash_s)
+    return take, origin_ms
 
-    marks, beats, start_events = {}, {}, {}
-    for event in timeline[rec_starts[-1] + 1 :]:
+
+def _marks_by_scene(events):
+    """One take's scene events grouped by scene id, in order."""
+    marks = {}
+    for event in events:
         kind = event.get("event")
         if kind not in ("start", "beat", "end"):
             raise PlanError(f"timeline event {event!r} has unknown event type {kind!r}")
         scene_id = event.get("scene")
         if not scene_id:
             raise PlanError(f"timeline event {event!r} has no scene id")
-        scene_marks = marks.setdefault(scene_id, {})
+        marks.setdefault(scene_id, []).append(event)
+    return marks
+
+
+def _window(scene_id, events, origin_ms):
+    """Return (start, end, beats, start event) of one scene in its take's seconds, validating."""
+    marks, beats = {}, []
+    for event in events:
+        kind = event["event"]
         if kind == "beat":
-            beats.setdefault(scene_id, []).append(_t_ms(event))
+            beats.append(_t_ms(event))
             continue
-        if kind in scene_marks:
+        if kind in marks:
             raise PlanError(f"scene '{scene_id}' has more than one {kind} marker")
-        scene_marks[kind] = _t_ms(event)
-        if kind == "start":
-            start_events[scene_id] = event
-
-    for scene_id in marks:
-        if scene_id not in spec_ids:
-            raise PlanError(f"timeline scene '{scene_id}' is not in the demo spec")
-
-    windows = {}
-    for scene_id, scene_marks in marks.items():
-        if "start" not in scene_marks:
-            raise PlanError(f"scene '{scene_id}' has an end but no start marker")
-        if "end" not in scene_marks:
-            raise PlanError(f"scene '{scene_id}' has a start but no end marker")
-        start_ms, end_ms = scene_marks["start"], scene_marks["end"]
-        if start_ms < origin_ms:
-            raise PlanError(f"scene '{scene_id}' starts before rec_start")
-        if end_ms == start_ms:
-            raise PlanError(
-                f"scene '{scene_id}' has zero length: end equals start (t_ms={start_ms})"
-            )
-        if end_ms < start_ms:
-            raise PlanError(
-                f"scene '{scene_id}' ends (t_ms={end_ms}) before it starts (t_ms={start_ms})"
-            )
-        scene_beats = sorted(beats.get(scene_id, []))
-        if any(not start_ms <= beat_ms <= end_ms for beat_ms in scene_beats):
-            raise PlanError(f"scene '{scene_id}' has a beat marker outside its start and end")
-        windows[scene_id] = (
-            (start_ms - origin_ms) / 1000,
-            (end_ms - origin_ms) / 1000,
-            tuple((beat_ms - origin_ms) / 1000 for beat_ms in scene_beats),
-            start_events[scene_id],
+        marks[kind] = event
+    if "start" not in marks:
+        raise PlanError(f"scene '{scene_id}' has an end but no start marker")
+    if "end" not in marks:
+        raise PlanError(f"scene '{scene_id}' has a start but no end marker")
+    start_ms, end_ms = _t_ms(marks["start"]), _t_ms(marks["end"])
+    if start_ms < origin_ms:
+        raise PlanError(f"scene '{scene_id}' starts before rec_start")
+    if end_ms == start_ms:
+        raise PlanError(f"scene '{scene_id}' has zero length: end equals start (t_ms={start_ms})")
+    if end_ms < start_ms:
+        raise PlanError(
+            f"scene '{scene_id}' ends (t_ms={end_ms}) before it starts (t_ms={start_ms})"
         )
-    return windows, flash_s
+    if any(not start_ms <= beat_ms <= end_ms for beat_ms in beats):
+        raise PlanError(f"scene '{scene_id}' has a beat marker outside its start and end")
+    return (
+        (start_ms - origin_ms) / 1000,
+        (end_ms - origin_ms) / 1000,
+        tuple((beat_ms - origin_ms) / 1000 for beat_ms in sorted(beats)),
+        marks["start"],
+    )
 
 
 def _duration(durations, scene_id):
@@ -468,7 +560,7 @@ def _measure(scene, video):
         raise PlanError(
             f"scene '{scene.id}' has no video frames in its trim window "
             f"{scene.trim_start:.3f}-{scene.trim_end:.3f}s; is it past the end of "
-            f"the raw recording?"
+            f"{'the raw recording' if scene.take.file is None else scene.take.file}?"
         )
     return replace(scene, segments=segments)
 
@@ -487,7 +579,7 @@ def _sync(segments):
     return tuple(synced), end
 
 
-def _lay_out(scenes, flash_s):
+def _lay_out(scenes, takes):
     """Sync, then fit each scene to its video length and lay the scenes end to end in order."""
     laid_out, offset = [], 0.0
     for scene in scenes:
@@ -502,4 +594,4 @@ def _lay_out(scenes, flash_s):
         )
         laid_out.append(scene)
         offset += scene.scene_s
-    return Plan(tuple(laid_out), flash_s)
+    return Plan(tuple(laid_out), takes)

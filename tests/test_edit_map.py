@@ -45,7 +45,7 @@ DURATIONS = {"home": 8.0, "end": 2.0}
 
 def edit_plan():
     # the first segment plays 1 s, so the click is held back to its phrase at 4 s
-    return build_plan(SPEC, TIMELINE, DURATIONS, FakeVideo({(1.0, 6.0): 1.0}))
+    return build_plan(SPEC, TIMELINE, DURATIONS, {None: FakeVideo({(1.0, 6.0): 1.0})})
 
 
 def test_build_places_the_first_action_and_each_at_action_and_round_trips_through_the_file(
@@ -77,7 +77,7 @@ def test_each_scene_records_its_device_and_round_trips(tmp_path):
     }
     timeline = [*TIMELINE]
     timeline[4] = {**timeline[4], "window": [500, 836], "page": [390, 836], "dpr": 1}
-    plan = build_plan(spec, timeline, DURATIONS, FakeVideo({(1.0, 6.0): 1.0}))
+    plan = build_plan(spec, timeline, DURATIONS, {None: FakeVideo({(1.0, 6.0): 1.0})})
     video = tmp_path / "demo.mp4"
 
     edit_map.write(edit_map.build(spec, plan), video)
