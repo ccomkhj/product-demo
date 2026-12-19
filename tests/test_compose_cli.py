@@ -1108,3 +1108,30 @@ def test_a_retaken_phone_scene_is_cropped_in_its_own_takes_pixels():
     assert layouts["pick"].crop == (110, 0, 80, 240)
     assert layouts["post"].crop == (220, 0, 160, 480)
     assert layouts["pick"].geo == layouts["post"].geo
+
+
+@needs_ffmpeg
+def test_a_retaken_phone_scene_is_framed_from_its_own_takes_size_and_start_mark(tmp_path):
+    write_phone_demo(tmp_path, page=None)  # the full take's phone scene could not be framed
+    folder = tmp_path / "takes"
+    folder.mkdir()
+    timeline = (tmp_path / "timeline.jsonl").rename(folder / "marks.jsonl")
+    retake = [
+        {"event": "rec_start", "t_ms": 0, "retake": "pick.mp4"},
+        {"event": "start", "scene": "pick", "t_ms": 500}
+        | {"window": PHONE_WINDOW, "page": PHONE_PAGE, "dpr": 2},
+        {"event": "end", "scene": "pick", "t_ms": 3500},
+    ]
+    with timeline.open("a") as out:
+        out.write("".join(json.dumps(event) + "\n" for event in retake))
+    # twice the full take's size: at dpr 2 the page is the red 160 px strip from x=220
+    ffmpeg("-f", "lavfi", "-i", "color=black:s=640x480:r=30:d=4,drawbox=220:0:160:480:red:fill",
+           folder / "pick.mp4")  # fmt: skip
+
+    result = run_compose(tmp_path / "demo.json", "--timeline", timeline, "--no-burn-subs")
+
+    assert result.returncode == 0, result.stderr
+    assert "\tphone\tfrom pick.mp4\n" in result.stdout
+    centre = (120 * 320 + 160) * 3
+    frame = rgb_frame(default_out(tmp_path), 4.5)
+    assert frame[centre] > 230 and frame[centre + 1] < 20
