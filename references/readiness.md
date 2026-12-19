@@ -105,13 +105,30 @@ If a condition fails or remains unresolved during recording, stop the screencast
 raw video/timeline and brief evidence, and report the scene and condition. Do not mark that
 scene complete, compose the take, or deliver an old final video as its output. If stopping
 fails, report that capture may still be active and retry stop in the same session. After
-correction, keep the failed recording (`mv demos/<slug>/raw.mp4 demos/<slug>/failed-<n>.mp4`), because the
-next take overwrites it, then record every scene again; scene-only retry is not implemented. Recheck prerequisites for the new take.
+correction, record again: a re-take of the failed scenes when
+`${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md` (Re-running) says one will do, a full re-record
+otherwise. Before a full re-record, keep the failed recording
+(`mv demos/<slug>/raw.mp4 demos/<slug>/failed-<n>.mp4`), because the next full take overwrites it.
+Before a re-take, leave `raw.mp4` where it is: the kept scenes are cut from it. Recheck
+prerequisites for the new take.
+
+A re-take needs its own evidence, for the scenes it records and for nothing else:
+
+- Each re-taken scene's `prerequisites` and `expected_outcomes`, checked again in the
+  re-take. A pass from an earlier take does not carry over.
+- **Entry:** before the start mark, the page shows what the scene started on in the take
+  it replaces (for a new scene, what the scene before it ends on).
+- **Exit:** before the end mark, the page shows what the next scene starts on.
+
+Scenes the re-take does not mark keep the evidence of the take they are cut from.
 
 ## Per-demo evidence
 
 Write `demos/<slug>/readiness.md` for each run, identifying the take by its `rec_start`
-marker once recording begins. Refresh results rather than trusting an old report. Record
+marker once recording begins. A re-take appends its own `Run:` block under the earlier
+ones, with `re-take: <rec_start t_ms>, <FILE>`, the scenes it records, their condition
+rows and an `<scene>.entry` and `<scene>.exit` row each; it never edits an earlier
+block. Refresh results rather than trusting an old report. Record
 short observations, not credentials, cookies, full snapshots, or customer data.
 
 ```markdown
@@ -134,5 +151,6 @@ Delivery: <blocked until all declared checks pass / ready for visual verificatio
 ```
 
 Statuses are `pass`, `fail`, `unresolved`, `deferred`, or `not declared`. Convert deferred
-conditions to actual results when reached. Readiness complements the frame, duration and
+conditions to actual results when reached. Delivery is ready only when every scene's
+conditions passed in the take compose cuts it from. Readiness complements the frame, duration and
 sync checks in `verify.md`; it does not replace them.

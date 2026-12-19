@@ -212,6 +212,9 @@ Such a page is not recorded. Compose draws the video frame by frame, so the lips
   the screen until the voice reaches that phrase.
 - **Exact alignment.** A magenta flash at the start of the recording lines the timeline up
   with the video.
+- **Re-takes.** A scene that went wrong can be recorded again on its own, into its own
+  file. Compose cuts each scene from the newest take that marks it, so the rest of the
+  recording is kept ([ADR-0024](adr/0024-a-re-take-replaces-scenes-of-the-full-take.md)).
 - **Fitting.** If a scene's motion is short, compose holds the last frame. If it runs long,
   compose speeds it up (up to 1.5×), then pads the audio.
 
