@@ -34,19 +34,21 @@ https://github.com/user-attachments/assets/2c0ee19e-20e3-4949-8748-e35e23421094
 
 ## Install
 
-You need `ffmpeg`, [`uv`](https://docs.astral.sh/uv/) and Node 20.19+ or 22.12+ (for the browser; older Node fails with `CONNECTION_CLOSED`).
-Then, in Claude Code:
+In Claude Code:
 
 ```
 /plugin marketplace add ccomkhj/product-demo
 /plugin install product-demo@product-demo
 ```
 
-And in your terminal, add the browser:
+Then let Claude set up the rest:
 
 ```
-claude mcp add chrome-devtools -- npx -y chrome-devtools-mcp@latest
+/product-demo:setup
 ```
+
+It installs what is missing (it asks first), then asks about your voice, photo, subtitles and
+video format. To install the tools yourself, see the [guide](docs/guide.md#install).
 
 Update later with `/plugin marketplace update product-demo`.
 
@@ -74,8 +76,8 @@ You get three files in `demos/<slug>/`:
   /product-demo:postprocessing csv-export: make it 1.25x and add our logo logo.png top-right
   ```
 
-- **Set your defaults once** with `/product-demo:run --configure`: voice (or record your
-  own, one per language), presenter bubble, subtitles.
+- **See or change your settings** with `/product-demo:setup`, or say what you want:
+  `/product-demo:setup change my voice`.
 - **Go deeper:** voices, presenter bubble, preflight checks and internals are in the
   [guide](docs/guide.md).
 

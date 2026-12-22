@@ -1,6 +1,6 @@
 ---
 name: run
-description: Narrated product-demo video from a short interview, recorded live in the Chrome DevTools MCP browser with a visible cursor, clicks and key presses, voiced and subtitled. Use when the user wants a product demo, walkthrough or screen-recorded tour of a web app, or wants to re-narrate or re-compose an existing demo folder, or to configure its voice, presenter or subtitles.
+description: Narrated product-demo video from a short interview, recorded live in the Chrome DevTools MCP browser with a visible cursor, clicks and key presses, voiced and subtitled. Use when the user wants a product demo, walkthrough or screen-recorded tour of a web app, or wants to re-narrate or re-compose an existing demo folder.
 argument-hint: "[--configure] <what to demo>"
 ---
 
@@ -26,10 +26,13 @@ ffmpeg without libass (see `${CLAUDE_PLUGIN_ROOT}/docs/adr/0001-burn-subs-rsvg-f
 - **Default** (`/product-demo:run <request>`): ask no setting questions. Settings come from the
   request, then the saved defaults, then the built-in defaults (see **Settings**). The
   gates still apply: missing pages or URLs (step 1), script approval (step 2), manual
-  sign-in (step 3), and a missing or ambiguous own voice (see **Settings**).
+  sign-in (step 3), and a voice that is not set up or ambiguous (see **Settings**).
 - **Configure** (`--configure` in the arguments, or the user asks to change the saved
-  settings): follow `${CLAUDE_PLUGIN_ROOT}/references/configure.md` before step 1. It asks every setting,
-  records the voice if chosen, and saves the answers as the new defaults.
+  settings): follow `${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md` before step 1.
+
+When `uv`, `ffmpeg`, `ffprobe` or Node is missing, in a command's error or in a voice's `reason`,
+do step 1 of `${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md`, then return here. The voice itself is
+fine and needs no new recording.
 
 ## 1. Interview
 
@@ -235,7 +238,7 @@ Run once per demo, before writing the spec, with the language the narration will
 uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/own_voice.py --status --language <language>
 ```
 
-It prints `defaults` (saved by `${CLAUDE_PLUGIN_ROOT}/references/configure.md`), `photo` (presenter
+It prints `defaults` (saved by the setup skill), `photo` (presenter
 photo saved), `voices` (the registered own voices) and the voice for this demo: `voice`, or
 `choices` when only the user can decide. A language it rejects can't be cloned: rerun without
 `--language` for the other settings, and use a voice that isn't cloned. For each setting, the user's
@@ -257,12 +260,11 @@ a name, when `voice` isn't a clone, means the ready voice recorded in the narrat
 if that isn't exactly one, treat the ready `voices` as `choices`. With `voice: null`:
 
 - `choices` has names: ask one AskUserQuestion with those names as options.
-- `choices` is empty and `can_clone` is true (the **missing own voice** gate): ask one
-  AskUserQuestion with two options, "Record my voice now (Recommended)" and "Use the free
-  Kokoro voice". On Kokoro, save the choice so later demos skip the question:
-  `own_voice.py --save-defaults '{"voice": {"backend": "kokoro"}}'`. On record, run the
-  recorder below in the narration's language, then `--status` again.
-- `choices` is empty and `can_clone` is false: use `{"backend": "kokoro"}` without asking.
+- `choices` is empty (the **not set up** gate): ask one AskUserQuestion with two options, "Set up
+  my voice, photo and subtitles first (Recommended)" and "Start now with the free voice". On set
+  up, follow `${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md`, then run `--status` again. On start
+  now, save the choice so later demos skip the question:
+  `own_voice.py --save-defaults '{"voice": {"backend": "kokoro"}}'`.
 
 For an own voice that the request or the user's answer names, write
 `{"backend": "qwen3", "profile": "<name>", "language": "<narration's language>"}`, plus the

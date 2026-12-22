@@ -120,5 +120,5 @@ The round photo bubble in a corner whose halo glows with the voice (spec field `
 _Avoid_: avatar (outside the field), talking head
 
 **Defaults**:
-Saved settings written by configure mode.
+Saved settings written by the setup skill.
 _Avoid_: preferences, profile settings
