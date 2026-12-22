@@ -30,6 +30,10 @@ section the audience needs most; say which sections you left out.
 Pick a short slug. If `demos/<slug>/` exists, ask whether to replace it or use a new slug,
 as in step 1 of the run skill.
 
+Show the storyboard (each scene's claim, evidence and reveal, plus the sections left out)
+and get the user's approval before building anything. A wrong claim costs one line here; after
+step 2 it costs the page, its check and the script.
+
 ## 2. Build the stage page
 
 Copy `${CLAUDE_PLUGIN_ROOT}/assets/stage-page.html` to `demos/<slug>/page/index.html` and
@@ -56,8 +60,8 @@ would go wrong otherwise. Don't read the panel aloud.
 
 Continue with `${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md` from its step 2, with this spec as
 the draft: resolve **Settings**, show the scenes and narration, and get the script approval.
-Then its steps 3 to 7 unchanged. Show the storyboard's claims with the script, so the user
-approves what the video argues as well as how it says it.
+Then its steps 3 to 7 unchanged. The script approval covers how the video says it; what it
+argues was approved in step 1, so a claim that changes here goes back there.
 
 When the user asks to change the page after a take, fix the page, rerun step 3, and record
 again: a new page state is new visuals, so a compose-only re-run does not apply.
