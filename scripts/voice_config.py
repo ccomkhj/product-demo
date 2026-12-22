@@ -4,6 +4,7 @@ import json
 import math
 import os
 import platform
+import re
 import shutil
 from pathlib import Path
 from typing import NamedTuple
@@ -22,7 +23,7 @@ LEGACY_DIRS = (
 
 
 def registry_path():
-    """The registry of own_voice, own_photo and defaults: ``config.json`` in
+    """The registry of voices, own_photo and defaults: ``config.json`` in
     ``$XDG_CONFIG_HOME/product-demo`` (fallback ``~/.config/product-demo``), outside the
     plugin folder so it survives updates. The first call copies an old ``.voices`` registry
     (``LEGACY_DIRS``) there; the old copy stays."""
@@ -34,6 +35,38 @@ def registry_path():
         if old:
             shutil.copytree(old, directory)
     return directory / "config.json"
+
+
+DEFAULT_VOICE = "own_voice"
+
+
+def read_registry():
+    """So a damaged registry stops every reader instead of being overwritten as if it were empty."""
+    path = registry_path()
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text())
+    if not isinstance(data, dict):
+        raise ValueError("The voice registry must be a JSON object; repair it before saving")
+    return data
+
+
+def saved_voices(registry):
+    """So a recording made before voices had names (the top-level ``own_voice``) is never redone."""
+    voices = registry.get("voices", {})
+    if not isinstance(voices, dict):
+        raise ValueError("voices in the registry must be a JSON object; repair it before saving")
+    old = {DEFAULT_VOICE: registry[DEFAULT_VOICE]} if registry.get(DEFAULT_VOICE) else {}
+    return {**old, **voices}
+
+
+def check_voice_name(name):
+    """Names become file names beside the registry, so nothing path-like may pass."""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", name):
+        raise ValueError(
+            f"voice name {name!r} must be lowercase letters, digits, - or _, "
+            "starting with a letter or digit"
+        )
 
 
 class QwenModel(NamedTuple):
@@ -51,19 +84,51 @@ QWEN_MODELS = {
     ),
 }
 QWEN_HIDDEN_SIZES = {m.hidden_size for m in QWEN_MODELS.values()}
+# What qwen3 speaks, with the HTML lang code of each; "auto" leaves the choice to the model.
 LANGUAGES = {
-    "auto",
-    "english",
-    "chinese",
-    "japanese",
-    "korean",
-    "german",
-    "french",
-    "russian",
-    "portuguese",
-    "spanish",
-    "italian",
+    "auto": "",
+    "english": "en",
+    "chinese": "zh",
+    "japanese": "ja",
+    "korean": "ko",
+    "german": "de",
+    "french": "fr",
+    "russian": "ru",
+    "portuguese": "pt",
+    "spanish": "es",
+    "italian": "it",
 }
+DEFAULT_LANGUAGE = "English"
+
+
+def spoken_language(name):
+    """A recording is in one known language, so ``auto`` and typos are refused by name."""
+    known = [language.capitalize() for language in LANGUAGES if language != "auto"]
+    if name.capitalize() not in known:
+        raise ValueError(f"unsupported language {name!r} (supported: {', '.join(known)})")
+    return name.capitalize()
+
+
+def select_voice(default, usable, language=None):
+    """So the user is asked only when nothing settles the voice: returns (voice block, choices).
+
+    ``usable`` maps each working voice's name to the language it was recorded in."""
+    default = default or {}
+    backend = default.get("backend") or ("qwen3" if default.get("profile") else None)
+    if default and (backend != "qwen3" or default.get("reference_audio")):
+        return default, []  # needs no registered voice
+    recorded_in = [
+        name for name, spoken in usable.items() if spoken.lower() == (language or "").lower()
+    ]
+    candidates = recorded_in or list(usable)
+    profile = default.get("profile")
+    if profile not in candidates:
+        if len(candidates) != 1:
+            return None, candidates
+        profile = candidates[0]
+        language = language or usable[profile]
+    voice = {"backend": "qwen3", **default, "profile": profile}
+    return ({**voice, "language": language} if language else voice), []
 
 
 def validate_voice(voice):
@@ -93,6 +158,29 @@ def validate_voice(voice):
         raise ValueError("voice.pronounce must map nonempty words to nonempty spoken text")
 
 
+def saved_voice(name):
+    """Registry paths are relative to the registry, not to the demo that uses the voice."""
+    voices = saved_voices(read_registry())
+    if name not in voices:
+        raise ValueError(
+            f"voice {name!r} is not registered (registered: {', '.join(voices) or 'none'})"
+        )
+    if not isinstance(voices[name], dict):
+        raise ValueError("a saved voice must be a JSON object")
+    saved = dict(voices[name])
+    validate_voice(saved)
+    if saved.get("profile"):
+        raise ValueError("saved voice profiles cannot refer to another profile")
+    if "pronounce" in saved:
+        raise ValueError("voice.pronounce belongs in the demo spec, not the saved profile")
+    if saved.get("backend", "qwen3") != "qwen3":
+        raise ValueError("a saved voice must use qwen3")
+    for field in ("reference_audio", "model"):
+        if saved.get(field) and not (field == "model" and saved[field] in QWEN_MODELS):
+            saved[field] = str(demo_paths.resolve(registry_path().parent, saved[field]).resolve())
+    return saved
+
+
 def resolve_voice_config(voice, backend, spec_dir):
     validate_voice(voice)
     config = dict(voice or {})
@@ -103,29 +191,13 @@ def resolve_voice_config(voice, backend, spec_dir):
             raise ValueError(
                 "Override reference_audio and reference_text together, or use the saved profile"
             )
-        if config["profile"] != "own_voice":
-            raise ValueError("voice.profile must be own_voice")
+        name = config["profile"]
         try:
-            registry = json.loads(registry_path().read_text())
-            if not isinstance(registry, dict) or not isinstance(registry.get("own_voice"), dict):
-                raise ValueError("own_voice is not registered")
-            saved = dict(registry["own_voice"])
-            validate_voice(saved)
-            if saved.get("profile"):
-                raise ValueError("saved voice profiles cannot refer to another profile")
-            if "pronounce" in saved:
-                raise ValueError("voice.pronounce belongs in the demo spec, not the saved profile")
-            if saved.get("backend", "qwen3") != "qwen3":
-                raise ValueError("own_voice must use qwen3")
-            # Profile paths belong to the registry; per-demo overrides belong to the spec.
-            for field in ("reference_audio", "model"):
-                if saved.get(field) and not (field == "model" and saved[field] in QWEN_MODELS):
-                    saved[field] = str(
-                        demo_paths.resolve(registry_path().parent, saved[field]).resolve()
-                    )
-            config = {**saved, **config}
+            config = {**saved_voice(name), **config}
         except (OSError, ValueError) as exc:
-            raise ValueError(f"own_voice needs setup: {exc}; run scripts/own_voice.py") from exc
+            raise ValueError(
+                f"{name} needs setup: {exc}; run scripts/own_voice.py --name {name}"
+            ) from exc
     for field in ("reference_audio", "reference_text"):
         if not config.get(field, "").strip():
             raise ValueError(f"voice.{field} is required for qwen3")
@@ -155,7 +227,7 @@ def resolve_voice_config(voice, backend, spec_dir):
             raise ValueError("voice.model must be a Qwen3-TTS 0.6B or 1.7B Base snapshot")
         model = str(path.resolve())
     config["model"] = model
-    language = config.get("language", "English").lower()
+    language = config.get("language", DEFAULT_LANGUAGE).lower()
     if language not in LANGUAGES:
         raise ValueError(f"unsupported voice.language {language!r}")
     config["language"] = language
@@ -165,8 +237,7 @@ def resolve_voice_config(voice, backend, spec_dir):
 def saved_photo():
     """The registered ``own_photo`` as an absolute path; ValueError when it is missing."""
     try:
-        registry = json.loads(registry_path().read_text())
-        entry = registry.get("own_photo") if isinstance(registry, dict) else None
+        entry = read_registry().get("own_photo")
         name = entry.get("image") if isinstance(entry, dict) else None
         if not isinstance(name, str) or not name.strip():
             raise ValueError("own_photo is not registered")
