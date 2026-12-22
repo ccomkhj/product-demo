@@ -1,6 +1,6 @@
 {
   "name": "product-demo",
-  "description": "Narrated product-demo videos recorded live in the Chrome DevTools MCP browser, voiced and subtitled.",
+  "description": "Narrated product-demo videos recorded live in the Chrome DevTools MCP browser, voiced and subtitled. Free preset voices need no sample; on Apple Silicon you can record one to use your own voice, cloned locally.",
   "author": { "name": "Huijo Kim" },
   "homepage": "https://github.com/ccomkhj/product-demo",
   "repository": "https://github.com/ccomkhj/product-demo",

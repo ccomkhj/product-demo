@@ -28,7 +28,8 @@ https://github.com/user-attachments/assets/2c0ee19e-20e3-4949-8748-e35e23421094
 2. **Approve:** you read the script and say yes.
 3. **Record:** it drives a real Chrome browser, voices the script for free with local
    [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), and lands every click on the word
-   that names it.
+   that names it. Want your own voice instead? On an Apple Silicon Mac, the first run offers to
+   record a short sample once and clones it locally.
 4. **Edit:** it cuts the dead time and burns in the subtitles.
 
 ## Install
