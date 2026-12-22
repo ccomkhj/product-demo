@@ -75,7 +75,7 @@ You get three files in `demos/<slug>/`:
   ```
 
 - **Set your defaults once** with `/product-demo:run --configure`: voice (or record your
-  own), presenter bubble, subtitles.
+  own, one per language), presenter bubble, subtitles.
 - **Go deeper:** voices, presenter bubble, preflight checks and internals are in the
   [guide](docs/guide.md).
 
