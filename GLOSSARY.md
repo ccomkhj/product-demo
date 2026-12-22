@@ -103,6 +103,7 @@ when the edit map says the subtitles are burned in (missing: burned).
 **Registry**:
 The per-user `~/.config/product-demo/config.json` (under `$XDG_CONFIG_HOME` when set)
 holding the own voices, `own_photo` and the defaults; an old `.voices/` one is copied there once.
+ai-tutor reads it live too and keeps its lesson-only settings under `plugins.ai-tutor`.
 _Avoid_: profile config
 
 **Own voice**:

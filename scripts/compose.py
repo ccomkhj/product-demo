@@ -226,6 +226,9 @@ def concat_audio_cmd(wavs_and_lengths, out):
 LIBASS_WIDTH, LIBASS_HEIGHT, LIBASS_MARGIN = 384, 288, 10
 LIBASS_FONT, LIBASS_MARGIN_V = 18, 18
 OVERLAY_BOTTOM = 0.04  # of the height: the gap under an overlaid cue
+# Cues sit on a dark band this opaque: page text under a cue would otherwise show through.
+BACKING_OPACITY = 0.65
+LIBASS_BOX = 6  # the band's padding around the text (Outline under BorderStyle=3)
 
 
 def subtitles_burn_cmd(video, srt_name, out, side_margin=LIBASS_MARGIN):
@@ -236,7 +239,8 @@ def subtitles_burn_cmd(video, srt_name, out, side_margin=LIBASS_MARGIN):
     """
     style = (
         f"FontName=Helvetica,FontSize={LIBASS_FONT},PrimaryColour=&H00FFFFFF,"
-        f"OutlineColour=&H00000000,BorderStyle=1,Outline=1.5,Shadow=0,MarginV={LIBASS_MARGIN_V},"
+        f"OutlineColour=&H{round((1 - BACKING_OPACITY) * 255):02X}000000,BorderStyle=3,"
+        f"Outline={LIBASS_BOX},Shadow=0,MarginV={LIBASS_MARGIN_V},"
         f"MarginL={side_margin},MarginR={side_margin}"
     )
     return [
@@ -351,7 +355,7 @@ def transcript_text(title, plan):
 
 
 def cue_svg(text, width, height, reserve=0):
-    """Render one cue as a transparent ``width``-wide SVG strip of centred, outlined text.
+    """Render one cue as a transparent ``width``-wide SVG strip of centred text on a dark band.
 
     Lines wrap to keep ``reserve`` pixels clear at both sides. Returns (svg, strip_height).
     Used to burn subtitles when ffmpeg lacks libass.
@@ -366,6 +370,11 @@ def cue_svg(text, width, height, reserve=0):
         f"{xml_escape(line)}</tspan>"
         for i, line in enumerate(lines)
     )
+    band_w = min(width, max(len(line) for line in lines) * font * 0.55 + font)
+    band = (
+        f'<rect x="{(width - band_w) / 2:.0f}" y="0" width="{band_w:.0f}" height="{strip_h}" '
+        f'rx="{font // 4}" fill="black" fill-opacity="{BACKING_OPACITY}"/>'
+    )
     # The outline is its own text layer under the fill: rsvg-convert ignores paint-order,
     # and a stroke drawn over the fill eats into the letters.
     text_attrs = (
@@ -373,7 +382,7 @@ def cue_svg(text, width, height, reserve=0):
         f'font-weight="600" text-anchor="middle"'
     )
     svg = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{strip_h}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{strip_h}">{band}'
         f'<text {text_attrs} fill="black" stroke="black" stroke-width="{max(2, font // 6)}" '
         f'stroke-linejoin="round">{tspans}</text>'
         f'<text {text_attrs} fill="white">{tspans}</text></svg>'
@@ -504,7 +513,7 @@ def _libass_band(text, width, height, reserve):
     side = _libass_side_margin(reserve, width) * width / LIBASS_WIDTH
     per_line = max(1, int((width - 2 * side) / (LIBASS_FONT * scale * 0.6)))
     lines = len(textwrap.wrap(text, per_line)) or 1
-    return math.ceil((LIBASS_MARGIN_V + lines * LIBASS_FONT * 1.25) * scale)
+    return math.ceil((LIBASS_MARGIN_V + LIBASS_BOX + lines * LIBASS_FONT * 1.25) * scale)
 
 
 def _overlay_band(text, width, height, reserve):

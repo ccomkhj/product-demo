@@ -76,6 +76,24 @@ def _executable(name, args):
     return CheckResult(name, "pass", f"{name} is available")
 
 
+NODE_REMEDY = "Install Node 20.19+ or 22.12+ (chrome-devtools-mcp needs it)."
+
+
+def _node():
+    """Older Node drops the browser MCP with CONNECTION_CLOSED; warn, as the MCP may use another Node."""
+    if not shutil.which("node"):
+        return CheckResult("node", "warning", "node not found on PATH", NODE_REMEDY)
+    try:
+        major, minor = (
+            int(part) for part in probe(["node", "--version"]).lstrip("v").split(".")[:2]
+        )
+    except (ComposeError, ValueError):
+        return CheckResult("node", "warning", "node --version could not be read", NODE_REMEDY)
+    if (major, minor) >= (22, 12) or (major == 20 and minor >= 19):
+        return CheckResult("node", "pass", f"Node {major}.{minor} can run the browser MCP")
+    return CheckResult("node", "warning", f"Node {major}.{minor} is too old", NODE_REMEDY)
+
+
 def _voice(spec, selected, spec_dir):
     """So a backend's needs are declared once, in tts.BACKENDS, not re-coded per backend."""
     backend, checks = BACKENDS[selected], []
@@ -221,6 +239,7 @@ def run_checks(spec_path, backend=None, burn_subs=None, durations=None):
 
     spec_dir = Path(spec_path).resolve().parent
     checks.extend(_executable(name, ["-version"]) for name in ("ffmpeg", "ffprobe"))
+    checks.append(_node())
     try:
         with tempfile.TemporaryFile(dir=spec_dir) as handle:
             handle.write(b"preflight\n")

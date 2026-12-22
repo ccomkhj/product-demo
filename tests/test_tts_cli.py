@@ -291,3 +291,48 @@ def test_malformed_pronounce_is_rejected(tmp_path, pronounce):
     assert result.returncode != 0
     assert "voice.pronounce" in result.stderr
     assert "Traceback" not in result.stderr
+
+
+def two_scene_spec():
+    return {
+        "title": "Smoke",
+        "voice": {"backend": "say"},
+        "scenes": [
+            {"id": "intro", "url": "https://example.com", "narration": "First."},
+            {"id": "outro", "url": "https://example.com", "narration": "Second."},
+        ],
+    }
+
+
+@needs_ffmpeg
+def test_only_resynthesizes_the_listed_scenes_and_keeps_the_other_durations(tmp_path, heard):
+    from tts import generate
+
+    spec = two_scene_spec()
+    generate(spec, "say", tmp_path, {})
+    (tmp_path / "durations.json").write_text(json.dumps({"intro": 9.0, "outro": 9.0}))
+    heard.clear()
+
+    durations = generate(spec, "say", tmp_path, {}, only=["outro"])
+
+    assert heard == ["Second."]
+    assert list(durations) == ["intro", "outro"]
+    assert durations["intro"] == 9.0
+    assert durations["outro"] == pytest.approx(0.1, abs=0.02)
+
+
+@needs_ffmpeg
+def test_only_with_an_unknown_scene_fails_before_synthesis(tmp_path, heard):
+    from tts import TtsError, generate
+
+    with pytest.raises(TtsError, match="unknown scene 'nope'"):
+        generate(two_scene_spec(), "say", tmp_path, {}, only=["nope"])
+    assert heard == []
+
+
+@needs_ffmpeg
+def test_only_needs_the_earlier_durations(tmp_path, heard):
+    from tts import TtsError, generate
+
+    with pytest.raises(TtsError, match="durations.json"):
+        generate(two_scene_spec(), "say", tmp_path, {}, only=["outro"])

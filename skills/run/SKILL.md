@@ -1,6 +1,6 @@
 ---
 name: run
-description: Narrated product-demo video from a short interview, recorded live in the Chrome DevTools MCP browser with a visible cursor, clicks and key presses, voiced and subtitled. Use when the user wants a product demo, walkthrough or screen-recorded tour of a web app, or wants to re-narrate or re-compose an existing demo folder.
+description: Narrated product-demo video of a web app being used (clicks, typing, navigation), planned in a short interview and recorded live in the Chrome DevTools MCP browser with a visible cursor, clicks and key presses, voiced and subtitled; not for static HTML learning pages. Use when the user wants a product demo, walkthrough or screen-recorded tour of a web app, or wants to re-narrate or re-compose an existing demo folder.
 argument-hint: "[--configure] <what to demo>"
 ---
 
@@ -115,7 +115,7 @@ alone does not prove authentication. Record brief evidence in `demos/<slug>/read
 ## 4. Narration audio first
 
 ```
-uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/tts.py demos/<slug>/demo.json [--backend say|kokoro|openai|elevenlabs|qwen3]
+uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/tts.py demos/<slug>/demo.json [--backend say|kokoro|openai|elevenlabs|qwen3] [--scenes ID,ID]
 ```
 
 It validates the spec, writes `audio/<scene-id>.wav` and `audio/durations.json`, and prints
@@ -132,7 +132,8 @@ uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/pref
 
 Carry the same backend/subtitle overrides here too. A `pace` failure means a scene's audio
 is far longer than its words can take to say (a runaway synthesis, common with `qwen3`):
-rerun `tts.py` with the same wording and recheck, since compose would otherwise hold a frozen
+rerun `tts.py --scenes <id>,…` for just those scenes (the others keep their audio) with the
+same wording and recheck, since compose would otherwise hold a frozen
 frame for the whole runaway. A `duration` warning means narration exceeds the
 target by more than 10%; final video can be longer because scenes may be padded. Propose
 shorter wording, get the existing script approval for changes, then regenerate audio and
@@ -152,7 +153,7 @@ should say it (after `voice.pronounce`), and prints `ok` or `check`, the match r
 differences per scene; it exits 1 on any `check`. On `check`:
 
 - An extra word anywhere in a scene (leaked reference text at its edges, a stray word inside):
-  rerun `tts.py`, then the pace and audio checks, at most twice.
+  rerun `tts.py --scenes <ids>`, then the pace and audio checks, at most twice.
 - The same word wrong on every run (a mispronunciation): propose a `voice.pronounce` entry.
 - A proper noun (product, place or person name), acronym or number: likely whisper's error,
   not the voice's. List the scene and words for the user to listen to; don't rerun.
