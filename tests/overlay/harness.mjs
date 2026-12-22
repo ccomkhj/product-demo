@@ -69,9 +69,11 @@ class Cdp {
   }
 }
 
-export async function startBrowser() {
+// `pages` adds fixture pages (path -> HTML) to the built-in ones.
+export async function startBrowser({ pages = {} } = {}) {
+  const served = { ...PAGES, ...pages };
   const server = createServer((req, res) => {
-    const body = PAGES[req.url];
+    const body = served[req.url];
     res.writeHead(body ? 200 : 404, { "content-type": "text/html" });
     res.end(body ?? "not found");
   });

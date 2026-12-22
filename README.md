@@ -76,6 +76,14 @@ You get three files in `demos/<slug>/`:
   /product-demo:postprocessing csv-export: make it 1.25x and add our logo logo.png top-right
   ```
 
+- **Explain a report as a video** with `/product-demo:report`. It rebuilds the report as a
+  one-screen interactive page, where each step is a click on the thing it explains, and
+  records that instead of scrolling through a document.
+
+  ```
+  /product-demo:report docs/auth-design.md for engineers who have not read the PR
+  ```
+
 - **See or change your settings** with `/product-demo:setup`, or say what you want:
   `/product-demo:setup change my voice`.
 - **Go deeper:** voices, presenter bubble, preflight checks and internals are in the

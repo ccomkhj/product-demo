@@ -61,6 +61,9 @@ example `<slug>-<YYYY-MM-DD>`) before writing anything there. Re-running an exis
 (see **Re-running**) is the exception. Done when those details and a free or approved slug
 are known.
 
+A draft spec handed over by `/product-demo:report` already answers the interview: don't ask
+it again or rewrite its scenes, and go on to step 2's settings and script approval.
+
 ## 2. Spec and transcript approval
 
 Resolve the voice, presenter, viewport, device and subtitle policy with **Settings** below before

@@ -1,0 +1,88 @@
+# Stage page
+
+A stage page is a report rebuilt for recording: one screen, a few states, and every state
+reached by a click on the thing it explains. A page written for reading records badly
+(ADR-0014): nothing moves but the cursor, the text is small, and subtitles land on content.
+
+Start from `${CLAUDE_PLUGIN_ROOT}/assets/stage-page.html`, which already follows every rule
+here. `${CLAUDE_PLUGIN_ROOT}/assets/stage-check.js` checks the rules marked ✓ in the
+recording browser (see "Checking the page"). Each rule exists because of how the recorder
+works; when a rule and a design idea disagree, the rule wins.
+
+## Storyboard first
+
+Write the storyboard before any HTML: an ordered list of scenes, each with
+
+- **claim**: the one sentence the viewer should keep;
+- **evidence**: what is on screen to back it (the lit part of a figure, a row, a number);
+- **reveal**: the click that brings the evidence up, on the subject itself;
+- **state**: the URL hash the scene ends in.
+
+Four to seven scenes. A report with more to say gets several stage pages, one per section,
+not a longer one. Every claim and number comes from the source report; carry over its
+caveats ("not verified", "per issue") and never fill a gap with a plausible detail.
+
+## Rules
+
+| ✓ | Rule | Why |
+|---|------|-----|
+| ✓ `one-screen` | The page never scrolls: `100vh`, `overflow: hidden`. | A scroll is the only motion a reading page offers, and it moves content under the subtitles. |
+| | One document. A state change sets `location.hash` and nothing else; no links to other pages. | The overlay lives in the document. A real navigation removes it and swallows the ripple. |
+| ✓ `states` | `<body data-states="step=0 step=1 …">` lists every hash a scene starts from or ends in, and loading the page at that hash shows that state. | Each scene's `url` names its start state, and the check visits each one. |
+| | A reveal is a click on its subject: the arrow, the box, the row. A Next button is only for a human presenter. | The ripple lands on the clicked element, so the viewer's eye is already where the change happens. |
+| | No hover-only content, no drag, no native tooltips. | The demo spec has no such actions (`demo-spec.md`), so the recording can never show them. |
+| ✓ `named-targets` | Every clickable element has a name (`aria-label` or its text), unique among the visible ones. Give SVG groups `role="button"` and `tabindex="0"`. | Targets are resolved from words against the page snapshot; an unnamed or duplicate one is ambiguous. |
+| ✓ `target-size` | A click target is at least 28 px on its short side at the recording size, with its label beside it, not under its centre. | The ripple's core is 24 px and sits on the target's centre for 0.9 s. |
+| ✓ `settles` | The page answers a click at once and all motion is over within 1.5 s. No endless animation: no spinners, pulses or marching lines. | Compose drops still frames to remove the agent's pauses. A page that never stops moving keeps every pause, and the next action plays late. |
+| ✓ `band` | Nothing sits in the bottom 20% of the window. | Burned-in subtitles and the presenter bubble cover it (the subtitle band). |
+| | Size text by the shorter side: `font-size: clamp(13px, min(1.1vw, 1.95vh), 26px)` on `html`, `rem` everywhere else. | The recording window is rarely as tall as asked (1920×1080 often comes back 836 px tall), and compose scales the take up. |
+| | Pin the theme (`data-theme="light"` or dark), and keep red for the ripple alone. | A system-theme page records differently per machine; a red highlight reads as a click. |
+| | Same page every load: no `localStorage`, no network, no clock, no randomness. One self-contained file. | A scene must start from the state its `url` names, on any take. |
+
+## Making the click read
+
+The click is the cause and the page change is its effect, so stage the answer outward from
+the click: the clicked part lights first, then what it leads to, then the side panel. Keep
+the whole sequence inside the ripple's 0.9 s. Dim what the step is not about instead of
+hiding it, so the viewer keeps their place.
+
+One state, one claim. A side panel holds the claim, its evidence and at most one plain-words
+analogy; if it needs more, it is two states.
+
+## Checking the page
+
+In the recording browser, at the recording size (`mcp-recipes.md`, "Recording start and
+stop", steps 1 to 3):
+
+```
+evaluate_script({ pageId, sourcePath: "${CLAUDE_PLUGIN_ROOT}/assets/stage-check.js", format: "script" })
+evaluate_script({ pageId, function: "() => __stageCheck()" })
+```
+
+The first call returns `"stage check installed"` (pass the file's contents inline when
+`sourcePath` is outside the workspace roots, as for the overlay). The second returns
+`{ ok, viewport, states, problems }`; each problem has its `rule`, a `detail` naming the
+element, and the `states` it was seen in. Fix the page and run it again until `ok` is true.
+A window resize changes the result, so run it at the size the take will use.
+
+The check cannot see the unmarked rules or whether the page is any good. After it passes,
+take a screenshot of each state and look: the figure fills its space, the lit parts are the
+ones the claim is about, and nothing overlaps.
+
+## From states to scenes
+
+One scene per state change, in storyboard order:
+
+- `url`: the page at the hash the scene **starts** from. The first scene starts at the
+  overview; each later one starts where the previous scene ended, so nothing loads between
+  scenes.
+- First action: the `click` on the reveal, with an `at` phrase where the narration first
+  names it. Name the target as the snapshot does ("the 2 who is this? arrow button").
+- Then `point` at what the narration mentions next. One click per narration beat; a click
+  that explains nothing is noise, and post-processing can give each one a sound.
+- `expected_outcomes`: a `visible_text` that only the scene's end state shows.
+
+While recording, a reveal's click result says `Page navigated to … within the same
+document`. The overlay survives that, so re-injecting is harmless but not needed. Resolve a
+side-panel target from a snapshot taken after the click that filled the panel: the panel's
+elements are new each time.

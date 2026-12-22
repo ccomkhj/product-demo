@@ -34,6 +34,25 @@ Feature announcement, customer tutorial, sales walkthrough or custom; picks the 
 **Prerequisites / Expected outcomes**:
 Observable entry and success states checked before and after a scene.
 
+**Stage page**:
+A report rebuilt for recording: one screen, a few states held in the URL hash, each reached
+by a click on the thing it explains. Lives at `demos/<slug>/page/index.html`; its rules are
+in `references/stage-page.md`.
+_Avoid_: slide, deck, interactive report
+
+**Storyboard**:
+The ordered scenes of a stage page, written before it: each a claim, its evidence, the
+reveal and the state it ends in.
+_Avoid_: outline, script (that is the narration)
+
+**Reveal**:
+The click on a stage page that brings a scene's evidence up, made on its subject.
+_Avoid_: next button, step trigger
+
+**Stage check**:
+The in-browser check (`assets/stage-check.js`) of the stage-page rules a browser can
+measure, run at the recording size before a take.
+
 **Script approval**:
 The user's sign-off on the scene titles and narration before any audio or recording.
 

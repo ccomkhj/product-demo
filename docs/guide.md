@@ -186,6 +186,10 @@ are burned in with `rsvg-convert` (`brew install librsvg`).
 | `skills/run/SKILL.md` | The `run` skill: interview, approval, narration, recording, compose and verify |
 | `skills/setup/SKILL.md` | The `setup` skill: tool check, status table, settings interview |
 | `skills/postprocessing/SKILL.md` | The `postprocessing` skill: post recipe, run, verify |
+| `skills/report/SKILL.md` | The `report` skill: storyboard, stage page, draft spec, then `run` |
+| `references/stage-page.md` | What makes a report page recordable, and why |
+| `assets/stage-page.html` | The stage page skeleton a report walkthrough starts from |
+| `assets/stage-check.js` | Checks a stage page in the recording browser before a take |
 | `references/` | Demo spec format, browser recording recipes and verification recipes |
 | `references/templates/` | Announcement, tutorial and sales script guidance |
 | `scripts/setup_status.py` | The status table of tools and saved settings |

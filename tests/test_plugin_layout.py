@@ -62,6 +62,34 @@ def test_configure_flag_and_setup_skill_share_one_set_of_instructions():
     assert not (ROOT / "references/configure.md").exists()
 
 
+def test_report_skill_builds_on_the_shipped_stage_page_and_hands_over_to_run():
+    assert skill_front_matter("report")["name"] == "report"
+    text = (ROOT / "skills/report/SKILL.md").read_text(encoding="utf-8")
+    for shipped in (
+        "assets/stage-page.html",
+        "references/stage-page.md",
+        "references/demo-spec.md",
+        "skills/run/SKILL.md",
+    ):
+        assert "${CLAUDE_PLUGIN_ROOT}/" + shipped in text, shipped
+        assert (ROOT / shipped).is_file(), shipped
+    rules = (ROOT / "references/stage-page.md").read_text(encoding="utf-8")
+    assert "${CLAUDE_PLUGIN_ROOT}/assets/stage-check.js" in rules
+    assert (ROOT / "assets/stage-check.js").is_file()
+
+
+def test_stage_page_rules_name_every_rule_the_stage_check_reports():
+    check = (ROOT / "assets/stage-check.js").read_text(encoding="utf-8")
+    rules = (ROOT / "references/stage-page.md").read_text(encoding="utf-8")
+
+    reported = set(re.findall(r'add\("([a-z-]+)"', check)) | set(
+        re.findall(r'rule: "([a-z-]+)"', check)
+    )
+    assert reported
+    for rule in reported:
+        assert f"`{rule}`" in rules, rule
+
+
 def test_instructions_refer_to_the_plugin_root_not_a_placeholder():
     for doc in instruction_docs():
         assert "<skill dir>" not in doc.read_text(encoding="utf-8"), doc
