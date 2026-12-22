@@ -50,7 +50,7 @@ Then let Claude set up the rest:
 It installs what is missing (it asks first), then asks about your voice, photo, subtitles and
 video format. To install the tools yourself, see the [guide](docs/guide.md#install).
 
-Update later with `/plugin marketplace update product-demo`.
+Update later by asking Claude to "update product-demo" ([how](#for-your-agent)).
 
 ## Use it
 
@@ -107,6 +107,8 @@ Give Claude this page's link and say "set this up for me". Agent, the flow is:
 4. **Edit a finished video:** follow [`skills/postprocessing/SKILL.md`](skills/postprocessing/SKILL.md)
    (`/product-demo:postprocessing`).
 5. **Share it on Loom:** follow [`skills/loom/SKILL.md`](skills/loom/SKILL.md) (`/product-demo:loom`).
+6. **Update:** `claude plugin marketplace update product-demo`, then
+   `claude plugin update product-demo@product-demo`. Ask the user to restart Claude Code.
 
 ## License
 
