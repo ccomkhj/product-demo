@@ -294,7 +294,7 @@ def choose_backend(flag, spec, env):
                     f"unknown TTS backend {name!r} from {source} (allowed: {', '.join(BACKENDS)})"
                 )
             return name
-    if (spec.get("voice") or {}).get("profile") == "own_voice":
+    if (spec.get("voice") or {}).get("profile"):
         return "qwen3"
     return next((name for name in PREFERRED if BACKENDS[name].available(env)), "say")
 

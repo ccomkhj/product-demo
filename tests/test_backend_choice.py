@@ -58,6 +58,14 @@ def test_spec_backend_beats_env():
     assert choose_backend(None, spec, env) == "say"
 
 
+def test_any_saved_voice_selects_qwen3_unless_a_backend_is_named():
+    env = {"OPENAI_API_KEY": "sk-x"}
+
+    assert choose_backend(None, {"voice": {"profile": "german"}}, env) == "qwen3"
+    assert choose_backend("say", {"voice": {"profile": "german"}}, env) == "say"
+    assert choose_backend(None, {"voice": {"backend": "say", "profile": "german"}}, env) == "say"
+
+
 def test_flag_beats_spec_and_env():
     spec = {"voice": {"backend": "openai"}, "scenes": []}
     env = {"ELEVENLABS_API_KEY": "el-x"}

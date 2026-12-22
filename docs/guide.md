@@ -11,7 +11,8 @@ The repository is a Claude Code plugin and its own marketplace. In Claude Code:
 /plugin install product-demo@product-demo
 ```
 
-Then add the browser MCP server:
+Then run `/product-demo:setup`. It checks the tools below and offers to install the missing ones.
+To do it by hand, add the browser MCP server:
 
 ```
 claude mcp add chrome-devtools -- npx -y chrome-devtools-mcp@latest
@@ -28,11 +29,11 @@ The manifest has no fixed version, so every commit is an update. To get it, run
 `/plugin marketplace update product-demo`, or uninstall and install the plugin again.
 
 **Breaking change:** the skill used to be `/product-demo`; it is now `/product-demo:run`
-(configure: `/product-demo:run --configure`). The skills.sh install and the
+(settings: `/product-demo:setup`). The skills.sh install and the
 `~/.claude/skills/product-demo` clone are no longer supported; remove them and install the plugin.
 
 Needs Python 3.11+ (run the scripts with `uv run python`; stock macOS `python3` is 3.9),
-`ffmpeg` and [`uv`](https://docs.astral.sh/uv/). uv runs the free Kokoro voice, which
+`ffmpeg`, Google Chrome and [`uv`](https://docs.astral.sh/uv/). uv runs the free Kokoro voice, which
 downloads once (~340 MB). With your own Python 3.11+ but no uv, narration falls back to
 macOS `say`.
 
@@ -52,9 +53,9 @@ Demos are written to `demos/<slug>/` in the project you run it from.
 More ways to start:
 
 ```text
-/product-demo:run --configure
+/product-demo:setup
 /product-demo:run Make a 30-second feature announcement for CSV export on https://app.example.com/reports. Use the presenter avatar me.png.
-/product-demo:run Show how to invite a teammate from Settings, in my own voice.
+/product-demo:run Show how to invite a teammate from Settings, in German, in my own voice.
 /product-demo:run Re-compose demos/csv-export without burned-in subtitles.
 ```
 
@@ -75,15 +76,16 @@ writes the edits as a post recipe, `demos/<slug>/post.json`, runs `scripts/postp
 hands over `<slug>-post.mp4` and `<slug>-post.srt`. Change one value later and re-run: the rest
 comes out the same. Every operation, with examples: [post-processing](postprocessing.md).
 
-### Configure
+### Set up
 
 ```
-/product-demo:run --configure
+/product-demo:setup
+/product-demo:setup change my voice
 ```
 
-Asks every setting (voice, own-voice recording, speed, presenter, video size, subtitles,
-and purpose and length if you describe a demo too) and saves the answers as the defaults
-for later `/product-demo:run` runs. Run it again to change them. The defaults stay in the
+Shows your tools and settings in one table, asks about voice, presenter photo, subtitles and
+video format, and lets you hear a voice before you keep it. The answers become the defaults for
+later `/product-demo:run` runs. `/product-demo:run --configure` opens the same setup. The defaults stay in the
 per-user `~/.config/product-demo/config.json` (under `$XDG_CONFIG_HOME` when set), so they survive plugin updates.
 
 ### Purposes
@@ -137,11 +139,18 @@ Model and language are configurable; see [the configuration example](../referenc
 Initial setup downloads dependencies and weights; cached generation works offline.
 Kokoro remains the default when no explicit backend or API key is configured.
 
-To set up your reusable voice, run `uv run python scripts/own_voice.py`. If `own_voice` is
-already registered and valid, it returns immediately; add `--replace` to record a new one.
-Otherwise a local browser page lets you record and save it. Future demos can use
-`"voice": {"backend": "qwen3", "profile": "own_voice"}` without asking again.
-The recording and registry stay in `~/.config/product-demo/` (under `$XDG_CONFIG_HOME` when set); an old `.voices/` registry (from a skill install in `~/.claude/skills/product-demo/` or `~/.agents/skills/product-demo/`, or a plugin checkout) is copied there once.
+Record one voice per language you make demos in, once each:
+
+```bash
+uv run python scripts/own_voice.py --name english
+uv run python scripts/own_voice.py --name german --language German
+uv run python scripts/own_voice.py --preview german
+```
+
+A local browser page lets you record and save each one. Later demos use the voice recorded in
+their language without asking. They ask only when several voices fit equally well. All
+options are in the [spec reference](../references/demo-spec.md#local-voice-cloning).
+The recordings and registry stay in `~/.config/product-demo/` (under `$XDG_CONFIG_HOME` when set); an old `.voices/` registry (from a skill install in `~/.claude/skills/product-demo/` or `~/.agents/skills/product-demo/`, or a plugin checkout) is copied there once.
 
 ## Presenter bubble
 
@@ -175,9 +184,11 @@ are burned in with `rsvg-convert` (`brew install librsvg`).
 |------|------------|
 | `.claude-plugin/` | Plugin and marketplace manifests (no fixed version: each commit is an update) |
 | `skills/run/SKILL.md` | The `run` skill: interview, approval, narration, recording, compose and verify |
+| `skills/setup/SKILL.md` | The `setup` skill: tool check, status table, settings interview |
 | `skills/postprocessing/SKILL.md` | The `postprocessing` skill: post recipe, run, verify |
 | `references/` | Demo spec format, browser recording recipes and verification recipes |
 | `references/templates/` | Announcement, tutorial and sales script guidance |
+| `scripts/setup_status.py` | The status table of tools and saved settings |
 | `scripts/preflight.py` | Local readiness and measured narration duration checks |
 | `scripts/tts.py` | Narration audio (Kokoro, `say`, OpenAI or ElevenLabs) |
 | `scripts/kokoro_tts.py` | Local Kokoro synthesis, run by `tts.py` through `uv run` |

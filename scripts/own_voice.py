@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Reuse a registered own_voice, or serve a local microphone recorder; --replace records a new
-one, --photo saves own_photo, --save-defaults saves the settings chosen by --configure."""
+"""Reuse a registered voice, or serve a local microphone recorder for it; --status reports what
+is saved, --preview speaks a sample, --photo saves own_photo, --save-defaults saves the settings
+chosen in the setup skill."""
 
 import argparse
 import base64
 import binascii
+import html
 import json
+import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -14,23 +18,50 @@ import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from typing import NamedTuple
 
 from demo_spec import SpecError, validate_spec
 from proc import ffprobe_cmd
-from tts import BACKENDS
+from tts import BACKENDS, TtsError, generate
 from voice_config import (
+    DEFAULT_LANGUAGE,
+    DEFAULT_VOICE,
+    LANGUAGES,
     QWEN_MODEL,
+    check_platform,
+    check_voice_name,
     probe_reference,
+    read_registry,
     registry_path,
     resolve_voice_config,
     saved_photo,
+    saved_voices,
+    select_voice,
+    spoken_language,
 )
 
-READING = (
-    "Hello, this is my voice. I will use it to guide you through a short product "
-    "demonstration. We will look at the main features together, one step at a time, "
-    "and explain how they work in everyday use."
-)
+
+class Sample(NamedTuple):
+    """What to read aloud when recording (10-20 s), and what the clone says in a preview."""
+
+    passage: str
+    preview: str
+
+
+SAMPLES = {
+    "English": Sample(
+        "Hello, this is my voice. I will use it to guide you through a short product "
+        "demonstration. We will look at the main features together, one step at a time, "
+        "and explain how they work in everyday use.",
+        "Hello, this is how I will sound in your next product demo.",
+    ),
+    "German": Sample(
+        "Hallo, das ist meine Stimme. Ich führe Sie damit durch eine kurze Produktvorführung. "
+        "Wir schauen uns gemeinsam die wichtigsten Funktionen an, Schritt für Schritt, und ich "
+        "erkläre, wie sie Ihnen im Alltag helfen können.",
+        "Hallo, so werde ich in Ihrer nächsten Produktvorführung klingen.",
+    ),
+}
 MAX_UPLOAD = 16 * 1024 * 1024
 SPEC_FIELDS = ("voice", "avatar", "viewport", "device")
 DEFAULT_FIELDS = SPEC_FIELDS + ("burn_subs",)
@@ -40,38 +71,68 @@ def run(command):
     return subprocess.run(command, capture_output=True, text=True, check=True, timeout=30).stdout
 
 
-def status():
+def sample(language, kind, text=None):
+    """So an own ``--text`` always wins, and a language without a built-in sample asks for one."""
+    if text and text.strip():
+        return text.strip()
+    if language not in SAMPLES:
+        raise ValueError(f"no built-in {kind} in {language}; pass one with --text")
+    return getattr(SAMPLES[language], kind)
+
+
+def voice_problem(name):
+    """So status, the recorder and saving agree on which voices need no new recording."""
+    try:
+        config = resolve_voice_config({"profile": name}, "qwen3", Path.cwd())
+        probe_reference(config["reference_audio"], run)
+    except (ValueError, OSError, subprocess.SubprocessError) as exc:
+        return str(exc)
+    return None
+
+
+def voice_status(name, saved):
+    """So a broken voice is listed with its reason instead of hiding the working ones."""
+    language = saved.get("language", DEFAULT_LANGUAGE) if isinstance(saved, dict) else None
+    problem = voice_problem(name)
+    entry = {"name": name, "language": language, "ready": problem is None}
+    return {**entry, "reason": problem} if problem else entry
+
+
+def can_clone():
+    """So nobody is offered a recording that this machine can't turn into speech."""
+    try:
+        check_platform()
+    except ValueError:
+        return False
+    return True
+
+
+def status(language=None):
+    """So one call settles every saved setting, with the voice for ``language`` already picked."""
     try:
         saved_photo()
         photo = True
     except ValueError:
         photo = False
     try:
-        defaults = read_registry().get("defaults", {})
-    except (ValueError, OSError):
-        defaults = {}
-    try:
-        config = resolve_voice_config({"profile": "own_voice"}, "qwen3", Path.cwd())
-        probe_reference(config["reference_audio"], run)
-        return {"ready": True, "profile": "own_voice", "photo": photo, "defaults": defaults}
-    except (ValueError, OSError, subprocess.SubprocessError) as exc:
-        return {
-            "ready": False,
-            "profile": "own_voice",
-            "photo": photo,
-            "defaults": defaults,
-            "reason": str(exc),
-        }
-
-
-def read_registry():
-    registry = registry_path()
-    if not registry.exists():
-        return {}
-    data = json.loads(registry.read_text())
-    if not isinstance(data, dict):
-        raise ValueError("The voice registry must be a JSON object; repair it before saving")
-    return data
+        registry = read_registry()
+        voices = [voice_status(name, saved) for name, saved in saved_voices(registry).items()]
+        problem = {}
+    except (ValueError, OSError) as exc:
+        registry, voices, problem = {}, [], {"reason": str(exc)}
+    defaults = registry.get("defaults", {})
+    usable = {voice["name"]: voice["language"] for voice in voices if voice["ready"]}
+    voice, choices = select_voice(defaults.get("voice"), usable, language)
+    return {
+        "ready": bool(usable),
+        "voice": voice,
+        "choices": choices,
+        "voices": voices,
+        "can_clone": can_clone(),
+        "photo": photo,
+        "defaults": defaults,
+        **problem,
+    }
 
 
 def write_registry(data, temporary):
@@ -138,10 +199,12 @@ def save_defaults(settings):
         write_registry(data, temporary)
 
 
-def register(payload, replace=False):
-    """Validate audio before atomically registering it. Replace a usable profile only on request."""
-    if status()["ready"] and not replace:
-        raise ValueError("own_voice is already registered; the existing recording was kept")
+def register(payload, name=DEFAULT_VOICE, language=DEFAULT_LANGUAGE, replace=False):
+    """Validate audio before atomically registering it. Replace a usable voice only on request."""
+    check_voice_name(name)
+    language = spoken_language(language)
+    if not replace and voice_problem(name) is None:
+        raise ValueError(f"{name} is already registered; the existing recording was kept")
     if not isinstance(payload, dict):
         raise ValueError("Expected a recording and transcript")
     transcript = payload.get("transcript")
@@ -202,28 +265,60 @@ def register(payload, replace=False):
                 "The recording ends mid-speech. Pause a moment after your last word, then press Stop"
             )
         data = read_registry()
-        previous = (
-            data.get("own_voice", {}).get("reference_audio")
-            if isinstance(data.get("own_voice"), dict)
-            else None
-        )
-        name = f"own_voice-{uuid.uuid4().hex}.wav"
-        target.replace(directory / name)
-        data["own_voice"] = {
+        voices = saved_voices(data)
+        old = voices.get(name)
+        previous = old.get("reference_audio") if isinstance(old, dict) else None
+        audio_name = f"{name}-{uuid.uuid4().hex}.wav"
+        target.replace(directory / audio_name)
+        voices[name] = {
             "backend": "qwen3",
             "model": QWEN_MODEL,
-            "reference_audio": name,
+            "reference_audio": audio_name,
             "reference_text": transcript.strip(),
-            "language": "English",
+            "language": language,
         }
+        data.pop(DEFAULT_VOICE, None)  # saved_voices already carried the old entry over
+        data["voices"] = voices
         write_registry(data, temporary)
     remove_replaced(previous)
 
 
-def recorder_server(replace=False):
-    token = secrets.token_urlsafe(32)
+def preview(name, text=None, backend="qwen3", speed=1):
+    """So the user judges a voice by ear before it narrates a demo; returns the WAV's path."""
+    check_voice_name(name)
+    if backend == "qwen3":
+        voice = {"backend": backend, "profile": name, "speed": speed}
+        language = resolve_voice_config(voice, backend, Path.cwd())["language"].capitalize()
+    else:
+        voice = {"backend": backend, "voice": name, "speed": speed}
+        language = DEFAULT_LANGUAGE
+    scene = {"id": f"preview-{name}", "narration": sample(language, "preview", text)}
+    directory = registry_path().parent
+    directory.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=directory) as temporary:
+        generate({"voice": voice, "scenes": [scene]}, backend, Path(temporary), os.environ)
+        spoken = f"{scene['id']}.wav"
+        return (Path(temporary) / spoken).replace(directory / spoken)
+
+
+def recorder_page(token, name, language, passage):
+    """Escapes every value in one pass, so a passage can't inject markup or another placeholder."""
+    values = {
+        "TOKEN": token,
+        "NAME": name,
+        "LANGUAGE": language,
+        "LANG": LANGUAGES[language.lower()],
+        "PASSAGE": passage,
+    }
     page = Path(__file__).with_name("own_voice.html").read_text()
-    page = page.replace("__TOKEN__", token).replace("__READING__", READING)
+    return re.sub(r"__([A-Z]+)__", lambda match: html.escape(values[match[1]]), page)
+
+
+def recorder_server(name=DEFAULT_VOICE, language=DEFAULT_LANGUAGE, text=None, replace=False):
+    check_voice_name(name)
+    language = spoken_language(language)
+    token = secrets.token_urlsafe(32)
+    page = recorder_page(token, name, language, sample(language, "passage", text))
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args):
@@ -275,11 +370,11 @@ def recorder_server(replace=False):
                 if not 0 < length <= MAX_UPLOAD:
                     raise ValueError("Empty or oversized recording")
                 self.connection.settimeout(15)
-                register(json.loads(self.rfile.read(length)), replace)
+                register(json.loads(self.rfile.read(length)), name, language, replace)
             except (ValueError, OSError, subprocess.SubprocessError) as exc:
                 self.respond(400, json.dumps({"error": str(exc)}))
                 return
-            self.respond(200, json.dumps({"ready": True, "profile": "own_voice"}))
+            self.respond(200, json.dumps({"ready": True, "name": name}))
             self.server.saved = True
 
     server = HTTPServer(("127.0.0.1", 0), Handler)
@@ -294,7 +389,30 @@ def main(argv=None):
         "--status", action="store_true", help="check registration without recording"
     )
     parser.add_argument(
-        "--replace", action="store_true", help="record a new voice over the registered one"
+        "--name", default=DEFAULT_VOICE, help="the voice to record (default: %(default)s)"
+    )
+    parser.add_argument(
+        "--language",
+        help=f"what the recording is spoken in (default: {DEFAULT_LANGUAGE}); "
+        "with --status, the narration's language, to pick its voice",
+    )
+    parser.add_argument(
+        "--text", help="the passage to read, or the sentence to preview, instead of the built-in"
+    )
+    parser.add_argument(
+        "--replace", action="store_true", help="record this voice again over the registered one"
+    )
+    parser.add_argument(
+        "--preview", metavar="NAME", help="speak a short sample with this voice and print its path"
+    )
+    parser.add_argument(
+        "--backend",
+        choices=("qwen3", "kokoro"),
+        default="qwen3",
+        help="with --preview: qwen3 for a recorded voice (default), kokoro for a free one",
+    )
+    parser.add_argument(
+        "--speed", type=float, default=1, help="with --preview: 0.5 to 2 (default: %(default)s)"
     )
     parser.add_argument(
         "--no-open", action="store_true", help="print the recorder URL without opening it"
@@ -308,6 +426,18 @@ def main(argv=None):
         help=f"merge these settings ({', '.join(DEFAULT_FIELDS)}) into the saved defaults",
     )
     args = parser.parse_args(argv)
+    try:
+        language = spoken_language(args.language) if args.language else None
+    except ValueError as exc:
+        parser.error(str(exc))
+    if args.preview:
+        try:
+            path = preview(args.preview, args.text, args.backend, args.speed)
+        except (ValueError, OSError, TtsError) as exc:
+            print(json.dumps({"preview": None, "reason": str(exc)}), flush=True)
+            return 1
+        print(json.dumps({"preview": str(path)}), flush=True)
+        return 0
     if args.save_defaults:
         try:
             save_defaults(json.loads(args.save_defaults))
@@ -324,11 +454,23 @@ def main(argv=None):
             return 1
         print(json.dumps(status()), flush=True)
         return 0
-    result = status()
-    print(json.dumps(result), flush=True)
-    if args.status or (result["ready"] and not args.replace):
+    result = status(language)
+    if args.status or "reason" in result:
+        print(json.dumps(result), flush=True)
         return 0 if result["ready"] else 1
-    server, url = recorder_server(args.replace)
+    if not args.replace and any(v["ready"] and v["name"] == args.name for v in result["voices"]):
+        print(json.dumps(result), flush=True)
+        return 0
+    missing = [tool for tool in ("ffmpeg", "ffprobe") if not shutil.which(tool)]
+    if missing:
+        parser.error(f"install {' and '.join(missing)} first; a recording can't be saved without")
+    try:
+        server, url = recorder_server(
+            args.name, language or DEFAULT_LANGUAGE, args.text, args.replace
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
+    print(json.dumps(result), flush=True)
     print(f"Record your voice: {url}", flush=True)
     if not args.no_open:
         webbrowser.open(url)
@@ -338,7 +480,7 @@ def main(argv=None):
                 server.handle_request()
     except KeyboardInterrupt:
         return 1
-    print(json.dumps({"ready": True, "profile": "own_voice"}), flush=True)
+    print(json.dumps({"ready": True, "name": args.name}), flush=True)
     return 0
 
 
