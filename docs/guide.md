@@ -76,6 +76,17 @@ writes the edits as a post recipe, `demos/<slug>/post.json`, runs `scripts/postp
 hands over `<slug>-post.mp4` and `<slug>-post.srt`. Change one value later and re-run: the rest
 comes out the same. Every operation, with examples: [post-processing](postprocessing.md).
 
+### Share on Loom
+
+```text
+/product-demo:loom
+/product-demo:loom csv-export
+```
+
+Uploads `<slug>-post.mp4` when there is one, else `<slug>.mp4`, to your Loom library and hands
+back the share link. It uses Loom's website in the recording browser, so you sign in to Loom
+there once. Uploading a file needs a Loom Business plan or higher.
+
 ### Set up
 
 ```
@@ -186,6 +197,7 @@ are burned in with `rsvg-convert` (`brew install librsvg`).
 | `skills/run/SKILL.md` | The `run` skill: interview, approval, narration, recording, compose and verify |
 | `skills/setup/SKILL.md` | The `setup` skill: tool check, status table, settings interview |
 | `skills/postprocessing/SKILL.md` | The `postprocessing` skill: post recipe, run, verify |
+| `skills/loom/SKILL.md` | The `loom` skill: upload a finished video to Loom, hand back the link |
 | `skills/report/SKILL.md` | The `report` skill: storyboard, stage page, draft spec, then `run` |
 | `references/stage-page.md` | What makes a report page recordable, and why |
 | `assets/stage-page.html` | The stage page skeleton a report walkthrough starts from |

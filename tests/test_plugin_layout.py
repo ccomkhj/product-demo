@@ -78,6 +78,13 @@ def test_report_skill_builds_on_the_shipped_stage_page_and_hands_over_to_run():
     assert (ROOT / "assets/stage-check.js").is_file()
 
 
+def test_loom_skill_uploads_through_the_recording_browser():
+    assert skill_front_matter("loom")["name"] == "loom"
+    text = (ROOT / "skills/loom/SKILL.md").read_text(encoding="utf-8")
+    assert "upload_file" in text
+    assert "https://www.loom.com/share/" in text
+
+
 def test_stage_page_rules_name_every_rule_the_stage_check_reports():
     check = (ROOT / "assets/stage-check.js").read_text(encoding="utf-8")
     rules = (ROOT / "references/stage-page.md").read_text(encoding="utf-8")

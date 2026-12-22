@@ -84,6 +84,13 @@ You get three files in `demos/<slug>/`:
   /product-demo:report docs/auth-design.md for engineers who have not read the PR
   ```
 
+- **Share it on Loom** with `/product-demo:loom`. It uploads the video to your Loom library
+  and gives you the link (uploading a file needs a Loom Business plan).
+
+  ```
+  /product-demo:loom csv-export
+  ```
+
 - **See or change your settings** with `/product-demo:setup`, or say what you want:
   `/product-demo:setup change my voice`.
 - **Go deeper:** voices, presenter bubble, preflight checks and internals are in the
@@ -99,6 +106,7 @@ Give Claude this page's link and say "set this up for me". Agent, the flow is:
 3. **Make a demo:** follow [`skills/run/SKILL.md`](skills/run/SKILL.md) (`/product-demo:run <what to show>`).
 4. **Edit a finished video:** follow [`skills/postprocessing/SKILL.md`](skills/postprocessing/SKILL.md)
    (`/product-demo:postprocessing`).
+5. **Share it on Loom:** follow [`skills/loom/SKILL.md`](skills/loom/SKILL.md) (`/product-demo:loom`).
 
 ## License
 
