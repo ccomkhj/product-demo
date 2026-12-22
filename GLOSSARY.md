@@ -102,12 +102,18 @@ when the edit map says the subtitles are burned in (missing: burned).
 
 **Registry**:
 The per-user `~/.config/product-demo/config.json` (under `$XDG_CONFIG_HOME` when set)
-holding `own_voice`, `own_photo` and the defaults; an old `.voices/` one is copied there once.
+holding the own voices, `own_photo` and the defaults; an old `.voices/` one is copied there once.
 _Avoid_: profile config
 
 **Own voice**:
-The user's registered recording, cloned by the qwen3 backend.
+A recording the user registered under a name and in one language, cloned by the qwen3
+backend. A user can have several; a spec selects one with `voice.profile`.
 _Avoid_: custom voice
+
+**Voice selection**:
+How `own_voice.py --status` settles the voice from the saved default, the usable own voices
+and the narration's language, or returns choices for the user.
+_Avoid_: voice detection
 
 **Presenter**:
 The round photo bubble in a corner whose halo glows with the voice (spec field `avatar`).

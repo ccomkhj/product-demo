@@ -1,6 +1,6 @@
 # Configure mode (`/product-demo:run --configure`)
 
-Asks every setting with AskUserQuestion, records the voice if chosen, and saves the
+Asks every setting with AskUserQuestion, records the voices chosen, and saves the
 answers as the defaults that default mode reads (see **Settings** in `${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md`).
 
 ## 1. Current state
@@ -21,7 +21,7 @@ holds. "Other" is always available for a free answer (a path, a voice ID, a size
 
 | Question | Options |
 |----------|---------|
-| Voice | My own voice (local clone, Apple Silicon) · Kokoro (free, local) · OpenAI or ElevenLabs (API key) · macOS `say` |
+| Voice | My own voice (local clone; only with `can_clone: true`) · Kokoro (free, local) · OpenAI or ElevenLabs (API key) · macOS `say` |
 | Subtitles | Burned into the video · Separate `.srt` only |
 | Purpose (only when the request describes a demo) | Feature announcement · Customer tutorial · Sales walkthrough · Custom |
 | Length (only when the request describes a demo) | Template suggestion · 30 s · 60 s · 120 s |
@@ -30,8 +30,7 @@ holds. "Other" is always available for a free answer (a path, a voice ID, a size
 
 | Question | When | Options |
 |----------|------|---------|
-| Own voice | own voice and `ready: true` | Keep my recording · Record again |
-| Language | own voice | English · Korean · German · Japanese |
+| Languages to record (multiSelect) | own voice | English · German · Keep what I have (only with `ready: true`); any other language via Other |
 | Kokoro voice | Kokoro | `af_heart` · `am_michael` · `bf_emma` · `bm_george` |
 | API voice | OpenAI or ElevenLabs | OpenAI `alloy` · OpenAI `nova` · ElevenLabs (voice ID via Other) |
 | Speed | always | Normal (1.0) · Slower (0.9) · Faster (1.1) |
@@ -39,17 +38,26 @@ holds. "Other" is always available for a free answer (a path, a voice ID, a size
 | Video size | when Call 2 has room, else Call 3 | 1920×1080 · 1280×720 · 1080×1920 (vertical) |
 | Device | when Call 2 has room, else Call 3 | Desktop · Phone (every scene recorded as a phone) |
 
-**Call 3** (presenter chosen)
+Name the voice behind a language that already has one in its label ("German (recorded as
+`german`)"): picking it records that voice again.
 
-| Question | Options |
-|----------|---------|
-| Corner | Auto (the corner the actions don't use) · Bottom-left · Bottom-right · Top-right |
-| Size | Default (0.2) · Small (0.15) · Large (0.3) |
+**Call 3** (presenter chosen, or a question left over from Call 2)
+
+| Question | When | Options |
+|----------|------|---------|
+| Corner | presenter chosen | Auto (the corner the actions don't use) · Bottom-left · Bottom-right · Top-right |
+| Size | presenter chosen | Default (0.2) · Small (0.15) · Large (0.3) |
 
 ## 3. Act
 
-- Own voice, not registered or "Record again": run the **Recorder** in `${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md`
-  (`--replace` for "Record again"). Done when `--status` reports `ready: true`.
+- Own voice: for each language picked, one after the other:
+  1. Run the **Recorder** in `${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md`, with
+     the existing name and `--replace` when that language already has a voice.
+  2. Run `own_voice.py --preview <name>` (with `--text` for a language without a built-in
+     sentence) and play the file it prints with `afplay`. The first preview downloads the model.
+  3. Ask one AskUserQuestion: Keep · Record again. On "Record again", repeat with `--replace`.
+- More than one voice is `ready` in `--status`: ask which is the default, with the names as
+  options. The default speaks only when no other voice was recorded in the demo's language.
 - A new photo: `own_voice.py --photo <path>`.
 
 ## 4. Save
@@ -62,7 +70,7 @@ uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/own_
 
 ```json
 {
-  "voice": {"backend": "qwen3", "profile": "own_voice", "language": "Korean", "speed": 1.1},
+  "voice": {"backend": "qwen3", "profile": "german", "speed": 1.1},
   "avatar": {"profile": "own_photo", "corner": "top-right", "size": 0.15},
   "viewport": {"width": 1920, "height": 1080},
   "device": "desktop",
@@ -70,7 +78,7 @@ uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/own_
 }
 ```
 
-Kokoro is `{"backend": "kokoro", "voice": "am_michael"}`; no presenter is `"avatar": false`;
+An own voice needs no `language`: each demo sets its own. Kokoro is `{"backend": "kokoro", "voice": "am_michael"}`; no presenter is `"avatar": false`;
 leave out `corner` for Auto. Purpose and length belong to this demo only: they go into its
 spec, never into the defaults. Done when the command prints the status with the new
 `defaults`.

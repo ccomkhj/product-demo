@@ -54,7 +54,7 @@ More ways to start:
 ```text
 /product-demo:run --configure
 /product-demo:run Make a 30-second feature announcement for CSV export on https://app.example.com/reports. Use the presenter avatar me.png.
-/product-demo:run Show how to invite a teammate from Settings, in my own voice.
+/product-demo:run Show how to invite a teammate from Settings, in German, in my own voice.
 /product-demo:run Re-compose demos/csv-export without burned-in subtitles.
 ```
 
@@ -81,7 +81,7 @@ comes out the same. Every operation, with examples: [post-processing](postproces
 /product-demo:run --configure
 ```
 
-Asks every setting (voice, own-voice recording, speed, presenter, video size, subtitles,
+Asks every setting (voice, own-voice recordings by language, speed, presenter, video size, subtitles,
 and purpose and length if you describe a demo too) and saves the answers as the defaults
 for later `/product-demo:run` runs. Run it again to change them. The defaults stay in the
 per-user `~/.config/product-demo/config.json` (under `$XDG_CONFIG_HOME` when set), so they survive plugin updates.
@@ -137,11 +137,18 @@ Model and language are configurable; see [the configuration example](../referenc
 Initial setup downloads dependencies and weights; cached generation works offline.
 Kokoro remains the default when no explicit backend or API key is configured.
 
-To set up your reusable voice, run `uv run python scripts/own_voice.py`. If `own_voice` is
-already registered and valid, it returns immediately; add `--replace` to record a new one.
-Otherwise a local browser page lets you record and save it. Future demos can use
-`"voice": {"backend": "qwen3", "profile": "own_voice"}` without asking again.
-The recording and registry stay in `~/.config/product-demo/` (under `$XDG_CONFIG_HOME` when set); an old `.voices/` registry (from a skill install in `~/.claude/skills/product-demo/` or `~/.agents/skills/product-demo/`, or a plugin checkout) is copied there once.
+Record one voice per language you make demos in, once each:
+
+```bash
+uv run python scripts/own_voice.py --name english
+uv run python scripts/own_voice.py --name german --language German
+uv run python scripts/own_voice.py --preview german
+```
+
+A local browser page lets you record and save each one. Later demos use the voice recorded in
+their language without asking. They ask only when several voices fit equally well. All
+options are in the [spec reference](../references/demo-spec.md#local-voice-cloning).
+The recordings and registry stay in `~/.config/product-demo/` (under `$XDG_CONFIG_HOME` when set); an old `.voices/` registry (from a skill install in `~/.claude/skills/product-demo/` or `~/.agents/skills/product-demo/`, or a plugin checkout) is copied there once.
 
 ## Presenter bubble
 

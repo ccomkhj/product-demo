@@ -38,7 +38,7 @@ A personal-voice listening check requires the user's recording and transcript. S
 peak memory, and fully disconnected operation must be measured rather than inferred
 from model size; validation results are reported separately.
 
-Sources: https://blaizzy.github.io/mlx-audio/models/tts/qwen3-tts/ and the pinned
+Sources: https://github.com/Blaizzy/mlx-audio/blob/v0.6.1/docs/models/tts/qwen3-tts.md and the pinned
 model's Hugging Face config/model card.
 
 ## Implementation validation (2026-10-22)

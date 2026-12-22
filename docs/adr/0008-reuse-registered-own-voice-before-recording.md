@@ -1,6 +1,6 @@
 # 0008: Reuse the registered own_voice before recording
 
-Status: accepted (2026-10-22), amended by ADR-0009 (2026-10-23).
+Status: accepted (2026-10-22), amended by ADR-0009 (2026-10-23) and ADR-0012 (2026-12-22).
 
 ## Context
 

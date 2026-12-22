@@ -26,7 +26,7 @@ ffmpeg without libass (see `${CLAUDE_PLUGIN_ROOT}/docs/adr/0001-burn-subs-rsvg-f
 - **Default** (`/product-demo:run <request>`): ask no setting questions. Settings come from the
   request, then the saved defaults, then the built-in defaults (see **Settings**). The
   gates still apply: missing pages or URLs (step 1), script approval (step 2), manual
-  sign-in (step 3), and a missing own voice (see **Settings**).
+  sign-in (step 3), and a missing or ambiguous own voice (see **Settings**).
 - **Configure** (`--configure` in the arguments, or the user asks to change the saved
   settings): follow `${CLAUDE_PLUGIN_ROOT}/references/configure.md` before step 1. It asks every setting,
   records the voice if chosen, and saves the answers as the new defaults.
@@ -229,19 +229,21 @@ new audio or new fitting can break length, overlay effects or sync just like a n
 
 ## Settings
 
-Run once per demo, before writing the spec:
+Run once per demo, before writing the spec, with the language the narration will be in:
 
 ```bash
-uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/own_voice.py --status
+uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/own_voice.py --status --language <language>
 ```
 
-It prints `ready` (own voice registered), `photo` (presenter photo saved) and `defaults`
-(saved by `${CLAUDE_PLUGIN_ROOT}/references/configure.md`). For each setting, the user's request wins, then
-`defaults`, then the fallback:
+It prints `defaults` (saved by `${CLAUDE_PLUGIN_ROOT}/references/configure.md`), `photo` (presenter
+photo saved), `voices` (the registered own voices) and the voice for this demo: `voice`, or
+`choices` when only the user can decide. A language it rejects can't be cloned: rerun without
+`--language` for the other settings, and use a voice that isn't cloned. For each setting, the user's
+request wins, then `defaults`, then the fallback:
 
 | Setting | `defaults` field | Fallback |
 |---------|------------------|----------|
-| Voice | `voice` (copy into the spec) | `ready: true` → `{"backend": "qwen3", "profile": "own_voice"}`; otherwise the **missing own voice** gate |
+| Voice | already applied: copy the status's top-level `voice` into the spec | see **Voice** |
 | Presenter | `avatar` (`false` = none; else copy into the spec) | `photo: true` → `{"profile": "own_photo"}`; otherwise none |
 | Video size | `viewport` (copy into the spec) | 1920×1080 |
 | Device | `device` (copy into the spec as the top-level `device`) | desktop |
@@ -250,25 +252,38 @@ It prints `ready` (own voice registered), `photo` (presenter photo saved) and `d
 Place a presenter without a saved `corner` in the corner the scenes' actions don't use
 (keycaps take bottom-right, the Back badge top-left).
 
-**Missing own voice** (no saved `voice`, `ready: false`): ask one AskUserQuestion with two
-options, "Record my voice now (Recommended)" and "Use the free Kokoro voice". On Kokoro,
-save the choice so later demos skip the question:
-`own_voice.py --save-defaults '{"voice": {"backend": "kokoro"}}'`. On record, run the
-recorder below.
+**Voice**: a voice named in the request wins, then `voice`. A request for "my own voice" without
+a name, when `voice` isn't a clone, means the ready voice recorded in the narration's language;
+if that isn't exactly one, treat the ready `voices` as `choices`. With `voice: null`:
 
-**Recorder**: `uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/own_voice.py`
-(`--replace` to record over a registered voice). It opens a local recording page and waits.
+- `choices` has names: ask one AskUserQuestion with those names as options.
+- `choices` is empty and `can_clone` is true (the **missing own voice** gate): ask one
+  AskUserQuestion with two options, "Record my voice now (Recommended)" and "Use the free
+  Kokoro voice". On Kokoro, save the choice so later demos skip the question:
+  `own_voice.py --save-defaults '{"voice": {"backend": "kokoro"}}'`. On record, run the
+  recorder below in the narration's language, then `--status` again.
+- `choices` is empty and `can_clone` is false: use `{"backend": "kokoro"}` without asking.
+
+For an own voice that the request or the user's answer names, write
+`{"backend": "qwen3", "profile": "<name>", "language": "<narration's language>"}`, plus the
+`speed` and `model` of `defaults.voice` when that is a `qwen3` voice.
+
+**Recorder**: `uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/own_voice.py --name <name> --language <language>`
+(`--replace` to record over that voice; the others are untouched). Name a new voice after its
+language in lowercase (`english`, `german`) unless the user gives a name. English and German have a
+built-in passage; for another language, write one that takes 10–20 seconds to read and pass it
+with `--text`. It opens a local recording page and waits.
 Tell the user to click Record, read the passage, pause a moment, stop, check the transcript
 matches word-for-word, and click Save my voice. A recording that ends mid-speech is
 rejected, because Qwen would speak the missing words at the start of every scene. The user
 controls microphone permission and recording; never press Record on their behalf. The
 command registers the validated audio and transcript in `~/.config/product-demo/config.json`
 and exits after save. Use `--no-open` and share the printed URL when opening a browser is
-unavailable. Done when `--status` reports `ready: true`; recheck it after a cancelled or
-failed recording.
+unavailable. Done when `--status` lists the voice in `voices` with `ready: true`; recheck it
+after a cancelled or failed recording.
 
 A registered voice is reused silently on every demo: no reuse, re-record or voice-approval
-question (the script approval still applies). Preserve explicit per-demo model or language
+question (the script approval still applies). Preserve explicit per-demo model
 preferences; explicit per-demo reference recordings need no registered profile. When the
 user gives a photo to keep, save it with `own_voice.py --photo <path>`; it replaces any
 earlier one. See `${CLAUDE_PLUGIN_ROOT}/references/demo-spec.md#local-voice-cloning`.

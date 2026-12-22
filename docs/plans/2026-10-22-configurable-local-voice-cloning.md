@@ -156,8 +156,8 @@ Expected: documented examples remain consistent with validation.
 
 ## Sources and implementation checkpoints
 
-- [MLX Audio Qwen3-TTS documentation](https://blaizzy.github.io/mlx-audio/models/tts/qwen3-tts/): documents the 0.6B Base identifier and `generate(ref_audio=..., ref_text=...)`; Base has no preset speakers.
-- [MLX Audio voice cloning guide](https://blaizzy.github.io/mlx-audio/guides/voice-cloning/): reference audio and transcript workflow.
+- [MLX Audio Qwen3-TTS documentation](https://github.com/Blaizzy/mlx-audio/blob/v0.6.1/docs/models/tts/qwen3-tts.md): documents the 0.6B Base identifier and `generate(ref_audio=..., ref_text=...)`; Base has no preset speakers.
+- [MLX Audio voice cloning guide](https://github.com/Blaizzy/mlx-audio/blob/v0.6.1/docs/guides/voice-cloning.md): reference audio and transcript workflow.
 - Repository sources: `scripts/demo_spec.py`, `scripts/tts.py`, `scripts/kokoro_tts.py`, `scripts/preflight.py`, and ADR-0005.
 
 Dependency versions, snapshot revision, exact loader cache behavior, and hardware measurements must be verified during implementation; this plan does not invent tested values.
