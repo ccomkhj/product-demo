@@ -81,6 +81,17 @@ You get three files in `demos/<slug>/`:
 - **Go deeper:** voices, presenter bubble, preflight checks and internals are in the
   [guide](docs/guide.md).
 
+## For your agent
+
+Give Claude this page's link and say "set this up for me". Agent, the flow is:
+
+1. **Install:** `claude plugin marketplace add ccomkhj/product-demo`, then
+   `claude plugin install product-demo@product-demo`. Ask the user to restart Claude Code.
+2. **Set up:** follow [`skills/setup/SKILL.md`](skills/setup/SKILL.md) (`/product-demo:setup`).
+3. **Make a demo:** follow [`skills/run/SKILL.md`](skills/run/SKILL.md) (`/product-demo:run <what to show>`).
+4. **Edit a finished video:** follow [`skills/postprocessing/SKILL.md`](skills/postprocessing/SKILL.md)
+   (`/product-demo:postprocessing`).
+
 ## License
 
 [Apache-2.0](LICENSE). Use, change, republish and sell it; keep the [`NOTICE`](NOTICE) file.
