@@ -55,6 +55,13 @@ def test_postprocessing_skill_runs_the_post_processing_script_from_the_plugin_ro
     assert "${CLAUDE_PLUGIN_ROOT}/references/post-recipe.md" in text
 
 
+def test_configure_flag_and_setup_skill_share_one_set_of_instructions():
+    assert skill_front_matter("setup")["name"] == "setup"
+    run = (ROOT / "skills/run/SKILL.md").read_text(encoding="utf-8")
+    assert "${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md" in run
+    assert not (ROOT / "references/configure.md").exists()
+
+
 def test_instructions_refer_to_the_plugin_root_not_a_placeholder():
     for doc in instruction_docs():
         assert "<skill dir>" not in doc.read_text(encoding="utf-8"), doc

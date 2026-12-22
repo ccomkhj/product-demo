@@ -1,6 +1,6 @@
 # 0009: Default and configure modes
 
-Status: accepted (2026-10-23).
+Status: accepted (2026-10-23). Amended by ADR-0013.
 
 ## Context
 

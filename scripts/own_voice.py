@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reuse a registered voice, or serve a local microphone recorder for it; --status reports what
 is saved, --preview speaks a sample, --photo saves own_photo, --save-defaults saves the settings
-chosen by --configure."""
+chosen in the setup skill."""
 
 import argparse
 import base64
@@ -283,15 +283,20 @@ def register(payload, name=DEFAULT_VOICE, language=DEFAULT_LANGUAGE, replace=Fal
     remove_replaced(previous)
 
 
-def preview(name, text=None):
-    """So the user judges a clone by ear before it narrates a demo; returns the WAV's path."""
+def preview(name, text=None, backend="qwen3", speed=1):
+    """So the user judges a voice by ear before it narrates a demo; returns the WAV's path."""
     check_voice_name(name)
-    voice = {"backend": "qwen3", "profile": name}
-    language = resolve_voice_config(voice, "qwen3", Path.cwd())["language"].capitalize()
+    if backend == "qwen3":
+        voice = {"backend": backend, "profile": name, "speed": speed}
+        language = resolve_voice_config(voice, backend, Path.cwd())["language"].capitalize()
+    else:
+        voice = {"backend": backend, "voice": name, "speed": speed}
+        language = DEFAULT_LANGUAGE
     scene = {"id": f"preview-{name}", "narration": sample(language, "preview", text)}
     directory = registry_path().parent
+    directory.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=directory) as temporary:
-        generate({"voice": voice, "scenes": [scene]}, "qwen3", Path(temporary), os.environ)
+        generate({"voice": voice, "scenes": [scene]}, backend, Path(temporary), os.environ)
         spoken = f"{scene['id']}.wav"
         return (Path(temporary) / spoken).replace(directory / spoken)
 
@@ -401,6 +406,15 @@ def main(argv=None):
         "--preview", metavar="NAME", help="speak a short sample with this voice and print its path"
     )
     parser.add_argument(
+        "--backend",
+        choices=("qwen3", "kokoro"),
+        default="qwen3",
+        help="with --preview: qwen3 for a recorded voice (default), kokoro for a free one",
+    )
+    parser.add_argument(
+        "--speed", type=float, default=1, help="with --preview: 0.5 to 2 (default: %(default)s)"
+    )
+    parser.add_argument(
         "--no-open", action="store_true", help="print the recorder URL without opening it"
     )
     parser.add_argument(
@@ -418,7 +432,7 @@ def main(argv=None):
         parser.error(str(exc))
     if args.preview:
         try:
-            path = preview(args.preview, args.text)
+            path = preview(args.preview, args.text, args.backend, args.speed)
         except (ValueError, OSError, TtsError) as exc:
             print(json.dumps({"preview": None, "reason": str(exc)}), flush=True)
             return 1
@@ -447,6 +461,9 @@ def main(argv=None):
     if not args.replace and any(v["ready"] and v["name"] == args.name for v in result["voices"]):
         print(json.dumps(result), flush=True)
         return 0
+    missing = [tool for tool in ("ffmpeg", "ffprobe") if not shutil.which(tool)]
+    if missing:
+        parser.error(f"install {' and '.join(missing)} first; a recording can't be saved without")
     try:
         server, url = recorder_server(
             args.name, language or DEFAULT_LANGUAGE, args.text, args.replace

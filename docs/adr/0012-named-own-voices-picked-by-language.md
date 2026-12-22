@@ -1,6 +1,6 @@
 # 0012: Several named own voices, picked by the demo's language
 
-Status: accepted (2026-12-22). Amends ADR-0008.
+Status: accepted (2026-12-22). Amends ADR-0008. Amended by ADR-0013.
 
 ## Context
 

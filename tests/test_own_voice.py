@@ -457,3 +457,26 @@ def test_preview_explains_what_is_missing(registry, spoken, capsys):
     assert own_voice.main(["--preview", "freddy"]) == 1
     assert "registered: french" in json.loads(capsys.readouterr().out)["reason"]
     assert spoken == []
+
+
+def test_free_voice_can_be_heard_before_anything_is_saved(registry, monkeypatch, capsys):
+    asked = []
+
+    def synthesize(scenes, config, directory, _env, _transport):
+        asked.append((config["voice"], config["speed"]))
+        raw = directory / "raw.wav"
+        raw.write_bytes(base64.b64decode(recording()["audio"]))
+        yield scenes[0]["id"], raw
+
+    monkeypatch.setitem(tts.BACKENDS, "kokoro", tts.Backend(synthesize))
+    assert own_voice.main(["--preview", "bf_emma", "--backend", "kokoro", "--speed", "0.9"]) == 0
+    assert Path(json.loads(capsys.readouterr().out)["preview"]).is_file()
+    assert asked == [("bf_emma", 0.9)] and not registry.exists()
+
+
+def test_recorder_stays_closed_until_a_recording_can_be_saved(registry, monkeypatch, capsys):
+    never_record(monkeypatch)
+    monkeypatch.setattr(own_voice.shutil, "which", lambda _name: None)
+    with pytest.raises(SystemExit):
+        own_voice.main(["--name", "english"])
+    assert "install ffmpeg and ffprobe first" in capsys.readouterr().err
