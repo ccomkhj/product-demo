@@ -3,14 +3,16 @@
 The exact call sequences to use when recording a demo. Follow them literally. Every call
 below was run against the Chrome DevTools MCP (`mcp__chrome-devtools__*`). If the tools
 are deferred, load them first with
-`ToolSearch("select:mcp__chrome-devtools__list_pages,mcp__chrome-devtools__navigate_page,mcp__chrome-devtools__resize_page,mcp__chrome-devtools__emulate,mcp__chrome-devtools__evaluate_script,mcp__chrome-devtools__take_snapshot,mcp__chrome-devtools__click,mcp__chrome-devtools__press_key,mcp__chrome-devtools__type_text,mcp__chrome-devtools__upload_file,mcp__chrome-devtools__wait_for,mcp__chrome-devtools__take_screenshot,mcp__chrome-devtools__screencast_start,mcp__chrome-devtools__screencast_stop")`.
+`ToolSearch("select:mcp__chrome-devtools__new_page,mcp__chrome-devtools__close_page,mcp__chrome-devtools__navigate_page,mcp__chrome-devtools__resize_page,mcp__chrome-devtools__emulate,mcp__chrome-devtools__evaluate_script,mcp__chrome-devtools__take_snapshot,mcp__chrome-devtools__click,mcp__chrome-devtools__press_key,mcp__chrome-devtools__type_text,mcp__chrome-devtools__upload_file,mcp__chrome-devtools__wait_for,mcp__chrome-devtools__take_screenshot,mcp__chrome-devtools__screencast_start,mcp__chrome-devtools__screencast_stop")`.
 
-Every tool takes `pageId`. Get it once with `list_pages` (the selected page is marked
-`[selected]`) and use the same id for the whole recording.
+Every tool but `new_page` takes `pageId`. Get it once from the tab you open for the demo (its
+`new_page` result marks it `[selected]`) and use the same id for the whole recording.
 
 ## Rules
 
-- **One tab.** The screencast records one page. Never call `new_page`. Follow links in the
+- **Your own tab.** The browser may hold the user's tabs (mail, admin pages). Work only in the
+  tab you opened, and leave the others as they are.
+- **One tab.** The screencast records one page, so open it before the take. Follow links in the
   same tab, and avoid targets that open a new window.
 - **Re-inject the overlay after every navigation**: after every `navigate_page`
   (url, back, forward, reload) and after any `click` whose result says
@@ -92,7 +94,11 @@ checking the current session. Capability discovery does not prove capture succee
 
 ## Recording start and stop
 
-1. `list_pages({})` → note the selected `pageId`.
+1. Open the demo's own tab, or reuse it if an earlier step did, and note its `pageId`:
+   - No scene has `login: true`: `new_page({ url: "<first scene url>", isolatedContext: "<slug>" })`,
+     a separate window without the user's cookies.
+   - Any scene has `login: true`: `new_page({ url: "<first scene url>" })`, because an isolated
+     window has no saved session.
 2. `resize_page({ pageId, width: <viewport.width>, height: <viewport.height> })` (default 1920×1080).
    Then check what you got:
    `evaluate_script({ pageId, function: "() => [innerWidth, innerHeight]" })`.
@@ -162,7 +168,8 @@ never claim capture ended without confirmation.
 
 At the end: `screencast_stop({ pageId })`. It returns
 `The screencast recording has been stopped and saved to <path>`. If the last scene was a
-phone scene, switch back to desktop afterwards, so the browser is left as it was found.
+phone scene, switch back to desktop afterwards. Once the video is verified, `close_page` the
+demo's tab, so the browser is left as it was found.
 
 ## Phone scenes
 
