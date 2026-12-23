@@ -198,7 +198,8 @@ are burned in with `rsvg-convert` (`brew install librsvg`).
 | `skills/setup/SKILL.md` | The `setup` skill: tool check, status table, settings interview |
 | `skills/postprocessing/SKILL.md` | The `postprocessing` skill: post recipe, run, verify |
 | `skills/loom/SKILL.md` | The `loom` skill: upload a finished video to Loom, hand back the link |
-| `skills/report/SKILL.md` | The `report` skill: storyboard, stage page, draft spec, then `run` |
+| `skills/report/SKILL.md` | The `report` skill: report and storyboard, stage page, draft spec, cold read, then `run` |
+| `references/pr-report.md` | What a pull request's report shows, in which order |
 | `references/stage-page.md` | What makes a report page recordable, and why |
 | `assets/stage-page.html` | The stage page skeleton a report walkthrough starts from |
 | `assets/stage-check.js` | Checks a stage page in the recording browser before a take |

@@ -51,7 +51,8 @@ and regenerate TTS. Do not silently cut text or accelerate speech.
    If the chrome-devtools tools are missing or failed to connect (e.g. `CONNECTION_CLOSED`),
    compare `node --version` with `npm view chrome-devtools-mcp engines`; upgrade Node, make
    it the default (`nvm alias default …`), and restart Claude Code.
-2. Use `list_pages` to select the single recording tab. Check independently accessible
+2. Open the demo's own tab (`mcp-recipes.md`, "Recording start and stop", step 1); never
+   navigate a tab the user had open. Check independently accessible
    scene entry pages with navigation and fresh snapshots. Do not submit forms or rehearse
    actions that change state. A browser error page, login redirect, or ambiguous page does
    not count as successful access.
