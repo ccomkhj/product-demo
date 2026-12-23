@@ -41,12 +41,17 @@ in `references/stage-page.md`.
 _Avoid_: slide, deck, interactive report
 
 **Storyboard**:
-The ordered scenes of a stage page, written before it: each a claim, its evidence, the
+The ordered scenes of a stage page, written before it: each a claim, its exhibit, the
 reveal and the state it ends in.
 _Avoid_: outline, script (that is the narration)
 
+**Exhibit**:
+The real thing on a stage page that proves a scene's claim: a diff hunk, an output, a measured
+number, a quoted line, or a figure of how parts connect.
+_Avoid_: evidence, illustration
+
 **Reveal**:
-The click on a stage page that brings a scene's evidence up, made on its subject.
+The click on a stage page that brings a scene's exhibit up, made on its subject.
 _Avoid_: next button, step trigger
 
 **Stage check**:

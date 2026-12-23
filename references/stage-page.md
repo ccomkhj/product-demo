@@ -14,8 +14,10 @@ works; when a rule and a design idea disagree, the rule wins.
 Write the storyboard before any HTML: an ordered list of scenes, each with
 
 - **claim**: the one sentence the viewer should keep;
-- **evidence**: what is on screen to back it (the lit part of a figure, a row, a number);
-- **reveal**: the click that brings the evidence up, on the subject itself;
+- **exhibit**: the real thing on screen that proves the claim: a diff hunk, an output, a
+  measured number, a quoted line, or a figure of how the parts connect. A box that restates the
+  claim is a label, not an exhibit;
+- **reveal**: the click that brings the exhibit up, on the subject itself;
 - **state**: the URL hash the scene ends in.
 
 Four to seven scenes. A report with more to say gets several stage pages, one per section,
@@ -46,8 +48,8 @@ the click: the clicked part lights first, then what it leads to, then the side p
 the whole sequence inside the ripple's 0.9 s. Dim what the step is not about instead of
 hiding it, so the viewer keeps their place.
 
-One state, one claim. A side panel holds the claim, its evidence and at most one plain-words
-analogy; if it needs more, it is two states.
+One state, one claim. The exhibit gets the most space. A side panel holds the claim, what in
+the exhibit proves it and at most one plain-words analogy; if it needs more, it is two states.
 
 ## Checking the page
 
