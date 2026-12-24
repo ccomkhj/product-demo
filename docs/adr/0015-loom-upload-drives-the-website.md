@@ -11,7 +11,8 @@ link instead. Loom publishes SDKs to record and to embed, but no API to upload a
 
 `/product-demo:loom` uploads through loom.com in the Chrome DevTools MCP browser, which the
 plugin already needs for recording. The skill is instructions only: no script, no token, no
-new dependency. The user signs in to Loom in that browser once.
+new dependency. The user signs in to Loom in that browser once. The skill waits for that
+sign-in and carries on, so the user never has to come back and say they are done.
 
 We rejected an unofficial upload endpoint: it needs a session cookie handed to a script and
 breaks without notice.
