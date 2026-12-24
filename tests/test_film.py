@@ -35,6 +35,9 @@ def chrome_missing():
 
 
 needs_chrome = pytest.mark.skipif(chrome_missing(), reason="needs node and Chrome")
+needs_ffmpeg = pytest.mark.skipif(
+    not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="needs ffmpeg/ffprobe"
+)
 SECONDS = {"one": 2.01, "two": 1.0}
 
 
@@ -145,6 +148,7 @@ def demo(tmp_path):
 
 
 @needs_chrome
+@needs_ffmpeg
 def test_compose_films_the_page_without_a_recording(demo, capsys):
     assert compose.main([str(demo / "demo.json"), "--no-burn-subs"]) == 0, capsys.readouterr().err
 
@@ -164,6 +168,7 @@ def test_compose_films_the_page_without_a_recording(demo, capsys):
 
 
 @needs_chrome
+@needs_ffmpeg
 def test_a_page_that_throws_is_not_filmed(demo, tmp_path):
     page = (
         (demo / "page" / "index.html").read_text().replace("stage3d({", "stage3d({ floor: nope,", 1)

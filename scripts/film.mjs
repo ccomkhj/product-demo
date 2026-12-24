@@ -23,8 +23,6 @@ const write = (bytes) => new Promise((done, fail) => process.stdout.write(bytes,
 let room;
 try {
   await page.resize(width, height);
-  // The computer's own setting would freeze the character in everybody's video.
-  await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
   await page.goto(pathToFileURL(resolve(source)).href);
   room = await page.eval(`__film.open(${from})`);
   for (let frame = +from; frame < +to && !failure; frame++) {

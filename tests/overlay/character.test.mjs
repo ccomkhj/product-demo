@@ -129,8 +129,9 @@ describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
     assert.ok((await framesAsked()) > 3);
 
     await say("speaking", false);
-    await sleep(1500);
-    assert.equal(await framesAsked(), 0);
+    let asked;
+    for (let i = 0; i < 40 && (asked = await framesAsked()); i++); // seconds without a graphics card, as in CI
+    assert.equal(asked, 0);
   });
 
   test("without WebGL it leaves, and the page still tells its story", async () => {

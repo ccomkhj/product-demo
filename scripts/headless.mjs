@@ -93,6 +93,8 @@ export async function launch({ width = 1280, height = 800 } = {}) {
     const cdp = new Cdp(ws);
     await cdp.send("Page.enable");
     await cdp.send("Runtime.enable");
+    // Chrome takes "reduce motion" from the computer; a check would then miss what moves, and a film would stand still.
+    await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
     return { cdp, close, page: pageOf(cdp) };
   } catch (err) {
     // Leave nothing running, or node waits on Chrome instead of exiting.
