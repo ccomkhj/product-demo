@@ -34,7 +34,7 @@ change, follow `${CLAUDE_PLUGIN_ROOT}/references/pr-report.md`; it also orders t
 lays out the page.
 
 Read `${CLAUDE_PLUGIN_ROOT}/references/stage-page.md`, then write the storyboard it
-describes: four to seven scenes, each a claim, its exhibit, the click that reveals it and
+describes into `report.md`: four to seven scenes, each a claim, its exhibit, the click that reveals it and
 the state it ends in. When the report explains one thing (a flow, a comparison, a timeline),
 one figure carries it and the scenes walk that figure; otherwise each scene gives its own
 exhibit the stage. A long report gets the section the audience needs most; say which sections
