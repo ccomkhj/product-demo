@@ -110,3 +110,61 @@ def test_phone_size_must_be_width_x_height(tmp_path):
     assert result.returncode != 0
     assert "WxH" in result.stderr
     assert "Traceback" not in result.stderr
+
+
+def page_marks(path, marks):
+    """What evaluate_script saves when it returns __demo.marks()."""
+    path.write_text(json.dumps([{"scene": s, "event": e, "t_ms": t} for s, e, t in marks]))
+    return path
+
+
+def test_add_appends_the_marks_the_page_made(tmp_path):
+    timeline = tmp_path / "timeline.jsonl"
+    run_mark(timeline, "rec_start", "--sync-ms", "1000")
+    marks = page_marks(tmp_path / "m.json", [("a", "start", 1100), ("a", "end", 1200)])
+
+    result = run_mark(timeline, "add", marks)
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "added 2 marks: a\n"
+    assert [(e["event"], e["t_ms"]) for e in read_events(timeline)[1:]] == [
+        ("start", 1100),
+        ("end", 1200),
+    ]
+
+
+def test_add_leaves_out_marks_of_an_earlier_take(tmp_path):
+    timeline = tmp_path / "timeline.jsonl"
+    run_mark(timeline, "rec_start", "--sync-ms", "1000")
+    run_mark(timeline, "rec_start", "--sync-ms", "5000")
+    marks = page_marks(tmp_path / "m.json", [("a", "start", 1100), ("b", "start", 5100)])
+
+    result = run_mark(timeline, "add", marks)
+
+    assert "left out 1 marks of an earlier take" in result.stdout
+    assert [e.get("scene") for e in read_events(timeline)] == [None, None, "b"]
+
+
+def test_add_refuses_what_marks_did_not_return_and_writes_nothing(tmp_path):
+    timeline = tmp_path / "timeline.jsonl"
+    run_mark(timeline, "rec_start", "--sync-ms", "1000")
+    before = timeline.read_text()
+    bad = tmp_path / "m.json"
+
+    for content in ("[]", "null", "not json", '[{"scene": "a", "event": "begin", "t_ms": 1}]'):
+        bad.write_text(content)
+        result = run_mark(timeline, "add", bad)
+        assert result.returncode == 1, content
+        assert "Traceback" not in result.stderr, content
+    assert timeline.read_text() == before
+
+
+def test_add_needs_a_recording_start(tmp_path):
+    marks = page_marks(tmp_path / "m.json", [("a", "start", 1100)])
+    timeline = tmp_path / "timeline.jsonl"
+    timeline.write_text("")
+
+    result = run_mark(timeline, "add", marks)
+
+    assert result.returncode == 1
+    assert "no rec_start" in result.stderr

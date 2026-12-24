@@ -96,7 +96,7 @@ One recording attempt: `raw.mp4` plus its timeline.
 The marks (`rec_start`, scene start and end, beats) linking a take to the spec.
 
 **Beat**:
-A mark right before an action that has an at phrase.
+A mark right before an action that has an at phrase. The page makes it (ADR-0019).
 
 **Sync flash**:
 The magenta flash that lines the timeline up with video time.

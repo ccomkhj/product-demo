@@ -35,7 +35,7 @@ go laptop → phone → laptop without changing size. The presenter bubble and s
 drawn over phone scenes as over any other.
 
 A phone scene's start marker must carry the window and page sizes the recipe read (the
-`--window`, `--page` and `--dpr` flags of `mark.py`); compose fails with a hint without
+sizes given to `__demo.start`); compose fails with a hint without
 them. A phone scene whose page is desktop-shaped (wider than 1.5 × the phone's shape) also
 fails, instead of being squashed into the frame: re-record it emulated at the phone size.
 
@@ -145,7 +145,7 @@ falls back to a remote service. Without explicit selection, auto-detection stays
 | `actions` | no | Ordered list of actions (below). An empty list is a scene that just shows the page. |
 | `prerequisites` | no | List of visible conditions to check immediately before the scene start marker. |
 | `expected_outcomes` | no | List of visible conditions to check after the actions, before the scene end marker. |
-| `narration` | yes | What the voice says, in plain sentences. Its spoken length sets the scene's length in the final video, and each sentence becomes one subtitle cue. |
+| `narration` | yes | What the voice says, in plain sentences. Its spoken length sets the scene's length in the final video, and each sentence becomes one subtitle cue (over about 60 characters it takes two lines). |
 
 ## Purpose and readiness
 
@@ -173,7 +173,8 @@ Every action has a `type`. Targets are natural-language descriptions of an eleme
 selectors or uids: resolve them against a fresh `take_snapshot` at record time. How to
 perform each one is in `mcp-recipes.md`.
 
-Any action may also have `at`: a phrase copied from the scene's narration (any case). The
+Any action may also have `at`: a phrase copied from the scene's narration (any case). Leave about five
+words between a click's phrase and the next one: the glide and the ripple take 1.7 s. The
 action then starts when the voice reaches that phrase, and the screen holds still until
 it does; without `at`, an action follows the previous one straight away. Give an `at` to
 every action the narration talks about, so the cursor arrives as the words do. Phrases

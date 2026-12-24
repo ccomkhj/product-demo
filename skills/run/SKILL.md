@@ -69,6 +69,10 @@ it again or rewrite its scenes, and go on to step 2's settings and script approv
 Resolve the voice, presenter, viewport, device and subtitle policy with **Settings** below before
 writing the spec.
 
+Look at each page you can reach without changing anything before you write: open the demo's own tab
+(`${CLAUDE_PLUGIN_ROOT}/references/mcp-recipes.md`, "Recording start and stop", step 1) and take a snapshot. Targets and
+checks come from what is there. For a target length, plan about 3 spoken words per second.
+
 Write `demos/<slug>/demo.json` following `${CLAUDE_PLUGIN_ROOT}/references/demo-spec.md`. Narration is spoken
 sentences, pitched at the audience and carrying each page's key message. Hook the viewer,
 don't introduce the site. Talk to "you" about what they gain, not what the screen shows.
@@ -181,10 +185,9 @@ scene whose device changes ("Phone scenes" in `mcp-recipes.md`). The rules that 
 - **Flash `__demo.sync()` right after `screencast_start`** and pass its result to
   `rec_start --sync-ms`. It is the only reliable link between wall-clock marks and video
   time: Chrome doesn't say when the recording began.
-- **Mark every scene start and end, and a beat before every `at` action.** The markers are
+- **Mark every scene start and end, and a beat before every `at` action**, in the page
+  (`__demo.start`, `beat`, `end`), and save the marks after the last scene. They are
   the only link between the raw video and the spec; compose fails loudly if one is missing.
-  Run each beat as its own call between MCP calls, never batched with them, so it lands
-  in order.
 
 Done when `screencast_stop` has saved `demos/<slug>/raw.mp4` and the timeline holds
 `rec_start` with a `sync_ms`, plus a start, an end and one beat per `at` action for every
@@ -193,7 +196,7 @@ scene, and every declared prerequisite and expected outcome passed for this take
 ## 6. Compose
 
 ```
-uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/compose.py demos/<slug>/demo.json [--no-burn-subs]
+uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/compose.py demos/<slug>/demo.json [--burn-subs|--no-burn-subs]
 ```
 
 It prints one line per scene with its fit (hold, speed-up or pad) and lengths, an `at`
@@ -207,16 +210,18 @@ in its corner and prints an `avatar` line.
 ## 7. Verify
 
 Confirm this take passed its scene checks in `readiness.md`. Check the result before
-handing it over; a fitting bug or a missing overlay is invisible in the compose output. Use the recipes in `${CLAUDE_PLUGIN_ROOT}/references/verify.md`:
+handing it over; a fitting bug or a missing overlay is invisible in the compose output:
 
-- **Length:** ffprobe's duration of `<slug>.mp4` must match compose's `total` line, not the
-  sum of the narration lengths, because padded scenes run longer than their narration.
-- **Frames:** a contact sheet per scene must show the scene's page, the cursor on each
-  pointed target, a ripple per click, a keycap per key press, a badge per Back, and the
-  burned-in subtitle. Effects are short (a ripple lasts about 0.9 s), so tile every frame
-  of the moment before calling one missing.
-- **Sync:** 0.3 s after the time on each `at` line of the compose output, its action must
-  be under way, not already over.
+```
+uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/check_video.py demos/<slug>
+```
+
+It checks the length and writes one sheet of frames per scene. Look at every sheet the way
+`${CLAUDE_PLUGIN_ROOT}/references/verify.md` says:
+
+- **Frames:** the scene's page, the cursor on each pointed target, a ripple per click, a keycap
+  per key press, a badge per Back, the burned-in subtitle, and nothing that isn't the app's.
+- **Sync:** each action is under way in its row's first column, not already over.
 
 Done when the length matches, every scene's expected overlay effect has been seen, and
 the actions keep pace with the voice.

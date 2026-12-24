@@ -54,6 +54,11 @@ def video(demo_dir):
     return Path(demo_dir) / f"{slug(demo_dir)}.mp4"
 
 
+def frames(demo_dir):
+    """Where check_video.py writes its sheets."""
+    return Path(demo_dir) / "frames"
+
+
 def post_prefix(demo_dir):
     """Post-processing's outputs start with this: <slug>-post.mp4, <slug>-post.srt, ..."""
     return Path(demo_dir) / f"{slug(demo_dir)}-post"

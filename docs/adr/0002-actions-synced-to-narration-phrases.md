@@ -33,7 +33,8 @@ narration as a whole (hold, speed-up or pad), as before.
 - Timing is only as good as the character share: a TTS voice that dwells on some words
   shifts the phrase a little. Per-word timestamps from the TTS backend would be more
   precise, but `say` doesn't provide them.
-- The agent must run each beat as its own call, between MCP calls, so that it lands in order.
+- ~~The agent must run each beat as its own call, between MCP calls, so that it lands in order.~~
+  Superseded by ADR-0019: the page marks its own beats.
 
 ## Amendment (2026-10-23)
 

@@ -24,63 +24,45 @@ transcript  <transcript.md path>
   (the scene's offset plus its place after the holds and the scene's speed). The phrase
   sits where it falls inside its sentence, so this is often seconds after its cue starts.
   `late` means an earlier segment ran past the phrase and pushed the action back by that
-  much; mark the beats closer to their actions or move the phrase later.
+  much, usually because its phrase follows a click's within about 1.7 s (the glide and the ripple).
+  Under 0.5 s nobody notices; above that, move the phrase later.
 - `sync`: present when `rec_start` has a `sync_ms`; where compose found the flash.
 - A scene's `offset` (where it starts in `<slug>.mp4`) is the sum of the earlier scenes'
   `scene` values.
 
-## Length
+## Length and frames
 
 ```
-ffprobe -v error -show_entries format=duration -of csv=p=0 demos/<slug>/<slug>.mp4
+uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/check_video.py demos/<slug>
 ```
 
-It must match the `total` line to within 1/30 s. Compare against `total`, not the sum of the
-narration lengths, because padded scenes run longer than their narration.
+It checks the video's length against the plan (`length ok`, or exit 1), then writes one sheet per
+scene to `demos/<slug>/frames/<scene-id>.png` and prints which action each row shows. The four
+columns are the action under way (0.3 s in), its click, the click's answer, and the last frame
+before the next action.
 
-## Frames: contact sheet per scene
+Look at every sheet with Read. In each row:
 
-`at` phrases spread a scene's actions across its narration, so sample the whole scene:
-from `offset`, for its `scene` value. ffmpeg won't create `frames/`, so make it first.
-
-```
-mkdir -p demos/<slug>/frames
-ffmpeg -v error -y -ss <offset> -t <scene> -i demos/<slug>/<slug>.mp4 \
-  -vf "fps=8/<scene>,scale=960:-1,tile=2x4:padding=12:color=red" -frames:v 1 \
-  demos/<slug>/frames/<scene-id>.png
-```
-
-Look at each sheet with Read. Confirm the page is the scene's page, the cursor sits on each
-pointed target, clicks show a ripple, keys show their keycap, Back shows its badge and the
-subtitle is legible at the bottom.
+- the page is the scene's page, and the subtitle is legible;
+- column 1: the action has begun and is not already over: the cursor glides to or rests on the target, the
+  scroll moves, the text appears. An action that is already over had its beat marked too late;
+- column 2: a click shows its ripple. Keys show their keycap and Back its badge there or in column 1;
+- column 4: nothing is stuck on screen, such as half a ripple or a pop-up that isn't the app's.
 
 A phone scene's sheet looks different: the page sits inside the phone frame, centred on
 the backdrop colour, clear of the subtitle band, and shows the app's phone layout (not its
 desktop layout squeezed narrow). There is no arrow cursor anywhere. Taps show a grey
 fingertip with the ripple, and a `point` shows a fingertip hovering on its target. An
 arrow cursor, or the desktop layout, in a phone scene means the switch or the
-`__demo.device('phone')` call after injection was missed. Keep the red padding: consecutive frames of a scroll
-line up across a bare tile seam and look like one torn frame.
-
-## Sync
-
-For each `at` line of the compose output, grab a frame 0.3 s after its time:
-
-```
-ffmpeg -v error -y -ss <at time + 0.3> -i demos/<slug>/<slug>.mp4 -frames:v 1 \
-  -vf scale=960:-1 demos/<slug>/frames/<scene-id>-sync-<n>.png
-```
-
-The action must be under way there: the cursor gliding to or resting on its target, the
-scroll moving, the ripple playing. If it is already over, its beat was marked after the
-action had started.
+`__demo.device('phone')` call after injection was missed.
 
 ## Frames: dense tile around one moment
 
-A ripple lasts about 0.9 s, so eight samples often miss it. Before calling one missing, tile
-every frame of that second, cropped around the target (`x`, `y` in output-video pixels):
+A sheet can miss a short effect, and it has no row for a later action without an `at`. Before calling a
+ripple missing, tile every frame of that second, cropped around the target (`x`, `y` in output-video pixels):
 
 ```
+mkdir -p demos/<slug>/frames
 ffmpeg -v error -y -ss <time> -t 1 -i demos/<slug>/<slug>.mp4 \
   -vf "crop=480:270:<x-240>:<y-135>,tile=6x5:padding=4:color=red" -frames:v 1 \
   demos/<slug>/frames/<scene-id>-dense.png
@@ -99,4 +81,4 @@ visual checks. Do not deliver an old `<slug>.mp4` as the result of a failed retr
 
 Compare final measured duration with `target_duration_s` if present, and report the actual
 duration. The pre-recording narration check is an editorial warning, not a guarantee about
-final video length. Preserve the existing duration, frame and sync verification above.
+final video length.

@@ -48,6 +48,7 @@ from subtitles import srt_text
 from tts import SAMPLE_RATE
 from voice_config import saved_photo
 
+SAME_SHAPE = 0.005  # an aspect ratio this close to the viewport's is meant to be the viewport's
 X264 = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
 
 
@@ -139,10 +140,16 @@ def sync_cmd(parts, out):
 
 
 def viewport_filters(viewport):
-    """A desktop take may not match the viewport exactly, so letterbox rather than stretch."""
+    """A desktop take may not match the viewport, so letterbox rather than stretch.
+
+    A window has whole pixels, so a take meant to match can be a hair off (1492x838 for 16:9);
+    that one is stretched, because letterboxing it leaves a thin black line along an edge.
+    """
     width, height = _frame(viewport)
+    matches = f"lt(abs(iw*{height}/ih/{width}-1),{SAME_SHAPE})"
     return [
-        f"scale={width}:{height}:force_original_aspect_ratio=decrease",
+        f"scale=w='if({matches},{width},min({width},trunc({height}*iw/ih/2)*2))'"
+        f":h='if({matches},{height},min({height},trunc({width}*ih/iw/2)*2))'",
         f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2",
     ]
 

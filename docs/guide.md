@@ -231,12 +231,13 @@ are burned in with `rsvg-convert` (`brew install librsvg`).
 | `scripts/tts.py` | Narration audio (Kokoro, `say`, OpenAI or ElevenLabs) |
 | `scripts/kokoro_tts.py` | Local Kokoro synthesis, run by `tts.py` through `uv run` |
 | `scripts/check_audio.py` | Transcribes `qwen3` narration with local whisper to catch leaked or misspoken words |
-| `scripts/mark.py` | Timeline markers written while recording |
+| `scripts/mark.py` | Writes the timeline: the recording's start, and the marks the page made |
 | `scripts/compose.py` | Cuts, syncs and fits the recording; writes the video, subtitles and transcript |
+| `scripts/check_video.py` | Checks the video's length and pulls the frames that show every action, one sheet per scene |
 | `scripts/post_plan.py` | Post plan: validates the post recipe, time map, retimed cues, steps (no ffmpeg) |
 | `scripts/postprocess.py` | Runs the post plan: writes `<slug>-post.mp4`, `.srt` and exports |
 | `scripts/avatar.py` | The presenter bubble: a round photo whose halo glows with the voice |
-| `assets/overlay.js` | The visible cursor, click ripples, keycaps, badges and sync flash |
+| `assets/overlay.js` | The visible cursor, click ripples, keycaps, badges, sync flash and scene marks |
 | `docs/sample/` | A 31-second demo of this repository (spec, video, subtitles), also the reference end-to-end test |
 | `docs/media/` | The README's two report videos and the silent loops cut from them |
 | `tests/` | `uv run pytest` (the overlay tests need node and Chrome) |

@@ -27,8 +27,8 @@ Every tool but `new_page` takes `pageId`. Get it once from the tab you open for 
   description. Never reuse uids from an earlier run or an earlier snapshot of a page that
   has since changed: uids are not stable. On a long page, pass `filePath: "demos/<slug>/snap.txt"`
   and grep it (the MCP writes only under the working directory).
-- **Mark a beat before every `at` action.** Compose cuts the scene there and holds the
-  screen until the narration reaches the phrase, so a missing or extra beat fails compose.
+- **Mark a beat before every `at` action**, with `__demo.beat`. Compose cuts the scene there and
+  holds the screen until the narration reaches the phrase, so a missing or extra beat fails compose.
 - **Use real input.** Clicks, double-clicks and key presses must go through `click`,
   `press_key` and `type_text`. They send real CDP input events, which the overlay draws on
   its own (ripple, double ring, keycap). Don't use `fill` or `fill_form` on screen: they
@@ -36,10 +36,18 @@ Every tool but `new_page` takes `pageId`. Get it once from the tab you open for 
 
 ## Overlay injection
 
-`assets/overlay.js` is a classic script. Inject it with `format: "script"`:
+The MCP reads files only inside its workspace roots (normally the directory Claude Code was
+started in), and the plugin is installed elsewhere. So copy the overlay into the demo folder once
+per take:
 
 ```
-evaluate_script({ pageId, sourcePath: "${CLAUDE_PLUGIN_ROOT}/assets/overlay.js", format: "script" })
+cp ${CLAUDE_PLUGIN_ROOT}/assets/overlay.js demos/<slug>/overlay.js
+```
+
+It is a classic script. Inject it with `format: "script"`:
+
+```
+evaluate_script({ pageId, sourcePath: "<abs path>/demos/<slug>/overlay.js", format: "script" })
 ```
 
 It returns `"overlay installed"` the first time on a document and
@@ -55,15 +63,6 @@ evaluate_script({ pageId, function: "() => __demo.device('phone')" })   // or 'd
 A scene's device is its own `device`, else the demo spec's top-level `device`, else
 `"desktop"`. The device is per document, so a new page starts as desktop until told.
 
-`sourcePath` only works when the file is inside one of the MCP server's workspace roots
-(normally the directory Claude Code was started in). Otherwise the call fails with
-`Access denied: path "..." is not within any of the configured workspace roots`. In that
-case, read `${CLAUDE_PLUGIN_ROOT}/assets/overlay.js` and pass its full contents inline:
-
-```
-evaluate_script({ pageId, format: "script", function: "<entire contents of assets/overlay.js>" })
-```
-
 Leaving out `format: "script"` makes the MCP treat the source as a function declaration,
 and the injection fails with `Error: fn is not a function`.
 
@@ -78,7 +77,12 @@ Called with `evaluate_script` (default `format: "function"`, so `args` work):
 | Call | Effect |
 |------|--------|
 | `__demo.device(device)` | `"desktop"` or `"phone"`. On a phone the arrow cursor is hidden, clicks are drawn as a fingertip plus the ripple where they land, and `point` hovers a fingertip on the target instead of gliding. Keycaps, badges, captions and the flash are the same in both. |
-| `__demo.point(el)` | Glides the cursor to the element's centre (~600 ms). Scrolls it into view first if it is off screen. Resolves when the glide ends. `el` may also be a CSS selector. On a phone a fingertip hovers on the element for the same ~600 ms instead. |
+| `__demo.point(el)` | Glides the cursor to the element's centre (~600 ms), or to the centre of its words when it isn't clickable. Scrolls it into view first if it is off screen. Resolves when the glide ends. `el` may also be a CSS selector. On a phone a fingertip hovers on the element for the same ~600 ms instead. |
+| `__demo.sync()` | The magenta flash. Returns when it was painted, for `rec_start --sync-ms`, and forgets the marks of the last take. |
+| `__demo.start(scene)` | Marks the scene's start. A phone scene adds its sizes (Phone scenes below). |
+| `__demo.beat(scene[, el])` | Waits for the last click's ripple to finish, marks a beat and clears old keycaps; with an element, then does what `point` does. |
+| `__demo.end(scene)` | Waits for the last click's ripple to finish, then marks the scene's end. |
+| `__demo.marks()` | Every mark of this take on this site, for `mark.py add`. |
 | `__demo.tap(el)` | Draws a click on the element (ripple, or fingertip and ripple on a phone) without sending one. Only for a click the recipe can't send (see upload). |
 | `__demo.badge(text[, ms])` | Transient badge at the top left (default 1500 ms). Resolves after ~700 ms, so awaiting it before a navigation keeps it on screen long enough to be recorded. |
 | `__demo.upload(files)` | Badge naming what an `upload` added: `📎 clip.mp4` for one file, a count and kind for several (`📎 3 videos`, `📎 2 images`; mixed kinds say `files`). Resolves like `badge`. |
@@ -99,13 +103,16 @@ checking the current session. Capability discovery does not prove capture succee
      a separate window without the user's cookies.
    - Any scene has `login: true`: `new_page({ url: "<first scene url>" })`, because an isolated
      window has no saved session.
-2. `resize_page({ pageId, width: <viewport.width>, height: <viewport.height> })` (default 1920×1080).
-   Then check what you got:
-   `evaluate_script({ pageId, function: "() => [innerWidth, innerHeight]" })`.
-   The window can't be taller than the screen, so on a laptop a 1920×1080 request can
-   come back as 1920×906. The screencast records the real window, so keep the aspect ratio
-   instead: `resize_page` again to `round(innerHeight × width / height)` × `innerHeight`
-   (1611×906 for 16:9). `compose.py` scales the recording to `viewport`, and on a
+2. Ask for the largest window of the viewport's shape that fits the screen (default 1920×1080):
+
+   ```
+   evaluate_script({ pageId, function: "() => { const [W, H] = [1920, 1080]; const s = Math.min(1, screen.availWidth / W, (screen.availHeight - (outerHeight - innerHeight)) / H); return [Math.round(W * s), Math.round(H * s)]; }" })
+   ```
+
+   `resize_page` to that, then check `[innerWidth, innerHeight]` is what you asked for. A window
+   asked to be taller than the screen comes back with the wrong shape, and Chrome may treat it as
+   maximised and refuse the next resize (`Restore window to normal state`): close that tab and
+   open a new one. `compose.py` scales the recording to `viewport`, and on a
    Retina screen the recording is at 2× pixel density, so the output stays sharp. Don't use `emulate`'s
    `viewport` for this: the screencast crops the emulated page to the real window.
    Do this at the desktop size **even when every scene is a phone scene**, with no
@@ -123,7 +130,7 @@ checking the current session. Capability discovery does not prove capture succee
    It fills the page with magenta for 0.4 s and returns the wall-clock milliseconds at
    which the flash was painted, such as `1760900000123`.
 7. Mark the recording start with that number. It appends to the timeline; compose uses
-   only the events after the last `rec_start`, so a re-recording needs no cleanup:
+   only the events after the last `rec_start`, so the timeline needs no cleanup before a re-recording:
    `uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/mark.py demos/<slug>/timeline.jsonl rec_start --sync-ms <ms>`
 
    Chrome starts the recording on its own clock and never says when, and the agent takes
@@ -141,24 +148,39 @@ Then, for each scene in spec order:
    scenes, which compose drops.
 2. Evaluate this scene's `prerequisites` using the checks in `readiness.md`, with fresh
    snapshots and at most 10 seconds per condition. On failure or ambiguity, stop the take.
-   Only after they pass: `uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/mark.py demos/<slug>/timeline.jsonl start <scene-id>`.
-   For a phone scene, add the sizes the switch read:
-   `... start <scene-id> --window <W>x<H> --page <w>x<h> --dpr <dpr>`.
-3. Run the scene's actions with the recipes below. Right before each action that has an
-   `at`, mark a beat, after any snapshot that action needs but before its first visible
-   step (the `point` of a click):
-   `uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/mark.py demos/<slug>/timeline.jsonl beat <scene-id>`
+   Only after they pass, `await __demo.start('<scene-id>')`.
+3. Run the scene's actions with the recipes below. An action with an `at` starts with a beat:
+   - **point, click, dblclick, upload**: `__demo.beat('<scene-id>', el)` in place of
+     `__demo.point(el)`; it marks and then glides.
+   - **any other action**: `() => __demo.beat('<scene-id>')` right before it, after any snapshot
+     it needs.
+
+   Marks are made in the page, so steps that need no answer in between go in one script, and a
+   scene whose targets are known goes in one message, its calls in order:
+
+   ```
+   evaluate_script({ pageId, args: ["<uid>"], function: "async (el) => { await __demo.start('home'); await __demo.beat('home', el); }" })
+   click({ pageId, uid: "<uid>" })
+   evaluate_script({ pageId, args: ["<uid>", "<uid>"], function: "async (a, b) => { await __demo.beat('home', a); await __demo.beat('home', b); }" })
+   ```
 4. Don't wait to fill out the narration. Compose drops every frame where nothing moves, so a
    pause on a still page never reaches the video: a scene lasts only as long as its motion
    (glides, scrolls, ripples, page changes). Compose holds the screen until each `at`
    phrase, and holds the last frame for the rest of the narration.
-5. Evaluate `expected_outcomes` with fresh evidence before the end marker. If they pass:
-   `uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/mark.py demos/<slug>/timeline.jsonl end <scene-id>`.
+5. Evaluate `expected_outcomes` with fresh evidence. If they pass, `await __demo.end('<scene-id>')`.
    Record each result in `readiness.md`. With no declared checks, report “not declared,”
    not “verified.”
 
-Each mark call prints the JSON line it wrote, such as
-`{"scene": "home", "event": "start", "t_ms": 1760900000000}`.
+**Save the marks** after the last scene, and before any step that leaves the site (they are kept
+per site; going back in the same tab finds them again):
+
+```
+evaluate_script({ pageId, function: "() => __demo.marks()", filePath: "<abs path>/demos/<slug>/marks.json" })
+uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/mark.py demos/<slug>/timeline.jsonl add demos/<slug>/marks.json
+```
+
+It prints how many marks it added and for which scenes. On a page that blocks storage, mark from
+the shell instead: `mark.py <timeline> start|beat|end <scene-id>`, each as its own call.
 
 If any condition fails or remains ambiguous, call `screencast_stop` immediately, retain
 the raw recording/timeline for diagnosis, and report the scene and condition. Do not
@@ -197,8 +219,8 @@ background beside the 390 px page; compose crops it away.
 4. Re-inject the overlay, then `__demo.device('phone')`.
 5. Check `[innerWidth, innerHeight]` is `[<phone.width>, h]` and
    `matchMedia('(pointer: coarse)').matches` is `true`. Otherwise stop the take: the app
-   would render its desktop layout. The start mark takes `--window <W>x<H> --page
-   <phone.width>x<h> --dpr <dpr>`. A later phone scene right after this one needs no new
+   would render its desktop layout. The start mark takes the sizes:
+   `__demo.start('<scene-id>', { window: [<W>, <H>], page: [<phone.width>, <h>], dpr: <dpr> })`. A later phone scene right after this one needs no new
    switch; its start mark repeats the same three values.
 
 **Phone off**, in the gap before a desktop scene that follows a phone one:
@@ -235,7 +257,7 @@ evaluate_script({ pageId, args: ["<uid>"], function: "(el) => { const a = el.clo
 ```
 
 The `click` result then won't say `Page navigated to ...`, because the navigation starts
-after it returns. Instead, `wait_for({ pageId, text: ["<text on the new page>"] })` (its
+after it returns. Instead, `wait_for({ pageId, text: ["<text only the new page has>"] })` (its
 result includes a fresh snapshot of the new page), then re-inject the overlay.
 
 ### dblclick
@@ -279,9 +301,8 @@ folder (`demos/<slug>/`), like `avatar.image`. Local preflight has already check
    `<input type="file">` behind such a control; target the control, not the hidden input,
    so the tap lands where a user would tap. Only when the input itself is visible on screen
    is it the target.
-2. If the action has an `at`, mark a beat now.
-3. `evaluate_script({ pageId, function: "(el) => __demo.point(el)", args: ["<uid>"] })`
-4. `upload_file({ pageId, uid: "<uid>", filePaths: ["<absolute path>", ...] })`, all files in
+2. `evaluate_script({ pageId, function: "(el) => __demo.point(el)", args: ["<uid>"] })`
+3. `upload_file({ pageId, uid: "<uid>", filePaths: ["<absolute path>", ...] })`, all files in
    one call. On a control that opens a file chooser it clicks the control (the overlay draws
    the ripple) and answers the chooser with the files; the page gets real files. The paths
    must be inside the MCP workspace roots, like `screencast_start`'s `filePath`; a demo
@@ -297,8 +318,8 @@ folder (`demos/<slug>/`), like `avatar.image`. Local preflight has already check
       (narrow the selector when the page has several file inputs).
    3. `take_snapshot({ pageId })` lists it as a `button "Choose Files"`; `upload_file` on
       that uid with all the files. The page gets one `change` with every file.
-5. If the result says `Page navigated to ...`, re-inject the overlay.
-6. `evaluate_script({ pageId, function: "() => __demo.upload(<paths>)" })` shows the badge.
+4. If the result says `Page navigated to ...`, re-inject the overlay.
+5. `evaluate_script({ pageId, function: "() => __demo.upload(<paths>)" })` shows the badge.
    `args` takes element uids only, so the paths go inline: JSON-encode the list (double
    quotes, escaped), so a `'` or `"` in a file name can't break the script, e.g.
    `"() => __demo.upload([\"/demos/tour/it's.mp4\", \"/demos/tour/b.png\"])"`.

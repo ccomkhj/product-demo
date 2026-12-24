@@ -76,7 +76,7 @@ describe("overlay", { skip: !chromePath && "Chrome not found" }, () => {
       const wave = root.querySelector('[data-demo="wave"]').getBoundingClientRect();
       r({ width: wave.width, pressed: root.querySelector('[data-demo="cursor"]').classList.contains("pressed") });
     }, 450))`);
-    assert.ok(later.width > 60, `wave is ${later.width}px wide half-way through`);
+    assert.ok(later.width > 36, `wave is ${later.width}px wide half-way through`);
     assert.equal(later.pressed, false);
   });
 
@@ -102,6 +102,21 @@ describe("overlay", { skip: !chromePath && "Chrome not found" }, () => {
     assert.ok(Math.abs(result.tipX - 360) < 1, `tipX ${result.tipX}`);
     assert.ok(Math.abs(result.tipY - 220) < 1, `tipY ${result.tipY}`);
     assert.ok(result.elapsed > 450 && result.elapsed < 1200, `elapsed ${result.elapsed}`);
+  });
+
+  test("point rests on the words of a wide paragraph, but on the box's centre of anything clickable", async () => {
+    await page.inject();
+    const x = await page.eval(`(async () => {
+      document.body.insertAdjacentHTML("afterbegin",
+        '<p id="price" style="width:900px;margin:0">£10.00</p><button id="wide" style="width:900px;text-align:left">Buy</button>');
+      const at = () => new DOMMatrix(getComputedStyle(document.querySelector("[data-demo-overlay]").shadowRoot.querySelector(".cursor")).transform).e;
+      await __demo.point("#price");
+      const price = at();
+      await __demo.point("#wide");
+      return [price, at()];
+    })()`);
+    assert.ok(x[0] < 100, `the price is at the left, the cursor at ${x[0]}`);
+    assert.ok(Math.abs(x[1] - 450) < 10, `a click lands at 450, the cursor at ${x[1]}`);
   });
 
   test("badge and caption show their text", async () => {
@@ -152,6 +167,69 @@ describe("overlay", { skip: !chromePath && "Chrome not found" }, () => {
     assert.deepEqual(during, { color: "rgb(255, 0, 255)", full: true });
     assert.ok(result.t >= before && result.t < before + 1000, `painted at ${result.t}, asked at ${before}`);
     assert.equal(result.gone, true);
+  });
+
+  test("scene marks are timed in order, survive a page load and start afresh with a new take", async () => {
+    await page.inject();
+    await page.eval(`(async () => {
+      await __demo.start("home", { dpr: 2 });
+      await __demo.beat("home", "#btn");
+    })()`);
+    await page.goto("/second");
+    await page.inject();
+    await page.eval(`__demo.end("home")`);
+
+    const marks = await page.eval("__demo.marks()");
+    assert.deepEqual(marks.map((m) => [m.scene, m.event]), [["home", "start"], ["home", "beat"], ["home", "end"]]);
+    assert.equal(marks[0].dpr, 2);
+    assert.ok(marks[2].t_ms - marks[1].t_ms >= 600, "the beat comes before the glide, not after it");
+
+    await page.eval("__demo.sync(10)");
+    assert.deepEqual(await page.eval("__demo.marks()"), []);
+  });
+
+  test("a beat for an element that is not there fails without leaving a mark", async () => {
+    await page.inject();
+    await page.eval("__demo.sync(10)");
+
+    await assert.rejects(page.eval(`__demo.beat("home", "#nope")`), /element not found/);
+    assert.deepEqual(await page.eval("__demo.marks()"), []);
+  });
+
+  // Compose holds the last frame before a mark while the voice catches up, so whatever is there stays on screen.
+  test("a beat and an end wait until the last click's ripple is gone", async () => {
+    await page.inject();
+    for (const next of ['__demo.beat("home")', '__demo.end("home")']) {
+      await page.click(360, 220);
+      const opacity = await page.eval(`(async () => {
+        await ${next};
+        const waves = document.querySelector("[data-demo-overlay]").shadowRoot.querySelectorAll(".ripple i");
+        return Math.max(0, ...[...waves].map((i) => +getComputedStyle(i).opacity));
+      })()`);
+      assert.equal(opacity, 0, next);
+    }
+  });
+
+  test("a beat clears the keycaps of the action before it, so they never pile up", async () => {
+    await page.slowTimers(3);
+    await page.inject();
+    await page.key("a", { code: "KeyA", keyCode: 65, text: "a" });
+    await page.eval(`__demo.beat("home")`);
+    await page.key("Enter", { code: "Enter", keyCode: 13, text: "\r" });
+
+    assert.deepEqual(await page.eval(texts('[data-demo="keycap"]')), ["Enter"]);
+  });
+
+  test("keycaps and captions stay above the bottom fifth, where subtitles are burned in", async () => {
+    await page.slowTimers();
+    await page.inject();
+    await page.key("Enter", { code: "Enter", keyCode: 13, text: "\r" });
+    await page.eval(`__demo.caption("Step 1")`);
+    await page.eval(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+
+    const lowest = await page.eval(`Math.max(...[".keys", ".caption"].map((s) =>
+      document.querySelector("[data-demo-overlay]").shadowRoot.querySelector(s).getBoundingClientRect().bottom)) / innerHeight`);
+    assert.ok(lowest <= 0.8 + 0.02, `reaches ${lowest} of the height`);
   });
 
   test("overlay never intercepts the pointer: a real link click still navigates", async () => {

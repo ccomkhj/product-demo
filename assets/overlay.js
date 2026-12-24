@@ -11,7 +11,8 @@
  * API (single global):
  *   __demo.device(device)        "desktop" (default) or "phone"; call after EVERY injection, and when a
  *                                phone scene follows a desktop one on the same page
- *   __demo.point(el | selector)  glide the fake cursor to the element centre (~600 ms); resolves when done.
+ *   __demo.point(el | selector)  glide the fake cursor to the element centre, or to the centre of the
+ *                                words when it isn't clickable (~600 ms); resolves when done.
  *                                On a phone: a fingertip hovers on the target for as long instead
  *   __demo.tap(el | selector)    draw a click on the element (ripple, or fingertip on a phone)
  *                                without sending one
@@ -20,7 +21,14 @@
  *                                for several (kind from the extensions; mixed kinds say "files")
  *   __demo.caption(text)         lower-third caption; caption("") or caption(null) hides it
  *   __demo.sync()                full-screen magenta flash (~400 ms) that compose finds in the
- *                                recording; resolves to the wall-clock ms at which it was painted
+ *                                recording; resolves to the wall-clock ms at which it was painted.
+ *                                Starts a new take, so it forgets the marks of the last one
+ *   __demo.start(scene[, sizes]) mark the scene's start; sizes = {window, page, dpr} on a phone scene
+ *   __demo.beat(scene[, el])     let the last click's ripple finish, mark a beat and clear old keycaps;
+ *                                with an element, then glide to it like point
+ *   __demo.end(scene)            let the last click's ripple finish, then mark the scene's end
+ *                                Await all three: they mark once the picture is ready for the cut
+ *   __demo.marks()               the marks of this take on this site, for `mark.py TIMELINE add`
  * Clicks, double-clicks and key presses (real CDP input from MCP) are drawn
  * automatically by capture-phase listeners: ripple, double ring, keycap. On a phone
  * the arrow cursor is hidden and a click is drawn as a fingertip plus the ripple.
@@ -30,7 +38,7 @@
  * are passive and never cancel or stop events.
  */
 (() => {
-  const VERSION = 6;
+  const VERSION = 7;
   const existing = window.__demo;
   if (existing && existing.version === VERSION) {
     existing._ensureHost();
@@ -40,6 +48,10 @@
   const Z = "2147483647";
   const GLIDE_MS = 600;
   const POS_KEY = "__demo_cursor_pos";
+  const MARKS_KEY = "__demo_marks";
+  const PAINT_MS = 60; // two frames: compose cuts at a mark, so what follows it must not be painted before it
+  const TAP_MS = 1100; // until a click's last wave has faded
+  const ABOVE_SUBTITLES = "22vh"; // burned-in subtitles take the bottom 20% of the frame
 
   const CSS = `
     :host { all: initial; }
@@ -64,7 +76,7 @@
     .finger.hover { animation: hover var(--life, 600ms) ease-in-out forwards; }
     @keyframes hover { 0% { transform: scale(.7); opacity: 0; } 25% { transform: scale(1); opacity: 1; }
       60% { transform: scale(.88); opacity: 1; } 100% { transform: scale(1); opacity: .9; } }
-    /* A held dot plus two expanding waves (~120 px), red with a white edge so it reads on
+    /* A held dot plus two expanding waves (~60 px), red with a white edge so it reads on
        light and dark pages alike, and lasting long enough to survive a 1.5x speed-up. */
     .ripple { position: absolute; width: 0; height: 0; }
     .ripple i { position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; border-radius: 50%; }
@@ -73,19 +85,19 @@
       animation: core 900ms ease-out forwards; }
     @keyframes core { 0% { transform: scale(.4); opacity: 1; } 15%, 60% { transform: scale(1); opacity: 1; }
       100% { transform: scale(.8); opacity: 0; } }
-    .ripple .wave { border: 3px solid rgba(255, 59, 48, .95); opacity: 0;
+    .ripple .wave { border: 2px solid rgba(255, 59, 48, .95); opacity: 0;
       box-shadow: 0 0 0 1px rgba(255,255,255,.8), inset 0 0 0 1px rgba(255,255,255,.8);
       animation: wave 900ms cubic-bezier(.2, .6, .3, 1) forwards; }
     .ripple .wave + .wave { animation-delay: 180ms; }
-    @keyframes wave { from { transform: scale(.5); opacity: 1; } to { transform: scale(5); opacity: 0; } }
+    @keyframes wave { from { transform: scale(.5); opacity: 1; } to { transform: scale(2.5); opacity: 0; } }
     .double-ring { position: absolute; width: 0; height: 0; }
     .double-ring i { position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; border-radius: 50%;
       border: 3px solid rgba(255, 196, 0, 1); box-shadow: 0 0 0 2px rgba(0,0,0,.25);
       animation: ring 800ms ease-out forwards; }
     .double-ring i + i { animation-delay: 140ms; opacity: 0; }
-    @keyframes ring { 0% { transform: scale(.5); opacity: 1; } 100% { transform: scale(3.6); opacity: 0; } }
+    @keyframes ring { 0% { transform: scale(.5); opacity: 1; } 100% { transform: scale(2.4); opacity: 0; } }
     /* Bottom-right: clear of the lower-third caption (bottom-left) and the Back badge (top-left). */
-    .keys { position: absolute; right: 32px; bottom: 40px;
+    .keys { position: absolute; right: 32px; bottom: ${ABOVE_SUBTITLES};
       display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 8px; }
     .keycap, .badge { position: relative; overflow: hidden; color: #fff; background: rgba(20, 20, 24, .88);
       border: 1px solid rgba(255,255,255,.25); border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.35);
@@ -100,7 +112,7 @@
     .fade { transition: opacity 250ms ease; opacity: 0 !important; }
     /* Pure magenta: a colour web pages rarely fill the viewport with, so compose can find it. */
     .sync { position: absolute; inset: 0; background: #ff00ff; }
-    .caption { position: absolute; left: 48px; bottom: 48px; max-width: 70%; padding: 14px 22px;
+    .caption { position: absolute; left: 48px; bottom: ${ABOVE_SUBTITLES}; max-width: 70%; padding: 14px 22px;
       color: #fff; background: rgba(20, 20, 24, .85); border-left: 6px solid #4da3ff; border-radius: 6px;
       font-size: 28px; line-height: 1.25; white-space: pre-wrap; animation: slide 300ms ease-out; }
     @keyframes slide { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -113,6 +125,7 @@
 
   let host, layer, cursorEl, keysEl, captionEl;
   let phone = false;
+  let tapEndsAt = 0;
   let cursorPos = loadPos();
   let typingRun = null; // {el, text, timer} while consecutive printable keys are coalesced
 
@@ -219,13 +232,26 @@
     return target;
   }
 
+  // A click lands on the box's centre, so the cursor must rest there. Anything else is pointed at to be read,
+  // and a paragraph's box is often far wider than its words.
+  function boxOf(node) {
+    const box = node.getBoundingClientRect();
+    const clickable = node.closest("a, button, input, select, textarea, summary, [role=button], [role=link], [role=tab], [tabindex]")
+      || node.closest("label")?.control || getComputedStyle(node).cursor === "pointer";
+    if (clickable) return box;
+    const words = document.createRange();
+    words.selectNodeContents(node);
+    const r = words.getBoundingClientRect();
+    return r.width && r.height ? r : box;
+  }
+
   function point(target, ms = GLIDE_MS) {
     const node = resolveTarget(target);
-    let r = node.getBoundingClientRect();
+    let r = boxOf(node);
     const visible = r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
     if (!visible) {
       node.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
-      r = node.getBoundingClientRect();
+      r = boxOf(node);
     }
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
     if (!phone) return glideTo(x, y, ms);
@@ -289,7 +315,53 @@
     captionEl.textContent = String(text);
   }
 
+  // In the tab's storage, because a scene's click may load the site's next page.
+  function marks() {
+    return JSON.parse(sessionStorage.getItem(MARKS_KEY) ?? "[]");
+  }
+
+  function mark(scene, event, sizes) {
+    if (typeof scene !== "string" || !scene) throw new Error(`__demo.${event}: needs a scene id`);
+    sessionStorage.setItem(MARKS_KEY, JSON.stringify([...marks(), { scene, event, t_ms: Date.now(), ...sizes }]));
+  }
+
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  // Compose holds the last frame before a cut until the voice catches up, so a ripple cut short stays on screen.
+  const tapFaded = () => sleep(Math.max(0, tapEndsAt - Date.now()));
+
+  function clearKeys() {
+    keysEl.replaceChildren();
+    clearTimeout(typingRun?.timer);
+    typingRun = null;
+  }
+
+  async function start(scene, sizes) {
+    ensureHost();
+    clearKeys();
+    await sleep(PAINT_MS);
+    mark(scene, "start", sizes);
+  }
+
+  // The element is looked up first: a beat for an action that can't happen would shift every later one.
+  // The last action's keycaps stay until this one starts, however fast the actions follow each other.
+  async function beat(scene, ...target) {
+    ensureHost();
+    const node = target.length ? resolveTarget(target[0]) : null;
+    await tapFaded();
+    mark(scene, "beat");
+    await sleep(PAINT_MS);
+    clearKeys();
+    if (node) await point(node);
+  }
+
+  async function end(scene) {
+    await tapFaded();
+    mark(scene, "end");
+  }
+
   function sync(life = 400) {
+    sessionStorage.removeItem(MARKS_KEY);
     const layerEl = ensureHost();
     const flash = el("div", "sync", layerEl);
     return new Promise((resolve) => {
@@ -365,6 +437,7 @@
 
   function drawTap(x, y) {
     const layerEl = ensureHost();
+    tapEndsAt = Date.now() + TAP_MS;
     if (phone) fingertip(x, y, null, 900);
     else { glideTo(x, y, 0); press(); }
     // Under the cursor, so the arrow stays visible on top of the click.
@@ -402,7 +475,10 @@
   window.addEventListener("dblclick", onDblclick, opts);
   window.addEventListener("keydown", onKeydown, opts);
 
-  const api = { version: VERSION, device, point, tap, badge, upload, caption, sync, _ensureHost: ensureHost };
+  const api = {
+    version: VERSION, device, point, tap, badge, upload, caption, sync, start, beat, end, marks,
+    _ensureHost: ensureHost,
+  };
   Object.defineProperty(window, "__demo", { value: Object.freeze(api), configurable: true, writable: false, enumerable: false });
 
   if (document.documentElement) ensureHost();

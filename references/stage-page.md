@@ -79,12 +79,13 @@ In the recording browser, at the recording size (`mcp-recipes.md`, "Recording st
 stop", steps 1 to 3):
 
 ```
-evaluate_script({ pageId, sourcePath: "${CLAUDE_PLUGIN_ROOT}/assets/stage-check.js", format: "script" })
+cp ${CLAUDE_PLUGIN_ROOT}/assets/stage-check.js demos/<slug>/stage-check.js
+evaluate_script({ pageId, sourcePath: "<abs path>/demos/<slug>/stage-check.js", format: "script" })
 evaluate_script({ pageId, function: "() => __stageCheck()" })
 ```
 
-The first call returns `"stage check installed"` (pass the file's contents inline when
-`sourcePath` is outside the workspace roots, as for the overlay). The second returns
+The first call returns `"stage check installed"` (it reads the copy for the same reason as the
+overlay, `mcp-recipes.md`). The second returns
 `{ ok, viewport, states, problems }`; each problem has its `rule`, a `detail` naming the
 element, and the `states` it was seen in. Fix the page and run it again until `ok` is true.
 A window resize changes the result, so run it at the size the take will use. A `settles` that a second

@@ -941,3 +941,33 @@ def test_the_libass_band_reaches_the_top_of_the_cue_backing():
 
     one_line = (LIBASS_MARGIN_V + LIBASS_FONT * 1.25) * 1080 / LIBASS_HEIGHT
     assert _libass_band("Short.", 1920, 1080, 0) > one_line + 1
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize(
+    ("take", "bars"),
+    [("1492x838", False), ("1486x836", False), ("1024x768", True), ("1080x1080", True)],
+)
+def test_only_a_take_of_another_shape_gets_black_bars(tmp_path, take, bars):
+    """A window rounded to whole pixels used to leave a 2 px black line along an edge."""
+    from compose import viewport_filters
+
+    chain = ",".join([*viewport_filters({"width": 1920, "height": 1080}), "format=gray"])
+    out = tmp_path / "frame.gray"
+    ffmpeg(
+        "-f",
+        "lavfi",
+        "-i",
+        f"color=white:s={take}",
+        "-vf",
+        chain,
+        "-frames:v",
+        "1",
+        "-f",
+        "rawvideo",
+        out,
+    )
+
+    pixels = out.read_bytes()
+    assert len(pixels) == 1920 * 1080
+    assert (min(pixels) < 100) == bars
