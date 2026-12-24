@@ -10,12 +10,18 @@ const NO_WEBGL = SKELETON.replace("<head>", "<head><script>HTMLCanvasElement.pro
 // The same page, with a part that has no pin of its own.
 const UNPINNED = NO_WEBGL.replace(/^ +sender: \{ text: .*\n/m, "").replaceAll('sender: "step=0", ', "");
 
+// The same page with thirty more parts that all move, listed before the store, which crosses the scene.
+const CROWDED = SKELETON.replace("    return {\n      sender: card(", `    return {
+      ...Object.fromEntries(Array.from({ length: 30 }, (_, i) => ["extra" + i, kit.board(.1, .1)])),
+      sender: card(`)
+  .replace('place: { ...place, sender: { ...place.sender, fade: 0 } }, lit: ["decider", "store"]', 'place: { ...place, store: { at: [-3, FLOOR, 0] } }, lit: ["store"]');
+
 describe("3D stage page", { skip: !chromePath && "Chrome not found" }, () => {
   let browser;
   let tab;
 
   before(async () => {
-    browser = await startBrowser({ pages: { "/3d": SKELETON, "/flat": NO_WEBGL, "/unpinned": UNPINNED } });
+    browser = await startBrowser({ pages: { "/3d": SKELETON, "/flat": NO_WEBGL, "/unpinned": UNPINNED, "/crowded": CROWDED } });
     tab = browser.page;
   });
   after(() => browser?.close());
@@ -76,6 +82,25 @@ describe("3D stage page", { skip: !chromePath && "Chrome not found" }, () => {
     } catch (e) { return e.message; } })()`);
 
     assert.match(message, /state "a" leads to no state "b"/);
+  });
+
+  test("on a page with many parts each one still travels instead of jumping", async () => {
+    await open("/crowded#step=0");
+    await settle();
+    const xs = await tab.eval(`new Promise((done) => {
+      const pin = document.querySelector('[aria-label="Store"]'), xs = [], start = performance.now();
+      const look = () => {
+        xs.push(pin.getBoundingClientRect().left);
+        performance.now() - start < 1400 ? requestAnimationFrame(look) : done(xs);
+      };
+      location.hash = "step=2";
+      look();
+    })`);
+
+    const way = Math.abs(xs.at(-1) - xs[0]);
+    const jump = Math.max(...xs.slice(1).map((x, i) => Math.abs(x - xs[i])));
+    assert.ok(way > 100, `the store moves ${way} px`);
+    assert.ok(jump < way * 0.4, `it jumps ${jump} of ${way} px between two frames`);
   });
 
   test("without WebGL the pins still lead through the story", async () => {

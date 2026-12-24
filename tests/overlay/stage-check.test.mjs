@@ -26,6 +26,8 @@ const BROKEN = {
   "/cut-name": page(`<button style="position:absolute;right:4px;top:80px;width:40px;height:40px"><span style="position:absolute;left:0;white-space:nowrap">A name too long to fit</span></button>`),
   "/names-collide": page(`<button style="position:absolute;left:40px;top:80px;width:40px;height:40px"><span style="position:absolute;left:40px;white-space:nowrap">The cursor</span></button>
     <button style="position:absolute;left:120px;top:84px;width:40px;height:40px"><span>Page</span></button>`),
+  "/spills": page(`<div style="width:120px;height:40px;background:#fff"><p style="margin:0">Far more words than this card has room for</p></div>`),
+  "/folded": page(`<div style="width:300px;height:40px;background:#fff;overflow:hidden"><p style="margin:0;height:40px">In view</p><p>Folded away</p></div>`),
   "/targets": page(`<button style="width:12px;height:12px;padding:0;border:0"></button>
     <button style="width:80px;height:40px">Next</button><button style="width:80px;height:40px">Next</button>`),
 };
@@ -83,6 +85,22 @@ describe("stage check", { skip: !chromePath && "Chrome not found" }, () => {
 
     assert.deepEqual(rules(result), ["settles"]);
     assert.match(result.problems[0].detail, /still draws/);
+  });
+
+  test("text that runs out of its card breaks fits, text folded away on purpose does not", async () => {
+    const result = await check("/spills");
+
+    assert.deepEqual(rules(result), ["fits"]);
+    assert.match(result.problems[0].detail, /Far more words/);
+    assert.deepEqual(rules(await check("/folded")), []);
+  });
+
+  test("every state is offered for a picture twice, on its way and at rest", async () => {
+    await tab.goto("/skeleton#step=0");
+    await tab.eval(CHECK);
+    const seen = await tab.eval("{ const s = []; __stageCheck((state, moving) => s.push([state, moving])).then(() => s) }");
+
+    assert.deepEqual(seen.slice(0, 4), [["step=0", true], ["step=0", false], ["step=1", true], ["step=1", false]]);
   });
 
   test("a click target under something else is reported with what covers it", async () => {

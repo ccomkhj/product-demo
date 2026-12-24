@@ -29,6 +29,7 @@
 (() => {
   const MOVE_MS = 1150; // stage-check.js wants a page still 1.5 s after a click
   const STAGGER_MS = 35;
+  const SPREAD_MS = 400; // all the staggering together: with thirty parts, each would otherwise have no time left to move
   const REST = { at: [0, 0, 0], turn: [0, 0, 0], size: 1, fade: 1, glass: 1 };
   const DIM = 0.14;
   const LENS = 32; // degrees; long enough that parallel layers still look parallel
@@ -266,12 +267,14 @@
       }
       return { orbit: toOrbit(s.eye, s.look), look: s.look, placed };
     }
-    function between(a, b, ms) {
-      const at = (delay) => ease(clamp((ms - delay) / (MOVE_MS - STAGGER_MS * names.length), 0, 1));
+    const travels = (a, b) => names.filter((name) => JSON.stringify(a.placed[name]) !== JSON.stringify(b.placed[name]));
+    function between(a, b, ms, movers) {
+      const stagger = Math.min(STAGGER_MS, SPREAD_MS / Math.max(movers.length, 1));
+      const at = (delay) => ease(clamp((ms - delay) / (MOVE_MS - stagger * movers.length), 0, 1));
       const cam = ease(clamp(ms / MOVE_MS, 0, 1));
       const placed = {};
-      names.forEach((name, i) => {
-        const k = at(i * STAGGER_MS), p = a.placed[name], q = b.placed[name];
+      names.forEach((name) => {
+        const k = at(Math.max(movers.indexOf(name), 0) * stagger), p = a.placed[name], q = b.placed[name];
         placed[name] = { at: mixAll(p.at, q.at, k), turn: mixAll(p.turn, q.turn, k), size: mix(p.size, q.size, k), fade: mix(p.fade, q.fade, k), glass: mix(p.glass, q.glass, k) };
       });
       return { orbit: mixAll(a.orbit, b.orbit, cam), look: mixAll(a.look, b.look, cam), placed };
@@ -287,7 +290,7 @@
       frame = 0;
       if (move) {
         const ms = now - move.start;
-        pose = between(move.from, move.to, ms);
+        pose = between(move.from, move.to, ms, move.movers);
         if (ms >= MOVE_MS) { pose = move.to; move = null; }
       }
       for (const [name, start] of pulses) if (now - start > PULSE_MS) pulses.delete(name);
@@ -369,7 +372,7 @@
         // The short way round, wherever the viewer had turned it.
         const spin = to.orbit[2] - from.orbit[2];
         from.orbit[2] += Math.round(spin / (2 * Math.PI)) * 2 * Math.PI;
-        move = { from, to, start: performance.now() };
+        move = { from, to, movers: travels(from, to), start: performance.now() };
       }
       reset.hidden = true;
       wake();

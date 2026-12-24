@@ -4,12 +4,15 @@
  * <body data-states="..."> and reports what would spoil a recording. The rules, and why each
  * exists, are in references/stage-page.md.
  *
- *   __stageCheck() -> { ok, viewport: [w, h], states: [...], problems: [{ rule, detail, states: [...] }] }
+ *   __stageCheck(each) -> { ok, viewport: [w, h], states: [...], problems: [{ rule, detail, states: [...] }] }
+ *   each(state, moving), optional, is awaited twice per state: on the way there and once it is checked.
+ *   scripts/check_page.mjs takes its pictures there.
  */
 (() => {
   const BAND = 0.2; // the subtitle band (GLOSSARY.md): the bottom share of the frame subtitles cover
   const MIN_TARGET_PX = 28; // the click ripple's core is 24 px; a smaller target disappears under it
   const SETTLE_MS = 1500; // a click's answer must be over before the next action could start
+  const ON_THE_WAY_MS = 300; // when things that cross or cover each other in passing do so
   const WATCH_MS = 250; // how long a settled page is watched for frames it still draws
   const CLICKABLE = "button, a[href], [role=button], [role=tab], [role=link]";
 
@@ -25,6 +28,16 @@
   const labelsOf = (el) => [...el.querySelectorAll("*")].filter((n) => visible(n) && [...n.childNodes].some((c) => c.nodeType === 3 && c.data.trim())).map((n) => n.getBoundingClientRect());
   const collide = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 4 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // The card a text sits in, unless something on the way there was placed freely and may hang out of it on purpose.
+  function cardOf(el) {
+    for (let n = el; n && n !== document.body; n = n.parentElement) {
+      const s = getComputedStyle(n);
+      if (n !== el && (s.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(s.borderTopWidth) > 0 || s.overflowY === "hidden")) return n;
+      if (s.position === "absolute" || s.position === "fixed" || n instanceof SVGElement) return null;
+    }
+    return null;
+  }
 
   // A canvas moves without any animation the page could be asked about, but it has to ask for frames.
   let frames = 0;
@@ -57,6 +70,14 @@
     if (low.length) {
       const worst = low.reduce((a, b) => (a.getBoundingClientRect().bottom > b.getBoundingClientRect().bottom ? a : b));
       add("band", `${low.length} element(s) reach below ${Math.round(limit)} px, lowest ${describe(worst)} at ${Math.round(worst.getBoundingClientRect().bottom)} px`);
+    }
+
+    for (const el of ownTextElements()) {
+      const card = !inOverlay(el) && visible(el) && cardOf(el);
+      if (!card || !visible(card)) continue;
+      const text = el.getBoundingClientRect(), box = card.getBoundingClientRect();
+      const foldedAway = getComputedStyle(card).overflowY === "hidden" && text.top >= box.bottom - 3;
+      if (!foldedAway && (text.bottom > box.bottom + 3 || text.right > box.right + 3)) add("fits", `"${nameOf(el).slice(0, 50)}" runs out of its box`);
     }
 
     for (const a of document.getAnimations()) {
@@ -93,15 +114,18 @@
     for (const [name, n] of names) if (n > 1) add("named-targets", `${n} clickable elements are named "${name.slice(0, 50)}"`);
   }
 
-  window.__stageCheck = async () => {
+  window.__stageCheck = async (each = () => {}) => {
     const states = (document.body.dataset.states ?? "").split(/\s+/).filter(Boolean);
     const problems = [];
     if (!states.length) problems.push({ rule: "states", detail: "<body> has no data-states list", states: [] });
     const home = location.hash;
     for (const state of states) {
       location.hash = state;
-      await sleep(SETTLE_MS);
+      await sleep(ON_THE_WAY_MS);
+      await each(state, true);
+      await sleep(SETTLE_MS - ON_THE_WAY_MS);
       await checkState(state, problems);
+      await each(state, false);
     }
     location.hash = home;
     return { ok: problems.length === 0, viewport: [innerWidth, innerHeight], states, problems };
