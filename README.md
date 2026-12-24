@@ -75,6 +75,8 @@ part to hear about it, and answer a question before the voice does.
 - **Does it work on localhost, or behind a login?** Yes, it uses Chrome on your computer. You sign in by
   hand; it never asks for your password.
 - **What do I need?** Claude Code, Chrome, Node, `ffmpeg` and `uv`. `/product-demo:setup` checks them.
+- **Which computers?** It is made and tested on macOS. On Linux everything but the video steps is
+  tested. Windows is untested.
 - **Is my video uploaded anywhere?** No. It stays in `demos/<slug>/` until you share it.
 
 ## More
@@ -89,6 +91,7 @@ part to hear about it, and answer a question before the voice does.
 - **Share it on Loom** with `/product-demo:loom csv-export` (uploading a file needs a Loom Business plan).
 - **Change your settings** with `/product-demo:setup change my voice`.
 - **Go deeper:** voices, presenter, checks and internals are in the [guide](docs/guide.md).
+- **Found a bug, or want to help?** See [CONTRIBUTING](CONTRIBUTING.md).
 
 If it saves you an evening, a star helps the next person find it.
 

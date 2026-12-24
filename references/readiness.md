@@ -59,6 +59,10 @@ and regenerate TTS. Do not silently cut text or accelerate speech.
 3. For `login: true`, verify the existing session using the page's intended content and
    declared prerequisites. If signed out, ask for manual login, wait for confirmation,
    then verify again. Never collect credentials or record the login process.
+   A signed-in window also runs the user's extensions. A password manager covers login, key and
+   secret fields with its own pop-ups, and one of those spoils a take. After focusing such a field, take a
+   screenshot. When something that isn't the app shows, ask the user to pause that extension for
+   the site, rather than removing its elements during the take.
 4. Defer scene checks that depend on an earlier action or transient state. Mark them
    **deferred**, not passed. Check them when the scene is reached naturally during the take.
    If dependencies are unclear, resolve the starting-state question before recording.
@@ -101,8 +105,8 @@ If a condition fails or remains unresolved during recording, stop the screencast
 raw video/timeline and brief evidence, and report the scene and condition. Do not mark that
 scene complete, compose the take, or deliver an old final video as its output. If stopping
 fails, report that capture may still be active and retry stop in the same session. After
-correction, preserve failed artifacts before a full re-record; scene-only retry is not
-implemented. Recheck prerequisites for the new take.
+correction, keep the failed recording (`mv demos/<slug>/raw.mp4 demos/<slug>/failed-<n>.mp4`), because the
+next take overwrites it, then record every scene again; scene-only retry is not implemented. Recheck prerequisites for the new take.
 
 ## Per-demo evidence
 
@@ -132,33 +136,3 @@ Delivery: <blocked until all declared checks pass / ready for visual verificatio
 Statuses are `pass`, `fail`, `unresolved`, `deferred`, or `not declared`. Convert deferred
 conditions to actual results when reached. Readiness complements the frame, duration and
 sync checks in `verify.md`; it does not replace them.
-
-## Manual acceptance walkthrough
-
-Use `tests/fixtures/readiness.html` as a local page. Copy it to a temporary directory and
-serve that directory on localhost, for example `python3 -m http.server 8765 --bind 127.0.0.1`.
-In the MCP browser, use these cases (query parameters select fixture behavior):
-
-| URL suffix | Expected observation |
-|------------|----------------------|
-| `/readiness.html` | Reports and enabled Export pass prerequisites; clicking Export reveals Export ready. |
-| `/readiness.html?missing=1` | Export prerequisite fails before that scene starts. |
-| `/readiness.html?disabled_result=1` | Click does not reveal Export ready; outcome times out, capture stops, delivery is blocked. |
-| `/readiness.html?delay=500` | Export ready appears within the observation budget. |
-| `/readiness.html?delay=12000` | Outcome exceeds the observation budget and fails. |
-
-For a state-dependent second scene, use the “Export details” region revealed only after
-Export. Defer its prerequisite initially, then verify on natural entry without navigating
-away. For authentication, use a user-provided test app with an expired session: confirm the
-manual sign-in handoff and rerun checks after login. The fixture does not model real auth.
-
-For phone scenes, serve `tests/fixtures/phone.html` the same way. It picks its layout from
-`(pointer: coarse)`, not from width, so a narrow desktop window still shows "Desktop layout"
-on blue. Run a desktop → phone → desktop take on it (each scene clicks Tap me). Readiness
-step 6 must pass; the phone scene must show "Phone layout" on green with full-width
-buttons and fingertip taps, and both desktop scenes the blue desktop layout with the cursor.
-With emulation skipped, step 6 fails on `pointer: coarse` and blocks recording.
-
-Generate a short announcement from the successful fixture workflow, then verify its MP4,
-SRT and transcript with `verify.md`. Record actual observations and environment blockers;
-do not label the walkthrough passed solely because unit tests passed.

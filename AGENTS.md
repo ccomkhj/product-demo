@@ -8,11 +8,11 @@
 
 ### Issue tracker
 
-GitHub Issues on `ccomkhj/product-demo` via `gh`. See `docs/agents/issue-tracker.md`.
+GitHub Issues on `ccomkhj/product-demo` via `gh`. See `docs/agents/issue-tracker.md` (kept on the maintainer's machine, not in git).
 
 ### Triage labels
 
-Default five roles (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+Default five roles (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md` (also local).
 
 ### Domain docs
 
