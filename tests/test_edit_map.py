@@ -181,6 +181,13 @@ def test_an_upload_taps_its_control_so_it_counts_as_a_click():
     assert saved.clicks() == [("pick", upload, pytest.approx(2.6))]
 
 
+def test_a_film_has_no_cursor_so_its_clicks_land_on_the_word():
+    click = MapAction(0, "click", 2.0, "Open")
+    film = EditMap(5.0, True, (MapScene("open", "Open", 0.0, 5.0, (click,)),), glide_s=0)
+
+    assert edit_map.from_dict(edit_map.to_dict(film)).clicks() == [("open", click, 2.0)]
+
+
 def test_the_glide_matches_the_overlay():
     overlay = (Path(__file__).resolve().parent.parent / "assets" / "overlay.js").read_text()
     glide_ms = int(re.search(r"const GLIDE_MS = (\d+);", overlay).group(1))

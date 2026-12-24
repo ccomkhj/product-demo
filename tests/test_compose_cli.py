@@ -358,6 +358,7 @@ def test_the_edit_map_lists_each_scene_and_the_known_action_times(tmp_path):
     assert edit_map(tmp_path) == {
         "total_s": 8.0,
         "subtitles_burned": False,
+        "glide_s": 0.6,
         "scenes": [
             {
                 "id": "frozen",

@@ -274,6 +274,40 @@ def build_plan(spec, timeline, durations, video):
     return _lay_out([_measure(scene, video) for scene in scenes], flash_s)
 
 
+def film_plan(spec, durations):
+    """The plan of a page that is filmed, not recorded: every scene lasts exactly as long as its
+    narration and every action starts on its phrase, so nothing has to be cut or held."""
+    scenes, offset = [], 0.0
+    for scene in spec["scenes"]:
+        if scene.get("device", spec.get("device", "desktop")) == "phone":
+            raise PlanError(
+                f"scene '{scene['id']}': a page with the 3D character has no phone scenes"
+            )
+        audio_s = _duration(durations, scene["id"])
+        phrases = [action["at"] for action in scene.get("actions", []) if "at" in action]
+        shares = Narration(scene["narration"]).phrase_shares(phrases)
+        anchors = [0.0, *(audio_s * share for share in shares)]
+        bounds = [*map(_frames, anchors), _frames(audio_s)]
+        planned = ScenePlan(
+            id=scene["id"],
+            title=scene.get("title") or scene["id"],
+            narration=scene["narration"],
+            trim_start=offset,
+            trim_end=offset + audio_s,
+            audio_s=audio_s,
+            video_s=audio_s,
+            fit=fit(audio_s, audio_s),
+            offset_s=offset,
+            segments=tuple(
+                Segment(offset + anchor, offset + audio_s, anchor, end - begin, phrase=phrase)
+                for anchor, begin, end, phrase in zip(anchors, bounds, bounds[1:], ["", *phrases])
+            ),
+        )
+        scenes.append(planned)
+        offset += planned.scene_s
+    return Plan(tuple(scenes))
+
+
 def load_timeline(path):
     """Read a timeline.jsonl file into a list of event dicts (blank lines skipped)."""
     try:

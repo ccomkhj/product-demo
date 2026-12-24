@@ -51,6 +51,7 @@ class EditMap:
     total_s: float
     subtitles_burned: bool
     scenes: tuple = ()
+    glide_s: float = GLIDE_S  # 0 in a film, which has no cursor
 
     def scene(self, scene_id):
         """Recipes name scenes by id; a typo should list the ids that exist."""
@@ -74,7 +75,7 @@ class EditMap:
     def clicks(self):
         """Click sounds need each click's moment: (scene id, action, click_s or None if unknown)."""
         return [
-            (scene.id, action, None if action.start_s is None else action.start_s + GLIDE_S)
+            (scene.id, action, None if action.start_s is None else action.start_s + self.glide_s)
             for scene in self.scenes
             for action in scene.actions
             if action.type in CLICK_TYPES
@@ -86,7 +87,7 @@ def subtitles_burned(edit_map):
     return edit_map is None or edit_map.subtitles_burned
 
 
-def build(spec, plan, burned=False):
+def build(spec, plan, burned=False, glide_s=GLIDE_S):
     """Post-processing must not depend on compose's edit plan, only on what it hands over."""
     at_starts = {(action.scene_id, action.index): action.start_s for action in plan.actions}
     scenes = []
@@ -111,7 +112,7 @@ def build(spec, plan, burned=False):
                 scene.device,
             )
         )
-    return EditMap(_ms(plan.total_s), burned, tuple(scenes))
+    return EditMap(_ms(plan.total_s), burned, tuple(scenes), glide_s)
 
 
 def write(edit_map, video):
@@ -137,6 +138,7 @@ def to_dict(edit_map):
     return {
         "total_s": edit_map.total_s,
         "subtitles_burned": edit_map.subtitles_burned,
+        "glide_s": edit_map.glide_s,
         "scenes": [
             {
                 "id": scene.id,
@@ -168,6 +170,7 @@ def from_dict(data):
                 )
                 for scene in data["scenes"]
             ),
+            data.get("glide_s", GLIDE_S),  # maps from before films are of recordings
         )
     except KeyError as exc:
         raise EditMapError(f"missing key {exc}") from None
