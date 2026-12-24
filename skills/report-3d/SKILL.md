@@ -23,12 +23,12 @@ sed '/\*\//q' ${CLAUDE_PLUGIN_ROOT}/assets/stage-3d.js
 
 ## Writing the scene
 
-- **parts**: each built once around its own origin, with `kit`.
+- **parts**: each built once around its own origin, with `kit`. About 16 read well; more leave each less time to move.
 - **pin**: the button on a part. It is what the recording clicks and what a snapshot names, so
   name it as the narration does. Its dot is the target and its name sits beside it.
 - **states**: for each hash, where the camera is (`eye`, `look`), where parts stand (`place`), which
   ones it is about (`lit`) and which pins are on show, each with the state it leads to. A pin
-  with its own `text` ("Take it apart") is a step; one with the part's name can be asked about
+  given a `text` there ("Take it apart") is a step; one with the part's name can be asked about
   in a tour.
 
 What works on screen:

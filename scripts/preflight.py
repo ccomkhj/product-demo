@@ -42,6 +42,7 @@ if __name__ == "__main__" and sys.version_info < (3, 11):
 import demo_paths
 from compose import ComposeError, burn_method
 from demo_spec import SpecError, load_spec, positive_seconds, read_json_object, spoken_parts
+from narration import Narration
 from tts import BACKENDS, TtsError, choose_backend
 from voice_config import resolve_voice_config
 
@@ -182,7 +183,11 @@ def _duration(spec, path):
                 "Regenerate audio/durations.json with tts.py for this spec.",
             )
         ]
-    return [_pace(spoken_parts(spec), seconds), _target(spec.get("target_duration_s"), total)]
+    return [
+        _pace(spoken_parts(spec), seconds),
+        _stills(spec["scenes"], seconds),
+        _target(spec.get("target_duration_s"), total),
+    ]
 
 
 def _pace(scenes, seconds):
@@ -200,6 +205,54 @@ def _pace(scenes, seconds):
             "Rerun tts.py to resynthesize, then recheck; keep the wording.",
         )
     return CheckResult("pace", "pass", "Every scene's audio length fits its word count")
+
+
+# Viewers called reports with 20 to 40 s of one picture hard to follow; those with up to 17 s were fine.
+MAX_STILL_S = 15.0
+WORDS_PER_S = 2.75  # measured over six finished videos; only used before the voice exists
+KEEPS_PICTURE = ("point", "wait")
+
+
+def _picture_changes(scenes, seconds):
+    """[(second, scene id, phrase)]: when the voice has the picture change, from the script alone."""
+    changes, start, page = [], 0.0, None
+    for scene, length in zip(scenes, seconds):
+        opened, _, _ = scene["url"].partition("#")
+        if opened != page:  # another hash of the same page is where the last scene's click led
+            changes.append((start, scene["id"], ""))
+        page = opened
+        timed = [action for action in scene.get("actions", []) if "at" in action]
+        shares = Narration(scene["narration"]).phrase_shares([action["at"] for action in timed])
+        starts = {id(action): share for action, share in zip(timed, shares)}
+        now = start
+        for action in scene.get("actions", []):
+            now = start + starts[id(action)] * length if id(action) in starts else now
+            if action["type"] not in KEEPS_PICTURE:
+                changes.append((now, scene["id"], action.get("at", "")))
+        start += length
+    return changes, start
+
+
+def _stills(scenes, seconds):
+    """The cursor alone does not hold a viewer, and after the take a still stretch costs a new one."""
+    changes, end = _picture_changes(scenes, seconds)
+    ends = [second for second, _, _ in changes[1:]] + [end]
+    stretches = [
+        (stop - second, scene + (f' after "{phrase}"' if phrase else " after it opens"))
+        for (second, scene, phrase), stop in zip(changes, ends)
+    ]
+    long = [f"{length:.0f}s in {where}" for length, where in stretches if length > MAX_STILL_S]
+    if long:
+        return CheckResult(
+            "stills",
+            "warning",
+            f"The picture does not change for over {MAX_STILL_S:g}s: " + "; ".join(long),
+            "Show the next thing with a click (or scroll) where the voice names it, or cut words there.",
+        )
+    length, where = max(stretches)
+    return CheckResult(
+        "stills", "pass", f"Longest time without a new picture: {length:.0f}s in {where}"
+    )
 
 
 def _target(target, total):
@@ -279,6 +332,9 @@ def run_checks(spec_path, backend=None, burn_subs=None, durations=None):
             )
     if durations is not None:
         checks.extend(_duration(spec, durations))
+    else:
+        said = [len(scene["narration"].split()) / WORDS_PER_S for scene in spec["scenes"]]
+        checks.append(_stills(spec["scenes"], said))
     checks.append(
         CheckResult(
             "browser",

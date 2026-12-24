@@ -221,13 +221,14 @@ are burned in with `rsvg-convert` (`brew install librsvg`).
 | `assets/stage-3d.js`, `stage-3d.css` | The 3D figure: parts, pins and camera moves |
 | `assets/three.min.js` | The subset of three.js it draws with, rebuilt by `tools/bundle-three.sh` |
 | `scripts/stage_page.py` | Folds a page source, its pictures and shared code into one file |
+| `scripts/check_page.mjs` | Checks a stage page and pictures each state, in a headless Chrome (`headless.mjs`) |
 | `scripts/tour.py` | Makes the tour: page, narration and player in one HTML file |
 | `assets/tour-player.js`, `tour-player.css` | The tour's player |
 | `assets/stage-check.js` | Checks a stage page in the recording browser before a take |
 | `references/` | Demo spec format, browser recording recipes and verification recipes |
 | `references/templates/` | Announcement, tutorial and sales script guidance |
 | `scripts/setup_status.py` | The status table of tools and saved settings |
-| `scripts/preflight.py` | Local readiness and measured narration duration checks |
+| `scripts/preflight.py` | Local readiness, measured narration length, and stretches where the picture stands still |
 | `scripts/tts.py` | Narration audio (Kokoro, `say`, OpenAI or ElevenLabs) |
 | `scripts/kokoro_tts.py` | Local Kokoro synthesis, run by `tts.py` through `uv run` |
 | `scripts/check_audio.py` | Transcribes `qwen3` narration with local whisper to catch leaked or misspoken words |

@@ -22,7 +22,7 @@ The page is HTML and CSS. Copy `${CLAUDE_PLUGIN_ROOT}/assets/stage-2d.html` to
 | A flow, a set of parts | The skeleton: words left, figure right |
 | Something as long as time or as wide as code: a timeline, a waveform, a diff | `<body class="wide">`: words above, figure across the window |
 | Both of these | `wide` for the whole page; a layout that changes between states loses the viewer |
-| A different real thing per scene (a PR, a list of findings) | One block per scene, shown with `data-in`; the reveals stay in view as an index |
+| A different real thing per scene (a PR, a list of findings) | `<body class="indexed">`: the subjects stay in view at the left; one block per scene, shown with `data-in` |
 
 ## What makes a flat figure work
 

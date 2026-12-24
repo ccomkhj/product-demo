@@ -22,6 +22,24 @@ body {
 .figure { position: absolute; left: 36vw; right: 3.2vw; top: 5vh; height: 73vh; }
 .wide .panel { width: 93.6vw; height: 20vh; }
 .wide .figure { left: 3.2vw; top: 27vh; height: 51vh; }
+/* <body class="indexed">: subjects at the left that stay in view, words above the figure on the rest. For a different exhibit per
+   subject, in place of the .steps:
+     <nav class="index" aria-label="Subjects">
+       <button class="title" data-go="step=0"><b>PR 12</b> what it is about <span class="status">Merged</span></button>
+       <button data-go="step=1" data-on="step=1 step=2">First subject</button> … */
+.indexed .panel { left: 25vw; width: 71.8vw; height: 16vh; }
+.indexed .figure { left: 25vw; top: 22vh; height: 56vh; }
+.indexed h2 { margin-bottom: .25em; } .indexed p { max-width: 72ch; }
+.index { position: absolute; left: 3.2vw; top: 5vh; width: 18.5vw; height: 73vh; display: flex; flex-direction: column; gap: .5rem; }
+.index button {
+  font: inherit; font-size: 1.25rem; font-weight: 600; text-align: left; text-wrap: balance; color: var(--muted); background: transparent; cursor: pointer;
+  border: 0; border-left: .28rem solid var(--border); padding: .95rem .9rem; transition: color .35s, border-color .35s, background .35s;
+}
+.index button.dim { opacity: 1; } /* a list to choose from stays readable */
+.index button.on { color: var(--text); font-weight: 720; border-color: var(--text); background: rgb(255 255 255 / .75); }
+.index .title { font-size: 1.08rem; line-height: 1.35; border: 0; padding: 0 0 1.5rem; color: var(--text); }
+.index .title b { display: block; font-size: 1.6rem; letter-spacing: -.01em; }
+.index .status { display: block; width: max-content; margin-top: .7rem; padding: .15rem .8rem; border-radius: 99px; border: 1px solid var(--muted); color: var(--muted); }
 .steps { display: flex; gap: .45rem; margin-bottom: 3.2vh; }
 .wide .steps { margin-bottom: 1.8vh; }
 .steps button {
@@ -61,6 +79,11 @@ td { padding: .5em .8em .5em 0; border-bottom: 1px solid var(--border); }
   .panel, .wide .panel { left: 5vw; right: 5vw; width: auto; top: 44vh; height: 36vh; }
   .figure, .wide .figure { left: 5vw; right: 5vw; top: 3vh; height: 38vh; }
   .steps, .wide .steps { margin-bottom: 1rem; }
+  /* One row to swipe through, so any number of subjects leaves the figure its place. */
+  .index { left: 5vw; right: 0; top: 2vh; width: auto; height: auto; flex-direction: row; align-items: center; gap: .4rem; overflow-x: auto; }
+  .index button { flex: none; font-size: 1rem; padding: .35rem .7rem; border: 1px solid var(--border); border-radius: 99px; }
+  .index .title { font-size: 0; border: 0; padding: 0 .4rem 0 0; } .index .title b { font-size: 1.1rem; } .index .status { display: none; }
+  .indexed .panel { left: 5vw; right: 5vw; width: auto; top: 58vh; height: 22vh; } .indexed .figure { left: 5vw; top: 9vh; height: 46vh; }
   .wide #words { display: block; } .wide #words > .big { margin: .8rem 0 0; }
   h2 { font-size: 1.75rem; } p { font-size: 1.05rem; } .fact, table { font-size: .95rem; } td { padding: .25em .6em .25em 0; }
   .big { gap: 1.4rem; } .big b { font-size: 1.7rem; white-space: nowrap; }

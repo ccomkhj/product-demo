@@ -212,3 +212,39 @@ def test_an_aside_is_paced_like_a_scene_but_adds_nothing_to_the_length(local):
     durations.write_text(json.dumps({"export": 2.0, "about-export": 60}))
     result = check(preflight.run_checks(local, durations=durations), "pace")
     assert result["status"] == "fail" and "about-export" in result["message"]
+
+
+def stills(*scenes):
+    """The stills check for [(url, seconds, narration, actions)]."""
+    spec = [
+        {"id": f"s{i}", "url": u, "narration": n, "actions": a}
+        for i, (u, _, n, a) in enumerate(scenes)
+    ]
+    return preflight._stills(spec, [seconds for _, seconds, _, _ in scenes])
+
+
+def test_a_long_stretch_without_a_picture_change_is_named():
+    words = "Open it now. " + "Then listen for a very long time to one picture. " * 4
+    result = stills(
+        ("p#a", 30, words, [{"type": "click", "at": "Open it"}, {"type": "point", "at": "listen"}])
+    )
+
+    assert result.status == "warning"
+    assert '30s in s0 after "Open it"' in result.message
+
+
+def test_a_click_a_scroll_or_another_page_starts_a_new_picture():
+    click = {"type": "click", "at": "second half"}
+    halves = "The first half is this. The second half is that."
+
+    result = stills(("p#a", 24, halves, [click]), ("q", 14, "Another page.", []))
+
+    assert result.status == "pass"
+    assert "14s in s1 after it opens" in result.message
+
+
+def test_the_next_scene_on_the_same_page_is_not_a_new_picture():
+    result = stills(("p#a", 9, "One.", []), ("p#b", 9, "Two.", []))
+
+    assert result.status == "warning"
+    assert "18s in s0 after it opens" in result.message

@@ -71,7 +71,7 @@ writing the spec.
 
 Look at each page you can reach without changing anything before you write: open the demo's own tab
 (`${CLAUDE_PLUGIN_ROOT}/references/mcp-recipes.md`, "Recording start and stop", step 1) and take a snapshot. Targets and
-checks come from what is there. For a target length, plan about 3 spoken words per second.
+checks come from what is there. For a target length, plan about 2.75 spoken words per second.
 
 Write `demos/<slug>/demo.json` following `${CLAUDE_PLUGIN_ROOT}/references/demo-spec.md`. Narration is spoken
 sentences, pitched at the audience and carrying each page's key message. Hook the viewer,
@@ -141,7 +141,9 @@ Carry the same backend/subtitle overrides here too. A `pace` failure means a sce
 is far longer than its words can take to say (a runaway synthesis, common with `qwen3`):
 rerun `tts.py --scenes <id>,…` for just those scenes (the others keep their audio) with the
 same wording and recheck, since compose would otherwise hold a frozen
-frame for the whole runaway. A `duration` warning means narration exceeds the
+frame for the whole runaway. A `stills` warning names a stretch where nothing but the cursor moves for
+over 15 s: add a reveal there or cut words. The first preflight already estimates it from the word count, so settle
+it before the script approval. A `duration` warning means narration exceeds the
 target by more than 10%; final video can be longer because scenes may be padded. Propose
 shorter wording, get the existing script approval for changes, then regenerate audio and
 rerun the check. Never truncate or accelerate speech automatically. If the user keeps the

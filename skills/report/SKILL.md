@@ -28,8 +28,9 @@ they should know afterwards.
 Pick a short slug. If `demos/<slug>/` exists, ask whether to replace it or use a new slug,
 as in step 1 of the run skill.
 
-Unless the source is already a written report, write `demos/<slug>/report.md` from it: the
-answer first, then each claim with the proof it rests on. For a pull request or any other code
+Write `demos/<slug>/report.md` from it, also when the source is itself a report: the
+answer first, then each claim you will use with the proof it rests on, then what speaks against them (a lost
+test, a gap, an open step). For a pull request or any other code
 change, follow `${CLAUDE_PLUGIN_ROOT}/references/pr-report.md`; it also orders the scenes and
 lays out the page.
 
@@ -38,7 +39,7 @@ describes into `report.md`: four to seven scenes, each a claim, its exhibit, the
 the state it ends in. When the report explains one thing (a flow, a comparison, a timeline),
 one figure carries it and the scenes walk that figure; otherwise each scene gives its own
 exhibit the stage. A long report gets the section the audience needs most; say which sections
-you left out.
+you left out. No picture stands still for more than 15 s ("Storyboard first").
 
 **Choose the figure** from the storyboard's claims, not from the topic:
 
@@ -51,7 +52,8 @@ you left out.
 The user's own word ("in 3D", `/product-demo:report-2d`) wins over the table. Layers that are only a way
 of speaking (a software stack, a funnel) have no depth to show: 2D.
 
-Show the report, the storyboard (each scene's claim, exhibit and reveal, plus the sections left out)
+Show the report, the storyboard (each scene's claim, exhibit and reveal, plus the sections left out, and any point
+against it that no scene says)
 and the figure with its reason, and get the user's approval before building anything. A wrong claim costs
 one line here; after step 2 it costs the page, its check and the script. On **Ask**, let the same question
 offer both: what the viewer would see move in each, and that both prove the claims equally well (ADR-0018), so it is
@@ -66,45 +68,53 @@ Read one module and follow it:
 
 Done when the page shows every storyboard state from its URL hash alone.
 
-## 3. Check it where it will be recorded
+## 3. Check it
 
-Follow "Checking the page" in `stage-page.md`: open the page in the Chrome DevTools MCP
-browser at the recording size, run the stage check until it returns `ok: true`, then
-screenshot each state to `demos/<slug>/states/<state>.png` and look at it. A check that passes says
+Follow "Checking the page" in `stage-page.md`: run `check_page.mjs` until it says `page ok`, then look at
+the picture it took of each state. A check that passes says
 the page can be recorded; the cold read in step 5 says whether it explains anything.
 
 ## 4. Draft the spec
 
 Write `demos/<slug>/demo.json` following "From states to scenes" in `stage-page.md` and
 `${CLAUDE_PLUGIN_ROOT}/references/demo-spec.md`, with `purpose: "custom"`. Narration follows
-the run skill's step 2 rules, except the dry line: a report's narration is plain throughout. It
+the rules in the run skill's step 2 (only its narration paragraph; the browser stays closed), except the dry line:
+a report's narration is plain throughout. It
 says what the page cannot: why the claim matters, what would go wrong otherwise.
 
-Add the tour fields ("Tour" in `demo-spec.md`): a `state` on every click, a `part` where the voice names
-one, an aside for each part a viewer would ask about, and at most one `ask`, where the answer
-surprises. They cost the video nothing. Skip them if the user only wants the video.
+Resolve **Settings** (run skill) for the voice, presenter and viewport. Add the tour fields ("Tour" in `demo-spec.md`; their parts are
+`data-part` on the page): a `state` on every click, a `part` where the voice names
+one, an aside of about 25 words for each part a viewer would ask about (six at
+most: they are voiced too, and can take longer to make than the video), and at most one `ask`, where the answer
+surprises. The video leaves them out. Skip them if the user only wants the video.
+
+Run `preflight.py demos/<slug>/demo.json` (run skill, step 3) and settle its `stills` warning now: a new
+reveal is a new page state, so it goes back to step 2.
 
 ## 5. Cold read
 
-Start a fresh sub-agent and give it only the screenshots of step 3 and the narration, in scene
-order: no report, storyboard or source. Ask it:
+Do this before any voice is made: it takes a minute, and most readers change the script. Start a fresh sub-agent in the
+viewer's role and give it only `states/sheet-*.png` and the narration, scene by scene with the states it moves
+through: no report, storyboard or source. Ask it:
 
 - What changed, or what is the finding?
 - For each scene, what on screen proves the claim?
-- What should the viewer do next?
-- Where did you have to guess?
+- What should the viewer do or remember afterwards?
+- Where did you have to guess, reread, or not know a word?
+- Which picture is cluttered, or shows something other than what the voice is saying?
+- From memory, two or three questions a viewer must be able to answer. Write them from the storyboard.
 
 Compare its answers with the storyboard. Fix the page or the narration for each wrong answer,
 missing proof and guess, rerun step 3 if the page changed, and repeat with a new sub-agent.
-Done when a cold reader answers the first three as the storyboard does. After three rounds, show
+Done when a cold reader answers the first three and the memory questions as the storyboard does. After three rounds, show
 the user what is still unclear.
 
 ## 6. Hand over to run
 
 Continue with `${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md` from its step 2, with this spec as
-the draft: resolve **Settings**, show the scenes, the narration and the cold read's result, and
+the draft: show the scenes, the narration and the cold read's result, and
 get the script approval.
-Then its steps 3 to 7 unchanged. The script approval covers how the video says it; what it
+Then its steps 3 to 7, with the take in one call (`references/mcp-recipes.md`, "A stage page is recorded in one call"). The script approval covers how the video says it; what it
 argues was approved in step 1, so a claim that changes here goes back there.
 
 ## 7. Tour
