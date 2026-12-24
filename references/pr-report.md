@@ -18,7 +18,7 @@ prove the claim. Label sample data as sample.
 
 ## Layout
 
-A slim index at the side names the scenes by subject ("Preview warns about open orders"). A
+A PR is words to read, so its figure is 2D. A slim index at the side names the scenes by subject ("Preview warns about open orders"). A
 click on a subject opens its exhibit on the rest of the stage, at 1.2rem or larger. A figure is
 the exhibit only when the change is a flow.
 

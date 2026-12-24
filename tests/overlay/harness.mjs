@@ -24,6 +24,15 @@ export const OVERLAY_SOURCE = readFileSync(
   "utf8",
 );
 
+export const asset = (name) => readFileSync(new URL(`../../assets/${name}`, import.meta.url), "utf8");
+
+// A shipped skeleton as scripts/stage_page.py folds it, without needing Python here; test_stage_page.py covers the script.
+export const foldedSkeleton = (name) =>
+  asset(name)
+    .replace(/<!--.*?-->/gs, "")
+    .replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, css) => `<style>${asset(css)}</style>`)
+    .replace(/<script src="([^"]+)"><\/script>/g, (_, js) => `<script>${asset(js)}</script>`);
+
 const PAGES = {
   "/": `<!doctype html><html><body style="margin:0;font:16px sans-serif">
     <h1>Fixture</h1>
@@ -90,6 +99,9 @@ export async function startBrowser({ pages = {} } = {}) {
       "--no-first-run",
       "--no-default-browser-check",
       "--window-size=1280,800",
+      // CI has no graphics card, and a tour's sound starts from a scripted click.
+      "--enable-unsafe-swiftshader",
+      "--autoplay-policy=no-user-gesture-required",
       "about:blank",
     ],
     { stdio: "ignore" },

@@ -1,0 +1,67 @@
+/*
+ * The look every stage page shares, flat or 3D: type, words, steps and the empty subtitle band.
+ * In a panel: h2, p, .fact (small print), table, .big (numbers, each <div><b>31.6 s</b>recorded</div>), .code (a command),
+ * .chip (a part's colour, --c). On a figure: .on and .dim, .out, set by data-on and data-in (stage.js).
+ */
+:root {
+  --bg: #f3f0e9; --surface: #ffffff; --text: #1b1b1f; --muted: #6a665e; --border: #d9d4c8; --accent: #2456d6;
+  /* For parts that need telling apart. Red is missing on purpose: it belongs to the click ripple. */
+  --slate: #46505f; --amber: #b7791f; --teal: #0f8a7e; --violet: #7a3ff2; --blue: #2456d6;
+}
+* { box-sizing: border-box; }
+/* Sized by the shorter side: a recording window is often less tall than 16:9. */
+html { font-size: clamp(13px, min(1.1vw, 1.95vh), 26px); }
+body {
+  margin: 0; height: 100vh; overflow: hidden; color: var(--text);
+  font: 1rem/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: radial-gradient(120% 90% at 66% 38%, #fffdf8 0%, var(--bg) 52%, #e4dfd3 100%);
+}
+/* Words on the left, figure on the right. <body class="wide"> puts the words above, for a figure as wide as the window. */
+.panel { position: absolute; left: 3.2vw; top: 5vh; width: 29vw; height: 73vh; display: flex; flex-direction: column; pointer-events: none; }
+.panel > * { pointer-events: auto; }
+.figure { position: absolute; left: 36vw; right: 3.2vw; top: 5vh; height: 73vh; }
+.wide .panel { width: 93.6vw; height: 20vh; }
+.wide .figure { left: 3.2vw; top: 27vh; height: 51vh; }
+.steps { display: flex; gap: .45rem; margin-bottom: 3.2vh; }
+.wide .steps { margin-bottom: 1.8vh; }
+.steps button {
+  font: inherit; font-weight: 650; cursor: pointer; color: var(--muted); background: transparent; border: 0; border-radius: 999px;
+  width: 2.1rem; height: 2.1rem; padding: 0;
+}
+.steps button[aria-pressed="true"] { background: var(--text); color: #fff; }
+button:focus-visible, [role=button]:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* The click is the cause: the words answer after the figure has started to move, inside the ripple's 0.9 s. */
+#words > * { animation: answer .35s .3s both; }
+@keyframes answer { from { opacity: 0; transform: translateY(.4rem); } }
+h2 { font-size: 2.65rem; line-height: 1.08; letter-spacing: -.02em; font-weight: 720; margin: 0 0 .5em; text-wrap: balance; }
+p { font-size: 1.28rem; margin: 0 0 1em; text-wrap: pretty; }
+/* Above a wide figure the words keep to the left, and .big stands at the right, over what it measures. */
+.wide #words { display: grid; grid-template-columns: 1fr auto; column-gap: 4vw; align-content: start; }
+.wide #words > * { grid-column: 1; } .wide #words > .big { grid-area: 1 / 2 / span 3; margin: 0; }
+.wide h2 { margin-bottom: .25em; } .wide p { margin: 0; max-width: 72ch; }
+.fact { font-size: 1.12rem; color: var(--muted); }
+table { border-collapse: collapse; font-size: 1.12rem; font-variant-numeric: tabular-nums; width: 100%; margin-bottom: 1em; }
+th { text-align: left; font-weight: 600; color: var(--muted); padding: .35em .8em .35em 0; border-bottom: 2px solid var(--border); }
+td { padding: .5em .8em .5em 0; border-bottom: 1px solid var(--border); }
+.big { display: flex; gap: 1.8rem; margin: 0 0 1.2em; font-size: 1.05rem; line-height: 1.25; color: var(--muted); }
+.big b { display: block; font-size: 2.5rem; line-height: 1.1; color: var(--text); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.code { background: var(--text); color: #fff; border-radius: .7rem; padding: .8em 1em; font: 500 1.12rem/1.45 ui-monospace, Menlo, monospace; }
+.chip { display: inline-block; width: .75em; height: .75em; border-radius: 50%; margin-right: .5em; background: var(--c); }
+
+/* A step's parts are lit, the rest stays as a hint, so the viewer keeps their place. */
+[data-on], [data-in] { transition: opacity .35s, visibility .35s; }
+.dim { opacity: .22; }
+.out { opacity: 0; visibility: hidden; }
+.figure [data-part].spoken { box-shadow: 0 0 0 .3rem color-mix(in srgb, var(--accent) 45%, transparent); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+@media (max-aspect-ratio: 1/1) { /* a tour is often opened on a phone: the figure above, the words below */
+  html { font-size: clamp(13px, 3.6vw, 20px); }
+  .panel, .wide .panel { left: 5vw; right: 5vw; width: auto; top: 44vh; height: 36vh; }
+  .figure, .wide .figure { left: 5vw; right: 5vw; top: 3vh; height: 38vh; }
+  .steps, .wide .steps { margin-bottom: 1rem; }
+  .wide #words { display: block; } .wide #words > .big { margin: .8rem 0 0; }
+  h2 { font-size: 1.75rem; } p { font-size: 1.05rem; } .fact, table { font-size: .95rem; } td { padding: .25em .6em .25em 0; }
+  .big { gap: 1.4rem; } .big b { font-size: 1.7rem; white-space: nowrap; }
+}

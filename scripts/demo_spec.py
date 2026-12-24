@@ -104,7 +104,14 @@ def validate_spec(spec):
             Narration(narration).phrase_shares([phrase for _, phrase in anchored])
         except PhraseError as exc:
             raise SpecError(f"{where}, action {anchored[exc.index][0]}: 'at' {exc}") from exc
+        _validate_ask(scene, where)
+    _validate_asides(result, seen_ids)
     return result
+
+
+def spoken_parts(spec):
+    """Everything the voice has to say, so a tour's asides are synthesized and checked like scenes."""
+    return [*spec["scenes"], *spec.get("asides", [])]
 
 
 def positive_seconds(value):
@@ -188,6 +195,41 @@ def _validate_upload(action, where):
     files = action.get("files")
     if not isinstance(files, list) or not files or not all(map(_non_empty, files)):
         raise SpecError(f"{where}: upload files must be a non-empty list of file paths")
+
+
+def _validate_ask(scene, where):
+    """A question that can't be answered would leave the listener stuck, so it fails here."""
+    if "ask" not in scene:
+        return
+    ask = scene["ask"]
+    if not isinstance(ask, dict) or not _non_empty(ask.get("question")):
+        raise SpecError(f'{where}: ask must be {{ "at", "question", "answer" }}')
+    answer = ask.get("answer")
+    if not isinstance(answer, list) or not answer or not all(map(_non_empty, answer)):
+        raise SpecError(f"{where}: ask.answer must be a non-empty list of part names")
+    try:
+        Narration(scene["narration"]).phrase_shares([ask.get("at")])
+    except PhraseError as exc:
+        raise SpecError(f"{where}: ask 'at' {exc}") from exc
+
+
+def _validate_asides(spec, scene_ids):
+    asides = spec.get("asides", [])
+    if not isinstance(asides, list):
+        raise SpecError("asides must be a list")
+    seen, parts = set(scene_ids), set()
+    for index, aside in enumerate(asides, start=1):
+        if not isinstance(aside, dict):
+            raise SpecError(f"aside {index}: must be a JSON object, got {aside!r}")
+        for field in ("id", "part", "state", "narration"):
+            if not _non_empty(aside.get(field)):
+                raise SpecError(f"aside {index}: {field} must be a non-empty string")
+        if aside["id"] in seen:
+            raise SpecError(f"aside {index}: id '{aside['id']}' is already used")
+        if aside["part"] in parts:
+            raise SpecError(f"aside {index}: part '{aside['part']}' already has one")
+        seen.add(aside["id"])
+        parts.add(aside["part"])
 
 
 def _validate_checks(scene, where):

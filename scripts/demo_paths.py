@@ -19,6 +19,20 @@ def resolve(base, path):
     return Path(base) / Path(path).expanduser()
 
 
+def page_source(demo_dir):
+    return Path(demo_dir) / "page" / "src" / "index.html"
+
+
+def page(demo_dir):
+    """The self-contained stage page: what is recorded, and what a tour is built from."""
+    return Path(demo_dir) / "page" / "index.html"
+
+
+def tour(demo_dir):
+    """The page with its narration inside, to share next to the video."""
+    return Path(demo_dir) / f"{slug(demo_dir)}-tour.html"
+
+
 def raw(demo_dir):
     return Path(demo_dir) / "raw.mp4"
 

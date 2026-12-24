@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 import demo_paths
-from demo_spec import load_spec
+from demo_spec import load_spec, spoken_parts
 from narration import spoken
 from voice_config import check_platform, pinned_snapshot, resolve_voice_config
 
@@ -84,7 +84,7 @@ def check(spec, audio_dir, language):
 
     model = pinned_snapshot(WHISPER_MODEL, WHISPER_REVISION)
     all_ok = True
-    for scene in spec["scenes"]:
+    for scene in spoken_parts(spec):
         wav = audio_dir / f"{scene['id']}.wav"
         if not wav.is_file():
             raise FileNotFoundError(f"{wav} is missing; run tts.py first")

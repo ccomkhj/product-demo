@@ -1,125 +1,48 @@
 {
-  "title": "Korea in thirty seconds (sample)",
-  "product": "Korea.net",
-  "audience": "general audience curious about Korea",
-  "purpose": "custom",
-  "outcome": "Know where Korea.net introduces the country, three facts about Korea, and who its president is",
-  "target_duration_s": 30,
-  "viewport": {
-    "width": 1920,
-    "height": 1080
-  },
-  "voice": {
-    "backend": "qwen3",
-    "profile": "own_voice",
-    "language": "English",
-    "speed": 1.1
-  },
-  "avatar": {
-    "image": "../../assets/avatars/huijo.png",
-    "corner": "bottom-left",
-    "size": 0.15
-  },
+  "title": "A repository that records your demo",
+  "product": "product-demo",
+  "audience": "developers who ship a web app and have to show it",
+  "purpose": "feature-announcement",
+  "outcome": "Know that a plain-English skill makes the demo video, and that approving the script is the only work left",
+  "target_duration_s": 35,
+  "viewport": { "width": 1920, "height": 1080 },
+  "voice": { "backend": "qwen3", "profile": "own_voice", "language": "English", "speed": 1.1 },
+  "avatar": { "image": "../../assets/avatars/huijo.png", "corner": "bottom-left", "size": 0.15 },
   "scenes": [
     {
       "id": "home",
-      "title": "Korea.net, straight from the source",
-      "url": "https://www.korea.net",
-      "prerequisites": [
-        {
-          "type": "visible_target",
-          "target": "the ABOUT KOREA menu link"
-        }
-      ],
-      "expected_outcomes": [
-        {
-          "type": "visible_text",
-          "text": "Overview of Korea"
-        }
-      ],
+      "title": "Somebody records it",
+      "url": "https://github.com/ccomkhj/product-demo",
+      "prerequisites": [{ "type": "visible_text", "text": "product-demo" }],
       "actions": [
-        {
-          "type": "point",
-          "target": "the Korea.net logo",
-          "at": "Korea dot net"
-        },
-        {
-          "type": "click",
-          "target": "the ABOUT KOREA menu link",
-          "at": "Open About Korea"
-        }
+        { "type": "point", "target": "the repository description under About", "at": "This repository" },
+        { "type": "click", "target": "the skills folder in the file list", "at": "the skills folder" }
       ],
-      "narration": "Korea in thirty seconds, no jet lag included. Straight from the government's own site, Korea dot net. Open About Korea."
+      "expected_outcomes": [{ "type": "visible_text", "text": "postprocessing" }],
+      "narration": "Every release needs a demo video. Somebody records it, usually late, usually in eleven takes. This repository does it instead. Open the skills folder, and look inside."
     },
     {
-      "id": "overview",
-      "title": "Three facts about Korea",
-      "url": "https://www.korea.net/AboutKorea/OverviewofKorea",
-      "prerequisites": [
-        {
-          "type": "visible_text",
-          "text": "Overview of Korea"
-        }
-      ],
-      "expected_outcomes": [
-        {
-          "type": "visible_text",
-          "text": "Hangeul Metal Type"
-        }
-      ],
+      "id": "skills",
+      "title": "Five skills",
+      "url": "https://github.com/ccomkhj/product-demo/tree/main/skills",
       "actions": [
-        {
-          "type": "scroll",
-          "target": "the map of the Korean Peninsula",
-          "at": "seventy-five percent"
-        },
-        {
-          "type": "scroll",
-          "target": "the Winter Landscape of Deogyusan Mtn. photo",
-          "at": "four distinct seasons"
-        },
-        {
-          "type": "scroll",
-          "target": "the Hangeul Metal Type photo",
-          "at": "King Sejong"
-        }
+        { "type": "point", "target": "the postprocessing folder in the file list", "at": "five skills" },
+        { "type": "click", "target": "the run folder in the file list", "at": "called run" }
       ],
-      "narration": "Three facts. One: about seventy-five percent of the peninsula is mountains. Two: four distinct seasons, and winter means it. Three: in 1443, King Sejong created Hangeul so ordinary people could read. Most teams can't agree on a font."
+      "expected_outcomes": [{ "type": "visible_target", "target": "the SKILL.md file in the file list" }],
+      "narration": "There is no video editor in here. There are five skills, written in plain English. The main one is called run, and it is a single text file."
     },
     {
-      "id": "president",
-      "title": "President Lee Jae Myung",
-      "url": "https://www.korea.net/Government/Administration/President-Lee-Jae-Myung",
-      "prerequisites": [
-        {
-          "type": "visible_text",
-          "text": "Lee Jae Myung"
-        }
-      ],
-      "expected_outcomes": [
-        {
-          "type": "visible_target",
-          "target": "the 2025- President of the Republic of Korea career entry"
-        }
-      ],
+      "id": "skill",
+      "title": "Plain English",
+      "url": "https://github.com/ccomkhj/product-demo/tree/main/skills/run",
       "actions": [
-        {
-          "type": "point",
-          "target": "the Lee Jae Myung name next to the portrait",
-          "at": "Lee Jae Myung"
-        },
-        {
-          "type": "scroll",
-          "target": "the Education heading",
-          "at": "equivalency exam"
-        },
-        {
-          "type": "scroll",
-          "target": "the 2025- President of the Republic of Korea career entry",
-          "at": "ends at president"
-        }
+        { "type": "click", "target": "the SKILL.md file in the file list", "at": "Claude reads it" },
+        { "type": "scroll", "target": "the heading 2. Spec and transcript approval", "at": "waits for your yes" },
+        { "type": "scroll", "target": "the heading 5. Record", "at": "clicks through" }
       ],
-      "narration": "Who runs the place? Lee Jae Myung, elected president on June third, 2025. His résumé opens with a high-school equivalency exam and ends at president. Decent career progression."
+      "expected_outcomes": [{ "type": "visible_text", "text": "5. Record" }],
+      "narration": "Claude reads it, writes a script, and waits for your yes. Then it clicks through your product in a real browser, while your voice explains it. You get the video, and your evening."
     }
   ]
 }

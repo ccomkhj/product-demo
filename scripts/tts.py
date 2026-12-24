@@ -5,10 +5,10 @@ Usage:
     uv run python scripts/tts.py demos/<slug>/demo.json [--backend say|kokoro|openai|elevenlabs|qwen3]
                            [--out-dir DIR] [--scenes ID,ID]
 
-Writes <out-dir>/<scene-id>.wav (48 kHz, mono, 16-bit PCM) for every scene and
+Writes <out-dir>/<scene-id>.wav (48 kHz, mono, 16-bit PCM) for every scene and aside, and
 <out-dir>/durations.json mapping scene id -> seconds, in spec order. The default
 out-dir is the `audio/` folder next to the demo spec. `--scenes` redoes only those scenes
-and keeps the others' WAVs and durations.
+(or asides) and keeps the others' WAVs and durations.
 
 Backends: `say` (macOS), `kokoro` (the free, local Kokoro-82M model, needs uv),
 `openai` (gpt-4o-mini-tts, needs OPENAI_API_KEY) and `elevenlabs` (needs
@@ -37,7 +37,7 @@ from pathlib import Path
 
 import demo_paths
 import proc
-from demo_spec import SpecError, load_spec
+from demo_spec import SpecError, load_spec, spoken_parts
 from narration import spoken
 from voice_config import check_platform, probe_reference, resolve_voice_config
 
@@ -318,7 +318,7 @@ def generate(spec, backend, out_dir, env, transport=urllib_transport, spec_dir=N
     config.pop("pronounce", None)  # applied here, not by the synthesizers
     scenes = [
         {**scene, "narration": spoken(scene["narration"], spec.get("voice"))}
-        for scene in spec["scenes"]
+        for scene in spoken_parts(spec)
         if only is None or scene["id"] in only
     ]
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -327,7 +327,7 @@ def generate(spec, backend, out_dir, env, transport=urllib_transport, spec_dir=N
             wav = out_dir / f"{scene_id}.wav"
             normalise_to_wav(raw, wav, config.get("speed", 1))
             durations[scene_id] = round(measure_seconds(wav), 3)
-    durations = {scene["id"]: durations[scene["id"]] for scene in spec["scenes"]}
+    durations = {scene["id"]: durations[scene["id"]] for scene in spoken_parts(spec)}
     demo_paths.durations(out_dir).write_text(json.dumps(durations, indent=2) + "\n")
     return durations
 
@@ -336,7 +336,7 @@ def _kept_durations(spec, out_dir, only):
     """So redoing one misread scene costs one synthesis, not the whole demo's."""
     if only is None:
         return {}
-    ids = [scene["id"] for scene in spec["scenes"]]
+    ids = [scene["id"] for scene in spoken_parts(spec)]
     unknown = [scene_id for scene_id in only if scene_id not in ids]
     if unknown:
         raise TtsError(f"unknown scene {unknown[0]!r} (scenes: {', '.join(ids)})")

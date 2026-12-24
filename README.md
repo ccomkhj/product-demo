@@ -1,36 +1,18 @@
 # product-demo
 
-[![CI](https://github.com/ccomkhj/product-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/ccomkhj/product-demo/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https://raw.githubusercontent.com/ccomkhj/product-demo/main/pyproject.toml)](pyproject.toml)
-[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757)](https://claude.com/claude-code)
-[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
-[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
-[![License](https://img.shields.io/github/license/ccomkhj/product-demo)](LICENSE)
-
 **Ship the release. Skip the screen recording.**
 
-## What is this?
+Type one sentence in [Claude Code](https://claude.com/claude-code), approve the script, and get a
+**narrated, subtitled demo video** of your web app, clicked through in a real browser. Free and open source.
 
-A [Claude Code](https://claude.com/claude-code) plugin. You describe what you shipped in one
-sentence; it gives you back a **narrated, subtitled demo video** of your web app.
+[![CI](https://github.com/ccomkhj/product-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/ccomkhj/product-demo/actions/workflows/ci.yml)
+[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757)](https://claude.com/claude-code)
+[![License](https://img.shields.io/github/license/ccomkhj/product-demo)](LICENSE)
 
-https://github.com/user-attachments/assets/2c0ee19e-20e3-4949-8748-e35e23421094
+[![A finished demo video comes apart in 3D into its page, cursor, presenter, subtitles and voice. When one sentence changes, only the voice and the subtitles are made again.](docs/media/report-3d.webp)](docs/media/report-3d.mp4?raw=true)
 
-*This 61 s video came from one line:*
-
-```
-/product-demo:run record a sample video for https://www.korea.net -> https://www.korea.net/AboutKorea/OverviewofKorea (explain only 3 stories about Korea) -> https://www.korea.net/Events/Festivals (2 Festival worth trying if you visit Korea). Use the presenter avatar assets/avatars/huijo.png.
-```
-
-## How it works
-
-1. **Ask:** it asks for anything missing (pages, URLs) and writes a script.
-2. **Approve:** you read the script and say yes.
-3. **Record:** it drives a real Chrome browser, voices the script for free with local
-   [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), and lands every click on the word
-   that names it. Want your own voice instead? On an Apple Silicon Mac, the first run offers to
-   record a short sample once and clones it locally.
-4. **Edit:** it cuts the dead time and burns in the subtitles.
+**Nobody recorded this.** The plugin made it, about itself. It has a voice too:
+[download it with sound](docs/media/report-3d.mp4?raw=true) (1:04).
 
 ## Install
 
@@ -39,62 +21,76 @@ In Claude Code:
 ```
 /plugin marketplace add ccomkhj/product-demo
 /plugin install product-demo@product-demo
-```
-
-Then let Claude set up the rest:
-
-```
 /product-demo:setup
 ```
 
-It installs what is missing (it asks first), then asks about your voice, photo, subtitles and
-video format. To install the tools yourself, see the [guide](docs/guide.md#install).
-
-Update later by asking Claude to "update product-demo" ([how](#for-your-agent)).
-
-## Use it
+Setup installs what is missing (it asks first), then asks about your voice, photo and subtitles. Then:
 
 ```
 /product-demo:run We shipped CSV export on the Reports page. Show a customer how to export last month's report.
 ```
 
-You get three files in `demos/<slug>/`:
+You get `<slug>.mp4`, `<slug>.srt` and `transcript.md`.
 
-| File | What |
-|------|------|
-| `<slug>.mp4` | The video |
-| `<slug>.srt` | The subtitles |
-| `transcript.md` | The script |
+## How it works
 
-## What else you can do
+[![One sentence becomes a voice. An agent clicks through the real site, the waiting is cut, and every action is placed on the word that names it.](docs/media/report-2d.webp)](docs/media/report-2d.mp4?raw=true)
 
-- **Post-process a finished video** with `/product-demo:postprocessing`. Ask in plain words:
-  speed up, trim, title card, logo watermark, music, translated subtitles, chapters, GIF,
-  size cap for Slack. The original stays untouched. ([guide](docs/postprocessing.md))
+The plugin made this one as well: [download it with sound](docs/media/report-2d.mp4?raw=true) (1:01).
+
+1. **Ask:** it asks for anything missing, such as a page or an address, and writes a script.
+2. **Approve:** you read the script and say yes. Nothing is recorded before that.
+3. **Record:** it makes the voice, then clicks through your product in Chrome.
+4. **Edit:** it cuts the waiting and places every action on the word that names it.
+
+Change a sentence later and only the voice and the subtitles are made again. On the
+[31-second demo of this repository](docs/sample/repo-tour.mp4?raw=true) that took 25 seconds, without
+opening the browser.
+
+## Show your app, or explain an idea
+
+| | You type | You get |
+|---|---|---|
+| **Your app** | `/product-demo:run <what to show>` | Your real product, clicked through and explained |
+| **An idea** | `/product-demo:report <file or topic>` | A report, a design or a pull request, rebuilt as one interactive page and recorded |
+
+The two videos above explain an idea: one in 3D, one in 2D. `report` picks the figure from what your report
+claims, and asks you when both would work. Or decide yourself:
+
+| | [2D](docs/media/report-2d.mp4?raw=true) | [3D](docs/media/report-3d.mp4?raw=true) |
+|---|---|---|
+| **Shows best** | How much, how long, in which order; a diff, a log, a table | What lies in front of or inside what; how a thing comes apart; a place |
+| **Try it on** | A benchmark, an incident, a pull request | A device, a stack of real layers, a floor plan |
+| **You type** | `/product-demo:report-2d benchmark.md` | `/product-demo:report-3d how our camera module is built` |
+
+With the video comes a **tour**: the same page as one HTML file that talks. Your viewer can stop it, click a
+part to hear about it, and answer a question before the voice does.
+
+## Questions people ask first
+
+- **Whose voice is it?** A free one that runs on your computer
+  ([Kokoro](https://huggingface.co/hexgrad/Kokoro-82M)), or a clone of yours, made on your Apple Silicon
+  Mac from a short sample. The videos above use the author's cloned voice and a still photo.
+- **Do I need an API key?** No. OpenAI and ElevenLabs voices are optional. Claude Code needs its usual plan.
+- **Does it work on localhost, or behind a login?** Yes, it uses Chrome on your computer. You sign in by
+  hand; it never asks for your password.
+- **What do I need?** Claude Code, Chrome, Node, `ffmpeg` and `uv`. `/product-demo:setup` checks them.
+- **Is my video uploaded anywhere?** No. It stays in `demos/<slug>/` until you share it.
+
+## More
+
+- **Edit a finished video** in plain words: speed, trims, title card, logo, music, translated subtitles,
+  chapters, GIF, a size limit for Slack. The original stays untouched. ([guide](docs/postprocessing.md))
 
   ```
   /product-demo:postprocessing csv-export: make it 1.25x and add our logo logo.png top-right
   ```
 
-- **Explain a report as a video** with `/product-demo:report`. It rebuilds the report as a
-  one-screen interactive page, where each step is a click on the thing it explains, and
-  records that instead of scrolling through a document.
+- **Share it on Loom** with `/product-demo:loom csv-export` (uploading a file needs a Loom Business plan).
+- **Change your settings** with `/product-demo:setup change my voice`.
+- **Go deeper:** voices, presenter, checks and internals are in the [guide](docs/guide.md).
 
-  ```
-  /product-demo:report docs/auth-design.md for engineers who have not read the PR
-  ```
-
-- **Share it on Loom** with `/product-demo:loom`. It uploads the video to your Loom library
-  and gives you the link (uploading a file needs a Loom Business plan).
-
-  ```
-  /product-demo:loom csv-export
-  ```
-
-- **See or change your settings** with `/product-demo:setup`, or say what you want:
-  `/product-demo:setup change my voice`.
-- **Go deeper:** voices, presenter bubble, preflight checks and internals are in the
-  [guide](docs/guide.md).
+If it saves you an evening, a star helps the next person find it.
 
 ## For your agent
 
@@ -104,10 +100,11 @@ Give Claude this page's link and say "set this up for me". Agent, the flow is:
    `claude plugin install product-demo@product-demo`. Ask the user to restart Claude Code.
 2. **Set up:** follow [`skills/setup/SKILL.md`](skills/setup/SKILL.md) (`/product-demo:setup`).
 3. **Make a demo:** follow [`skills/run/SKILL.md`](skills/run/SKILL.md) (`/product-demo:run <what to show>`).
-4. **Edit a finished video:** follow [`skills/postprocessing/SKILL.md`](skills/postprocessing/SKILL.md)
+4. **Explain a report:** follow [`skills/report/SKILL.md`](skills/report/SKILL.md) (`/product-demo:report`).
+5. **Edit a finished video:** follow [`skills/postprocessing/SKILL.md`](skills/postprocessing/SKILL.md)
    (`/product-demo:postprocessing`).
-5. **Share it on Loom:** follow [`skills/loom/SKILL.md`](skills/loom/SKILL.md) (`/product-demo:loom`).
-6. **Update:** `claude plugin marketplace update product-demo`, then
+6. **Share it on Loom:** follow [`skills/loom/SKILL.md`](skills/loom/SKILL.md) (`/product-demo:loom`).
+7. **Update:** `claude plugin marketplace update product-demo`, then
    `claude plugin update product-demo@product-demo`. Ask the user to restart Claude Code.
 
 ## License

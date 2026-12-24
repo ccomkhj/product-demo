@@ -76,6 +76,19 @@ writes the edits as a post recipe, `demos/<slug>/post.json`, runs `scripts/postp
 hands over `<slug>-post.mp4` and `<slug>-post.srt`. Change one value later and re-run: the rest
 comes out the same. Every operation, with examples: [post-processing](postprocessing.md).
 
+### Explain a report
+
+```text
+/product-demo:report docs/auth-design.md for engineers who have not read the PR
+/product-demo:report-2d benchmark.md
+/product-demo:report-3d how our request pipeline is layered, for new hires
+```
+
+A report becomes one interactive page, and the video is a recording of that page. `report` picks a flat (2D)
+or a 3D figure from what the report claims, and asks when both would work. Use `report-2d` or `report-3d` to
+decide yourself. With the video you get a **tour**, `<slug>-tour.html`: the same page with its narration inside,
+which a viewer can stop, look around in, and click to hear about a part.
+
 ### Share on Loom
 
 ```text
@@ -198,10 +211,18 @@ are burned in with `rsvg-convert` (`brew install librsvg`).
 | `skills/setup/SKILL.md` | The `setup` skill: tool check, status table, settings interview |
 | `skills/postprocessing/SKILL.md` | The `postprocessing` skill: post recipe, run, verify |
 | `skills/loom/SKILL.md` | The `loom` skill: upload a finished video to Loom, hand back the link |
-| `skills/report/SKILL.md` | The `report` skill: report and storyboard, stage page, draft spec, cold read, then `run` |
+| `skills/report/SKILL.md` | The `report` skill: report, storyboard and choice of figure, draft spec, cold read, then `run` |
+| `skills/report-2d/SKILL.md` | Its 2D module: how to build a flat figure. Opened only for a 2D report |
+| `skills/report-3d/SKILL.md` | Its 3D module: how to build a 3D figure. Opened only for a 3D report |
 | `references/pr-report.md` | What a pull request's report shows, in which order |
-| `references/stage-page.md` | What makes a report page recordable, and why |
-| `assets/stage-page.html` | The stage page skeleton a report walkthrough starts from |
+| `references/stage-page.md` | What makes any report page recordable, and why |
+| `assets/stage.js`, `stage.css` | What every stage page shares: states, steps, panels, type |
+| `assets/stage-2d.html`, `stage-3d.html` | The two skeletons a stage page starts from |
+| `assets/stage-3d.js`, `stage-3d.css` | The 3D figure: parts, pins and camera moves |
+| `assets/three.min.js` | The subset of three.js it draws with, rebuilt by `tools/bundle-three.sh` |
+| `scripts/stage_page.py` | Folds a page source, its pictures and shared code into one file |
+| `scripts/tour.py` | Makes the tour: page, narration and player in one HTML file |
+| `assets/tour-player.js`, `tour-player.css` | The tour's player |
 | `assets/stage-check.js` | Checks a stage page in the recording browser before a take |
 | `references/` | Demo spec format, browser recording recipes and verification recipes |
 | `references/templates/` | Announcement, tutorial and sales script guidance |
@@ -216,5 +237,6 @@ are burned in with `rsvg-convert` (`brew install librsvg`).
 | `scripts/postprocess.py` | Runs the post plan: writes `<slug>-post.mp4`, `.srt` and exports |
 | `scripts/avatar.py` | The presenter bubble: a round photo whose halo glows with the voice |
 | `assets/overlay.js` | The visible cursor, click ripples, keycaps, badges and sync flash |
-| `docs/sample/` | The README's sample demo (spec, video, subtitles), also the reference end-to-end test |
+| `docs/sample/` | A 31-second demo of this repository (spec, video, subtitles), also the reference end-to-end test |
+| `docs/media/` | The README's two report videos and the silent loops cut from them |
 | `tests/` | `uv run pytest` (the overlay tests need node and Chrome) |

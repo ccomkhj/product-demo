@@ -58,6 +58,32 @@ _Avoid_: next button, step trigger
 The in-browser check (`assets/stage-check.js`) of the stage-page rules a browser can
 measure, run at the recording size before a take.
 
+**Figure**:
+What a stage page shows next to its words, flat (2D) or in 3D. The report skill chooses which from the
+storyboard's claims.
+_Avoid_: diagram, 3D mode, game
+
+**Figure module**:
+The skill that builds one kind of figure, `skills/report-2d` or `skills/report-3d`. The report skill opens the
+one it needs; everything both share is in `references/stage-page.md` and `assets/stage.js`.
+_Avoid_: report type, template
+
+**Part**:
+A named thing in a figure that can be lit, pointed at and asked about.
+_Avoid_: object, layer (unless the subject has layers)
+
+**Pin**:
+The button on a part of a 3D figure: what a click hits and a snapshot names.
+_Avoid_: marker, hotspot
+
+**Tour**:
+A stage page with its narration and a player inside, as one HTML file (`<slug>-tour.html`), made by
+`scripts/tour.py` for a viewer to listen to and interrupt.
+_Avoid_: interactive video, player (that is the bar)
+
+**Aside**:
+What a tour says about one part when the viewer clicks it, outside the scenes.
+
 **Script approval**:
 The user's sign-off on the scene titles and narration before any audio or recording.
 

@@ -1,0 +1,45 @@
+/* Pins and the canvas of a 3D stage page (stage-3d.js). Colours come from the page's own tokens. */
+.stage3d { position: absolute; inset: 0 0 20vh; } /* the last 20vh is the subtitle band */
+.stage3d canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab;
+  mask-image: linear-gradient(#000 88%, transparent); } /* no hard edge above the subtitle band */
+.pins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; isolation: isolate; } /* pins stack among themselves, never over the page */
+.pins > * { pointer-events: auto; }
+/* The button is the dot alone and its name sits beside it, so a click ripple never covers the name. */
+.pin {
+  position: absolute; left: 0; top: 0; width: max(30px, 1.9rem); height: max(30px, 1.9rem); padding: 0; border-radius: 50%; cursor: pointer;
+  font: inherit; background: var(--hue, var(--accent)); border: .28rem solid var(--surface);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / .16), 0 .2rem .6rem rgb(0 0 0 / .22); transition: opacity .35s;
+}
+.pin[hidden], .reset-view[hidden] { display: none; }
+/* A new pin waits until its part has come in, or it would fly across the page with it. */
+.pin { animation: pin-in .3s .65s backwards; }
+@keyframes pin-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pin { animation: none; } }
+.pin::after { /* the stem down to the part */
+  content: ""; position: absolute; left: 50%; top: calc(100% + .28rem); width: 2px; height: .9rem; margin-left: -1px;
+  background: var(--hue, var(--accent)); opacity: .55;
+}
+.pin span {
+  position: absolute; left: calc(100% + .5rem); top: 50%; transform: translateY(-50%); white-space: nowrap;
+  padding: .12em .6em; border-radius: .45rem; background: var(--surface); color: var(--text); font-weight: 650;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / .08), 0 .15rem .5rem rgb(0 0 0 / .1);
+}
+.pin.dim { opacity: .8; }
+.pin.spoken span { background: var(--hue, var(--accent)); color: #fff; }
+.pin:focus-visible, .reset-view:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.reset-view {
+  position: absolute; z-index: 9999; right: 1.2rem; bottom: 1.2rem; font: inherit; font-weight: 600; cursor: pointer; color: var(--text);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: .3em 1em; min-height: 2rem;
+}
+@media (max-aspect-ratio: 1/1) { /* a phone: the scene above, the words below it */
+  .stage3d { bottom: 56vh; }
+  .pin { width: 26px; height: 26px; }
+  .pin span { font-size: .78rem; left: calc(100% + .3rem); }
+  .pin.dim span { display: none; } /* no room for names the view is not about */
+}
+/* Without WebGL the pins are a plain row of buttons. */
+.no-3d .stage3d canvas { display: none; }
+.no-3d .pins { display: flex; flex-wrap: wrap; gap: 1rem; align-content: center; justify-content: flex-end; padding: 2rem; }
+.no-3d .pin { position: static; width: auto; height: auto; border-radius: 999px; padding: .4em 1em; min-height: 2rem; }
+.no-3d .pin::after { display: none; }
+.no-3d .pin span { position: static; transform: none; box-shadow: none; background: none; color: #fff; }

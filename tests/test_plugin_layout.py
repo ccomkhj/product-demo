@@ -62,12 +62,18 @@ def test_configure_flag_and_setup_skill_share_one_set_of_instructions():
     assert not (ROOT / "references/configure.md").exists()
 
 
-def test_report_skill_builds_on_the_shipped_stage_page_and_hands_over_to_run():
+def skill_text(name):
+    return (ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+
+
+def test_report_skill_builds_on_what_ships_and_hands_over_to_run():
     assert skill_front_matter("report")["name"] == "report"
-    text = (ROOT / "skills/report/SKILL.md").read_text(encoding="utf-8")
+    text = skill_text("report")
     for shipped in (
-        "assets/stage-page.html",
         "references/stage-page.md",
+        "skills/report-2d/SKILL.md",
+        "skills/report-3d/SKILL.md",
+        "scripts/tour.py",
         "references/pr-report.md",
         "references/demo-spec.md",
         "skills/run/SKILL.md",
@@ -75,8 +81,30 @@ def test_report_skill_builds_on_the_shipped_stage_page_and_hands_over_to_run():
         assert "${CLAUDE_PLUGIN_ROOT}/" + shipped in text, shipped
         assert (ROOT / shipped).is_file(), shipped
     rules = (ROOT / "references/stage-page.md").read_text(encoding="utf-8")
-    assert "${CLAUDE_PLUGIN_ROOT}/assets/stage-check.js" in rules
-    assert (ROOT / "assets/stage-check.js").is_file()
+    for shipped in ("assets/stage-check.js", "scripts/stage_page.py"):
+        assert "${CLAUDE_PLUGIN_ROOT}/" + shipped in rules, shipped
+        assert (ROOT / shipped).is_file(), shipped
+
+
+@pytest.mark.parametrize(("figure", "other"), [("2d", "3d"), ("3d", "2d")])
+def test_a_figure_module_costs_nothing_until_chosen_and_never_mentions_the_other(figure, other):
+    name = f"report-{figure}"
+    front = skill_front_matter(name)
+    text = skill_text(name)
+
+    assert front["name"] == name
+    assert front["disable-model-invocation"] == "true"  # or every session pays for its description
+    assert f"${{CLAUDE_PLUGIN_ROOT}}/assets/stage-{figure}.html" in text
+    assert "${CLAUDE_PLUGIN_ROOT}/skills/report/SKILL.md" in text
+    for leaked in (f"stage-{other}", f"report-{other}"):
+        assert leaked not in text, leaked
+
+
+def test_the_shared_report_guides_leave_the_figure_to_its_module():
+    for guide in ("skills/report/SKILL.md", "references/stage-page.md"):
+        text = (ROOT / guide).read_text(encoding="utf-8")
+        for own in ("stage-2d.html", "stage-3d.html", "stage-3d.js", "WebGL", "stage3d("):
+            assert own not in text, f"{guide}: {own}"
 
 
 def test_loom_skill_uploads_through_the_recording_browser():
