@@ -35,6 +35,7 @@
   .stage3d { bottom: 56vh; }
   .pin { width: 26px; height: 26px; }
   .pin span { font-size: .78rem; left: calc(100% + .3rem); }
+  .pin.dim span { display: none; } /* no room for names the view is not about */
 }
 /* Without WebGL the pins are a plain row of buttons. */
 .no-3d .stage3d canvas { display: none; }

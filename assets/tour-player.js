@@ -70,14 +70,15 @@
 
   function say(text, ...buttons) {
     if (caption.textContent !== text) caption.textContent = text;
-    actions.replaceChildren(...buttons);
+    // The voice calls this on every frame; a button replaced between press and release never gets the click.
+    if (actions.textContent !== buttons.map((b) => b.textContent).join("")) actions.replaceChildren(...buttons);
   }
 
   const cueAt = (cues, t) => cues.findLast((c) => t >= c.start)?.text ?? "";
   function invite() {
     if (mode === "done") return say("That was the tour. Open any step and click a part to hear more.", action("Play it again", () => start(0), true));
     if (at > 0) return say("Look around as long as you like.", action("Back to the tour", () => start(at), true));
-    say("Drag to look around, or click a part to hear about it.", action(`▶  Play the tour (${clock(total)})`, () => start(0), true));
+    say(`${document.querySelector(".stage3d canvas") ? "Drag to look around, or click" : "Click"} a part to hear about it.`, action(`▶  Play the tour (${clock(total)})`, () => start(0), true));
   }
 
   // --- the page
@@ -97,15 +98,16 @@
 
   // --- playing
   async function speak(from) {
-    audio.currentTime = last = from;
+    audio.currentTime = from;
+    last = from - 0.001; // so a part named on the very first word is still ahead
     try {
       await audio.play();
     } catch (error) {
       if (error.name !== "AbortError") say(`This browser would not play the sound (${error.message}).`, action("Try again", () => speak(from), true));
     }
   }
-  function start(from) {
-    if (mode === "done" || from === 0) answered.clear();
+  function start(from, afresh = mode === "done" || from === 0) {
+    if (afresh) answered.clear();
     mode = "tour";
     aside = asking = null;
     view = null;
@@ -183,7 +185,7 @@
   function showMe() {
     if (!asking) return;
     answered.add(asking.scene.id);
-    start(asking.t);
+    start(asking.t, false);
   }
   function pick(part, button) {
     if (!asking.answer.includes(part)) return say(asking.miss, action("Show me", showMe));

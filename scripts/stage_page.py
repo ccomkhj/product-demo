@@ -23,11 +23,13 @@ import demo_paths
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
 _COMMENT = re.compile(r"(<!--.*?-->)", re.DOTALL)
-_SCRIPT = re.compile(r'<script\s+src="([^"]+)"\s*>\s*</script>')
-_STYLE = re.compile(r'<link\s+rel="stylesheet"\s+href="([^"]+)"\s*/?>')
-_IMAGE = re.compile(r'(<img\b[^>]*?\ssrc=")([^"]+)(")')
+_SCRIPT = re.compile(r"""<script\s+src=["']([^"']+)["']\s*>\s*</script>""")
+_STYLE = re.compile(r"""<link\s+rel=["']stylesheet["']\s+href=["']([^"']+)["']\s*/?>""")
+_IMAGE = re.compile(r"""(<(?:img\b[^>]*?\ssrc|image\b[^>]*?\shref)=["'])([^"']+)(["'])""")
+_CSS_URL = re.compile(r"""(\burl\(\s*["']?)(?!data:|#)([^"')]+?)(["']?\s*\))""")
 _REFERENCE = re.compile(
-    r'<(?:script|link|img|audio|video|source|iframe)\b[^>]*?\s(?:src|href)="(?!data:|#)([^"]*)"'
+    r"""<(?:script|link|img|image|audio|video|source|iframe)\b[^>]*?\s(?:src|href)="""
+    r"""["']?(?!data:|#)([^"'\s>]+)"""
 )
 
 
@@ -42,20 +44,21 @@ def inline(html, folder):
         return f"<script>\n{script_text(_read(match[1], folder))}\n</script>"
 
     def style(match):
-        return f"<style>\n{_read(match[1], folder)}\n</style>"
+        return f"<style>\n{_CSS_URL.sub(picture, _read(match[1], folder))}\n</style>"
 
-    def image(match):
+    def picture(match):
         if match[2].startswith("data:"):
             return match[0]
         return match[1] + data_uri(_find(match[2], folder)) + match[3]
 
     def fold(markup):
-        leftover = _REFERENCE.search(_SCRIPT.sub("", _STYLE.sub("", _IMAGE.sub("", markup))))
+        markup = _CSS_URL.sub(picture, _IMAGE.sub(picture, markup))
+        leftover = _REFERENCE.search(_SCRIPT.sub("", _STYLE.sub("", markup)))
         if leftover:
             raise PageError(
                 f"cannot fold in {leftover[1]!r}: only <script src>, stylesheets and <img src>"
             )
-        return _SCRIPT.sub(script, _STYLE.sub(style, _IMAGE.sub(image, markup)))
+        return _SCRIPT.sub(script, _STYLE.sub(style, markup))
 
     # An example tag in a comment is not a reference.
     pieces = _COMMENT.split(html)

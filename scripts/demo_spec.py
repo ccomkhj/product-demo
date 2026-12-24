@@ -217,7 +217,7 @@ def _validate_asides(spec, scene_ids):
     asides = spec.get("asides", [])
     if not isinstance(asides, list):
         raise SpecError("asides must be a list")
-    seen = set(scene_ids)
+    seen, parts = set(scene_ids), set()
     for index, aside in enumerate(asides, start=1):
         if not isinstance(aside, dict):
             raise SpecError(f"aside {index}: must be a JSON object, got {aside!r}")
@@ -226,7 +226,10 @@ def _validate_asides(spec, scene_ids):
                 raise SpecError(f"aside {index}: {field} must be a non-empty string")
         if aside["id"] in seen:
             raise SpecError(f"aside {index}: id '{aside['id']}' is already used")
+        if aside["part"] in parts:
+            raise SpecError(f"aside {index}: part '{aside['part']}' already has one")
         seen.add(aside["id"])
+        parts.add(aside["part"])
 
 
 def _validate_checks(scene, where):

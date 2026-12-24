@@ -88,6 +88,14 @@ def test_a_click_that_does_not_say_where_it_leads_is_refused():
         plan(broken, SECONDS)
 
 
+def test_a_click_no_phrase_names_is_refused():
+    broken = spec()
+    del broken["scenes"][0]["actions"][1]["at"]
+
+    with pytest.raises(TourError, match="needs an 'at'"):
+        plan(broken, SECONDS)
+
+
 def test_a_url_without_a_hash_is_refused():
     broken = spec()
     broken["scenes"][0]["url"] = URL
@@ -109,6 +117,20 @@ def test_views_the_page_lacks_are_named(page, message):
         check_views(plan(spec(), SECONDS), page)
 
 
+def test_a_question_about_a_part_the_page_lacks_is_refused():
+    asked = spec()
+    asked["scenes"][1]["ask"]["answer"] = ["ghost"]
+
+    with pytest.raises(TourError, match="scene 'two': the page has no part 'ghost'"):
+        check_views(plan(asked, SECONDS), PAGE)
+
+
+def test_a_3d_page_names_its_parts_in_its_pins():
+    page = PAGE.replace('<button data-part="box">Box</button>', "pin: { box: { text: 'Box' } }")
+
+    check_views(plan(spec(), SECONDS), page)
+
+
 @pytest.mark.parametrize(
     ("changes", "message"),
     [
@@ -117,6 +139,15 @@ def test_views_the_page_lacks_are_named(page, message):
         (
             {"asides": [{"id": "one", "part": "box", "state": "s", "narration": "Hi."}]},
             "id 'one' is already used",
+        ),
+        (
+            {
+                "asides": [
+                    {"id": "x", "part": "box", "state": "s", "narration": "Hi."},
+                    {"id": "y", "part": "box", "state": "s", "narration": "Hi again."},
+                ]
+            },
+            "aside 2: part 'box' already has one",
         ),
     ],
 )

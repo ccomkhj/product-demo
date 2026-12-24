@@ -1,24 +1,21 @@
 // Run with: node --test tests/overlay/*.test.mjs
 // The 3D skeleton must pass the stage check as shipped, and its pins must be what a take clicks.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
-import { chromePath, startBrowser } from "./harness.mjs";
+import { asset, chromePath, foldedSkeleton, startBrowser } from "./harness.mjs";
 
-const asset = (name) => readFileSync(new URL(`../../assets/${name}`, import.meta.url), "utf8");
-// What scripts/stage_page.py does, without needing Python here; test_stage_page.py covers the script.
-const SKELETON = asset("stage-page-3d.html")
-  .replace(/<!--.*?-->/gs, "")
-  .replace('<link rel="stylesheet" href="stage-3d.css">', () => `<style>${asset("stage-3d.css")}</style>`)
-  .replace(/<script src="([^"]+)"><\/script>/g, (_, name) => `<script>${asset(name)}</script>`);
+const SKELETON = foldedSkeleton("stage-3d.html");
 const NO_WEBGL = SKELETON.replace("<head>", "<head><script>HTMLCanvasElement.prototype.getContext = () => null;</script>");
+
+// The same page, with a part that has no pin of its own.
+const UNPINNED = NO_WEBGL.replace(/^ +sender: \{ text: .*\n/m, "").replaceAll('sender: "step=0", ', "");
 
 describe("3D stage page", { skip: !chromePath && "Chrome not found" }, () => {
   let browser;
   let tab;
 
   before(async () => {
-    browser = await startBrowser({ pages: { "/3d": SKELETON, "/flat": NO_WEBGL } });
+    browser = await startBrowser({ pages: { "/3d": SKELETON, "/flat": NO_WEBGL, "/unpinned": UNPINNED } });
     tab = browser.page;
   });
   after(() => browser?.close());
@@ -71,6 +68,16 @@ describe("3D stage page", { skip: !chromePath && "Chrome not found" }, () => {
     assert.match(message, /state "a" names an unknown part "ghost"/);
   });
 
+  test("a pin that leads to an unknown state fails at once", async () => {
+    await open("/3d");
+    const message = await tab.eval(`(() => { try {
+      stage3d({ parts: (kit) => ({ box: kit.board(1, 1) }), pin: { box: { text: "Box" } },
+        states: { a: { eye: [0, 0, 5], look: [0, 0, 0], pins: { box: "b" } } } });
+    } catch (e) { return e.message; } })()`);
+
+    assert.match(message, /state "a" leads to no state "b"/);
+  });
+
   test("without WebGL the pins still lead through the story", async () => {
     await open("/flat#step=0");
     const pin = await centre("Decider");
@@ -78,5 +85,13 @@ describe("3D stage page", { skip: !chromePath && "Chrome not found" }, () => {
     await settle();
 
     assert.equal(await tab.eval("document.querySelector('#words h2').textContent"), "First claim");
+  });
+
+  test("without WebGL a part that has no pin takes nothing from the story", async () => {
+    assert.notEqual(UNPINNED, NO_WEBGL);
+    await open("/unpinned#step=1");
+
+    assert.equal(await tab.eval("document.querySelector('#words h2').textContent"), "First claim");
+    assert.equal(await tab.eval("document.querySelectorAll('.pin:not([hidden])').length"), 2);
   });
 });

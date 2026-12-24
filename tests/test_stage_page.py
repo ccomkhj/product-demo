@@ -67,6 +67,7 @@ def test_an_example_in_a_comment_is_left_alone(source):
         ('<img src="//cdn.example/x.png">', "on the network"),
         ('<video src="clip.mp4"></video>', "cannot fold in 'clip.mp4'"),
         ('<script type="module" src="a.js"></script>', "cannot fold in 'a.js'"),
+        ("<video src='clip.mp4'></video>", "cannot fold in 'clip.mp4'"),
     ],
 )
 def test_what_cannot_travel_with_the_page_is_refused(source, html, message):
@@ -74,13 +75,44 @@ def test_what_cannot_travel_with_the_page_is_refused(source, html, message):
         inline(html, source)
 
 
-def test_the_shipped_3d_skeleton_folds_into_one_file(source, capsys):
-    (source / "index.html").write_text((stage_page.ASSETS / "stage-page-3d.html").read_text())
+@pytest.mark.parametrize(
+    "markup",
+    [
+        "<img alt='' src='dot.png'>",
+        '<svg><image x="1" href="dot.png"/></svg>',
+        "<style>p { background: url(dot.png) }</style>",
+        "<style>p { background: url('dot.png') }</style>",
+        '<p style="background:url(dot.png)">Text</p>',
+        '<link rel="stylesheet" href="own.css">',
+    ],
+)
+def test_a_picture_travels_however_it_is_written(source, markup):
+    (source / "dot.png").write_bytes(b"png")
+    (source / "own.css").write_text('p { background: url("dot.png") }')
+
+    page = inline(markup, source)
+
+    assert "data:image/png;base64,cG5n" in page
+    assert "dot.png" not in page
+
+
+def test_an_svg_reference_and_an_inlined_picture_are_not_files(source):
+    html = '<rect fill="url(#fade)"/><p style="background:url(data:image/png;base64,cG5n)">Text</p>'
+
+    assert inline(html, source) == html
+
+
+@pytest.mark.parametrize(
+    ("skeleton", "has_3d"), [("stage-2d.html", False), ("stage-3d.html", True)]
+)
+def test_each_shipped_skeleton_folds_into_one_file(source, skeleton, has_3d):
+    (source / "index.html").write_text((stage_page.ASSETS / skeleton).read_text())
 
     assert stage_page.main([str(source.parent.parent)]) == 0
     page = (source.parent / "index.html").read_text()
     assert 'src="' not in page.replace('src="x.png"', "")
-    assert "three.js" in page and "window.stage3d" in page
+    assert "stage:state" in page
+    assert ("three.js" in page) == has_3d
 
 
 def test_a_missing_source_is_one_clear_line(tmp_path, capsys):

@@ -1,22 +1,30 @@
 /*
  * The 3D figure of a stage page. A page lists its parts and where they stand in each state;
  * this file moves them, keeps a clickable pin on each and draws only while something moves.
- * How to write such a page is in references/stage-3d.md.
+ * How to write such a page is in skills/report-3d/SKILL.md. This comment is the whole interface.
  *
- *   const figure = stage3d({
- *     canvas, pins,          the <canvas>, and an element laid exactly over it for the pins
- *     clear,                 optional element covering one side of the canvas; the scene is centred beside it
+ *   stage3d({                before stage.js, which then shows the first state
  *     parts: (kit) => ({ name: Object3D }),
  *     pin: { name: { text, at: [x, y, z], hue } },        at: where the pin points, in the part's own space
  *     states: { "step=1": { eye, look, place, lit, pins } },
  *     floor: -1.4,           optional height of a ground that catches the shadows
- *     go: (state) => {},     called when a pin or its part is clicked
+ *     canvas, pins, clear,   default to #stage, #pins laid over it, and .panel, which the scene is centred beside
  *   });
- *   figure.show("step=1");   animates there; the first call is instant
  *
- * A state: eye and look are [x, y, z]. place: { name: { at, turn, size, fade, glass } }, over the part's
- * REST; glass 0 hides a pane but not what is on it, for panes stacked into one picture. lit: the parts it is about (missing: all); the others dim. pins: { name: "step=2" } or
- * { name: { go: "step=2", text: "Put it back", at: [x, y, z] } }, the pins on show and the state each leads to.
+ * A state: eye and look are [x, y, z]. place: { name: { at, turn, size, fade, glass } }, over
+ * { at: [0, 0, 0], turn: [0, 0, 0], size: 1, fade: 1, glass: 1 }; glass 0 hides a pane but not what is on it,
+ * for panes stacked into one picture. size is the part's whole scale. lit: the parts it is about (missing: all);
+ * the others dim to 0.14, a ghost, unless place gives them a fade: 0.7 keeps a picture recognisable.
+ * pins: { name: "step=2" } or { name: { go: "step=2", text: "Put it back", at: [x, y, z] } }, the pins on show and
+ * the state each leads to.
+ *
+ * kit, for building parts; sizes are in the scene's own units, colours are "#hex" or a page token such as "--teal":
+ *   picture("#img-id" or a canvas, w, h, { radius })   an image of the page, in its true colours
+ *   board(w, h, { depth, radius, color })              a solid rounded board, front face at z = 0
+ *   pane(w, h, { color, radius, edge, tint })          a see-through sheet with a coloured edge; tint 0 to 1
+ *   blocks([{ x, y, z, w, h, d }], { color })          boxes from data, centred on x, y, z; one draw call
+ *   sign(text, { size, color, weight, align })         a few words, facing the part's front
+ *   group(...children), colour(c), texture(source), THREE (the subset listed in tools/bundle-three.sh)
  */
 (() => {
   const MOVE_MS = 1150; // stage-check.js wants a page still 1.5 s after a click
@@ -125,7 +133,10 @@
     return { THREE, colour, texture, picture, board, pane, blocks, sign, group };
   }
 
-  window.stage3d = function stage3d({ canvas, pins, clear, parts, pin = {}, states, floor, go = () => {} }) {
+  window.stage3d = function stage3d({
+    parts, pin = {}, states, floor,
+    canvas = document.getElementById("stage"), pins = document.getElementById("pins"), clear = document.querySelector(".panel"),
+  }) {
     let renderer;
     try {
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -145,7 +156,11 @@
     );
     for (const [key, s] of Object.entries(states)) {
       for (const n of [...Object.keys(s.place ?? {}), ...(s.lit ?? []), ...Object.keys(s.pins ?? {})]) {
-        if (!(n in things)) throw new Error(`stage3d: state "${key}" names an unknown part "${n}"`);
+        // Without WebGL the parts are never built, so only those with a pin are known.
+        if (renderer && !(n in things)) throw new Error(`stage3d: state "${key}" names an unknown part "${n}"`);
+      }
+      for (const { go: next } of Object.values(pinsOf(key))) {
+        if (!(next in states)) throw new Error(`stage3d: a pin in state "${key}" leads to no state "${next}"`);
       }
     }
 
@@ -158,10 +173,6 @@
       b.className = "pin";
       if (pin[name].hue) b.style.setProperty("--hue", pin[name].hue);
       b.append(document.createElement("span"));
-      b.addEventListener("click", () => {
-        const next = shown[name]?.go;
-        if (next) go(next);
-      });
       pins.append(b);
       buttons[name] = b;
     }
@@ -183,12 +194,12 @@
         // A pin that says something else ("Take it apart") is a step, not a part to ask about.
         if (p?.text) delete b.dataset.part;
         else b.dataset.part = name;
+        if (p) b.dataset.go = p.go; // stage.js follows it, and in a tour so does the voice
         b.classList.toggle("dim", Boolean(states[state].lit) && !states[state].lit.includes(name));
       }
     }
-    if (!renderer) {
-      return { show(state) { current = state; dressPins(state); } };
-    }
+    document.addEventListener("stage:state", ({ detail }) => show(detail));
+    if (!renderer) return { show };
 
     // --- scene
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -343,6 +354,7 @@
 
     function show(state) {
       if (!states[state]) throw new Error(`stage3d: no state "${state}"`);
+      if (!renderer) return dressPins(state);
       const first = pose === null;
       current = state;
       dressPins(state);

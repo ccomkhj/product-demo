@@ -1,11 +1,8 @@
 // Run with: node --test tests/overlay/*.test.mjs
 // What a listener can do with a tour: play it, interrupt it, answer it and move around in it.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { after, before, beforeEach, describe, test } from "node:test";
-import { chromePath, startBrowser } from "./harness.mjs";
-
-const asset = (name) => readFileSync(new URL(`../../assets/${name}`, import.meta.url), "utf8");
+import { asset, chromePath, foldedSkeleton, startBrowser } from "./harness.mjs";
 
 function silence(seconds, rate = 8000) {
   const size = Math.round(seconds * rate), b = Buffer.alloc(44 + size, 128);
@@ -30,20 +27,38 @@ const TOUR = {
     ball: { start: 2.4, end: 3, state: "a", cues: [{ start: 2.4, text: "About the ball." }] },
   },
 };
-const PAGE = `<!doctype html><html><head><style>${asset("tour-player.css")}</style></head>
+const pageOf = (tour) => `<!doctype html><html><head><style>${asset("tour-player.css")}</style></head>
   <body data-states="a b c" style="margin:0"><button data-part="box">Box</button><button data-part="ball">Ball</button>
   <button data-go="c">Step c</button>
   <script>window.heard = []; for (const t of ["tour:part", "tour:speaking"]) document.addEventListener(t, (e) => heard.push([t, e.detail]));
     document.querySelector("[data-go]").onclick = () => { location.hash = "c"; };</script>
-  <script type="application/json" id="tour-data">${JSON.stringify(TOUR)}</script>
+  <script type="application/json" id="tour-data">${JSON.stringify(tour)}</script>
   <script type="text/plain" id="tour-audio">${silence(3.4)}</script><script>${asset("tour-player.js")}</script></body></html>`;
+
+// A question on the very first words, which also name a part.
+const EARLY = { ...TOUR, scenes: [{ ...TOUR.scenes[0], moves: [{ t: 0, part: "box" }], ask: { t: 0, question: "Which one?", answer: ["box"], miss: "No." } }, TOUR.scenes[1]] };
+
+// The same player on each shipped skeleton: what a tour needs of a page must not hold for one figure only.
+// The second scene is long, so a slow machine still clicks before the tour is over.
+const SHIPPED = {
+  title: "Shipped",
+  scenes: [
+    { id: "one", title: "One", start: 0, end: 1, state: "step=0", cues: [{ start: 0, text: "First." }], moves: [{ t: 0.3, state: "step=1" }] },
+    { id: "two", title: "Two", start: 1.2, end: 5.2, state: "step=1", cues: [{ start: 1.2, text: "Second." }], moves: [{ t: 1.9, state: "step=2" }],
+      ask: { t: 1.8, question: "Which one?", answer: ["store"], miss: "Not that one." } },
+  ],
+  asides: { store: { start: 5.4, end: 6, state: "part=store", cues: [{ start: 5.4, text: "About the store." }] } },
+};
+const onSkeleton = (name) => foldedSkeleton(name).replace("</body>", () => `<style>${asset("tour-player.css")}</style>
+  <script type="application/json" id="tour-data">${JSON.stringify(SHIPPED)}</script>
+  <script type="text/plain" id="tour-audio">${silence(6.4)}</script><script>${asset("tour-player.js")}</script></body>`);
 
 describe("tour player", { skip: !chromePath && "Chrome not found" }, () => {
   let browser;
   let tab;
 
   before(async () => {
-    browser = await startBrowser({ pages: { "/tour": PAGE } });
+    browser = await startBrowser({ pages: { "/tour": pageOf(TOUR), "/early": pageOf(EARLY), "/2d": onSkeleton("stage-2d.html"), "/3d": onSkeleton("stage-3d.html") } });
     tab = browser.page;
   });
   after(() => browser?.close());
@@ -97,6 +112,31 @@ describe("tour player", { skip: !chromePath && "Chrome not found" }, () => {
     await until('mode === "tour" && hash === "#b" && says === "Second."');
   });
 
+  test("a button under the viewer's finger stays the same button while the voice speaks", async () => {
+    await press("Go to: Two");
+    await until('says === "Second."');
+    await press("Ball");
+    // A real click is a press and a release on one element; a button replaced in between gets neither.
+    const kept = await tab.eval(`new Promise((done) => { const look = () => {
+      const b = document.querySelector(".tour-actions button");
+      if (document.querySelector(".tour").dataset.mode !== "aside" || !b) return setTimeout(look, 10);
+      let frames = 5;
+      const wait = () => (frames-- ? requestAnimationFrame(wait) : done(b.isConnected));
+      wait();
+    }; look(); })`);
+    assert.equal(kept, true);
+  });
+
+  test("a question on the opening words is asked once, and names its part when the voice goes on", async () => {
+    await tab.goto("/early");
+    await press("Play the tour");
+    await until('mode === "ask"');
+    await press("Show me");
+    await until('mode === "tour" && says === "First."');
+    assert.ok((await tab.eval("heard")).some(([type, part]) => type === "tour:part" && part === "box"));
+    await until('says === "Second."');
+  });
+
   test("a step on the page takes the voice along while the tour plays, and only the view before it", async () => {
     await press("Step c");
     assert.deepEqual([(await state()).mode, (await state()).hash], ["idle", "#c"]);
@@ -105,6 +145,37 @@ describe("tour player", { skip: !chromePath && "Chrome not found" }, () => {
     await press("Step c");
     await until('says === "Second."');
   });
+
+  for (const path of ["/2d", "/3d"]) {
+    test(`the shipped ${path.slice(1)} skeleton can be asked about, answered and stepped through`, async () => {
+      const part = (name) => tab.eval(`document.querySelector('[data-part="${name}"]').click()`);
+      await tab.goto(path);
+      assert.equal((await state()).says.startsWith("Drag"), path === "/3d", "only a 3D figure can be turned");
+      await part("store");
+      await until('mode === "aside" && hash === "#part=store" && says === "About the store."');
+      await press("Go to: Two");
+      await until('mode === "ask"');
+      await part("sender");
+      assert.equal((await state()).says, "Not that one.");
+      await part("store");
+      await until('hash === "#step=2"');
+      await tab.eval(`document.querySelector('.steps [data-go="step=0"]').click()`);
+      await until('says === "First."');
+    });
+  }
+
+  for (const path of ["/2d", "/3d"]) {
+    test(`a part nobody wrote an aside for takes the voice to its step on the ${path.slice(1)} skeleton`, async () => {
+      await tab.goto(path);
+      await press("Go to: Two");
+      const says = await tab.eval(`new Promise((done) => { const caption = document.querySelector(".tour-caption"); const look = () => {
+        if (caption.textContent !== "Second.") return setTimeout(look, 10);
+        document.querySelector('[data-part="sender"]').click();
+        setTimeout(() => done(caption.textContent), 200);
+      }; look(); })`);
+      assert.equal(says, "First.");
+    });
+  }
 
   test("space pauses and arrows change chapter", async () => {
     await press("Play the tour");

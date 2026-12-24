@@ -193,15 +193,15 @@ must appear in the narration in the same order as their actions.
 
 ## Tour
 
-Fields only `tour.py` reads, to make a stage page's narration interactive (ADR-0017). The video
-ignores them.
+Fields that make a stage page's narration interactive (ADR-0017). `tour.py` turns them into the page;
+`tts.py`, `check_audio.py` and `preflight.py` also cover the asides. The video ignores them.
 
 | Field | Where | Meaning |
 |-------|-------|---------|
 | `state` | a `click` action with `at` | The hash the click leads to, such as `step=2`. Every such click needs one, and the next scene's `url` must start there. |
 | `part` | any action with `at` | The page part (`data-part`) to light up as the voice names it. |
 | `ask` | a scene | `{ "at", "question", "answer", "miss" }`: right before the phrase `at`, the voice stops and the viewer clicks the parts listed in `answer`. `miss` is the reply to a wrong part. Ask what the next words answer, and make the state on screen not give it away. |
-| `asides` | top level | List of `{ "id", "part", "state", "narration" }`: what a viewer hears on clicking a part, and the view it is heard in. Ids are unique among scenes and asides, because each names an audio file. |
+| `asides` | top level | List of `{ "id", "part", "state", "narration" }`: what a viewer hears on clicking a part, and the view it is heard in. One per part. Ids are unique among scenes and asides, because each names an audio file. |
 
 An aside is two to four sentences that make sense at any moment of the tour: start with what the
 part is, then the one thing worth knowing.

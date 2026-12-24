@@ -21,6 +21,9 @@
   const inOverlay = (el) => el.closest("[data-demo-overlay]") !== null;
   const nameOf = (el) => (el.getAttribute("aria-label") || el.textContent || "").replace(/\s+/g, " ").trim();
   const describe = (el) => `<${el.tagName.toLowerCase()}> "${nameOf(el).slice(0, 50)}"`;
+  // What a viewer reads on a target; it can stand outside the target's own box, as a pin's name does.
+  const labelsOf = (el) => [...el.querySelectorAll("*")].filter((n) => visible(n) && [...n.childNodes].some((c) => c.nodeType === 3 && c.data.trim())).map((n) => n.getBoundingClientRect());
+  const collide = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 4 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // A canvas moves without any animation the page could be asked about, but it has to ask for frames.
@@ -67,7 +70,7 @@
     await sleep(WATCH_MS);
     if (frames > 1) add("settles", `a script still draws ${SETTLE_MS} ms after the state change`);
 
-    const names = new Map();
+    const names = new Map(), labels = [];
     for (const el of document.querySelectorAll(CLICKABLE)) {
       if (inOverlay(el) || !visible(el)) continue;
       const name = nameOf(el);
@@ -77,9 +80,15 @@
       if (Math.min(r.width, r.height) < MIN_TARGET_PX) {
         add("target-size", `${describe(el)} is ${Math.round(r.width)}x${Math.round(r.height)} px, under ${MIN_TARGET_PX}`);
       }
+      for (const box of labelsOf(el)) {
+        if (box.left < -1 || box.top < -1 || box.right > innerWidth + 1) add("readable", `the name on ${describe(el)} is cut off by the window's edge`);
+        const other = labels.find((l) => l.el !== el && collide(l.box, box));
+        if (other) add("readable", `the names on ${describe(other.el)} and ${describe(el)} overlap`);
+        labels.push({ el, box });
+      }
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       if (!hit) add("reachable", `${describe(el)} has its centre outside the window`);
-      else if (!el.contains(hit) && !hit.contains(el)) add("reachable", `${describe(el)} is covered by ${describe(hit)}`);
+      else if (!el.contains(hit)) add("reachable", `${describe(el)} ${hit.contains(el) ? "is cut off, hollow or takes no clicks at its centre" : `is covered by ${describe(hit)}`}`);
     }
     for (const [name, n] of names) if (n > 1) add("named-targets", `${n} clickable elements are named "${name.slice(0, 50)}"`);
   }
