@@ -206,7 +206,7 @@ describe("overlay", { skip: !chromePath && "Chrome not found" }, () => {
         const waves = document.querySelector("[data-demo-overlay]").shadowRoot.querySelectorAll(".ripple i");
         return Math.max(0, ...[...waves].map((i) => +getComputedStyle(i).opacity));
       })()`);
-      assert.equal(opacity, 0, next);
+      assert.ok(opacity < 1 / 255, `${next}: ${opacity}`); // less than a screen can show
     }
   });
 

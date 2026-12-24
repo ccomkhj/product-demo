@@ -576,7 +576,7 @@
     w.yaw = 0.07 * wave(0.9);
     w.pitch = 0.05 * wave(1.7, 1) + 0.05 * loud;
     w.roll = 0.04 * wave(0.7, 2);
-    if (target && canvas.clientHeight) { // without a size there is no place to point from
+    if (target) {
       const to = towards(target), d = to.clone().normalize(), flat = Math.hypot(d.x, d.y);
       w.turn = -0.3;
       w.yaw = clamp(d.x * 0.62, -0.62, 0.3);
