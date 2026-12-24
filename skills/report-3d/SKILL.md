@@ -60,6 +60,8 @@ Nothing on the page has to be written for it. What it needs is in the spec:
 - Point at what the voice names. Between two moves the character talks with its hands, so don't add moves to keep it busy.
 
 The scene steps back to leave it room. When a figure then looks small, move the `eye` nearer and check again.
+A page made before the character can fail `readable` or `presenter` once it is folded again, because its pins stand closer together:
+spread the parts or turn the camera in the states the check names, or fold it with `--no-character`.
 
 ## Checking it
 

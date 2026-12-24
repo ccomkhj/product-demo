@@ -29,7 +29,7 @@ describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
   };
   /** The share of pixels that differ between two pictures of the page, where the character stands. */
   const apart = (one, other) => tab.eval(`(async () => {
-    const { left, top } = document.querySelector(".presenter").getBoundingClientRect(), w = Math.floor(innerWidth - left), h = Math.floor(innerHeight - top);
+    const { left, top } = document.querySelector(".demo-character").getBoundingClientRect(), w = Math.floor(innerWidth - left), h = Math.floor(innerHeight - top);
     const pixels = await Promise.all(${JSON.stringify([one, other])}.map(async (data) => {
       const image = new Image(), c = new OffscreenCanvas(w, h).getContext("2d");
       image.src = "data:image/png;base64," + data;
@@ -63,7 +63,7 @@ describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
     const alone = await pins();
     await open("/3d#step=0");
     const beside = await pins();
-    const room = await tab.eval('document.querySelector(".presenter").getBoundingClientRect().left');
+    const room = await tab.eval('document.querySelector(".demo-character").getBoundingClientRect().left');
 
     assert.ok(Math.max(...beside) < room, `${beside} left of ${room}`);
     assert.ok(Math.max(...beside) < Math.max(...alone), `${beside} against ${alone}`);
@@ -104,14 +104,14 @@ describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
   test("the button that resets the view stands beside it", async () => {
     await open("/3d#step=0");
     const [button, person] = await tab.eval(`document.querySelector(".reset-view").hidden = false;
-      [document.querySelector(".reset-view").getBoundingClientRect().right, document.querySelector(".presenter").getBoundingClientRect().left]`);
+      [document.querySelector(".reset-view").getBoundingClientRect().right, document.querySelector(".demo-character").getBoundingClientRect().left]`);
 
     assert.ok(button < person, `${button} left of ${person}`);
   });
 
   test("on an upright page it stands in the subtitle band, and a tour's listening bar takes its place", async () => {
     const { width, height } = await tab.eval("({ width: innerWidth, height: innerHeight })");
-    const person = () => tab.eval('(({ width, top }) => ({ width, top: top / innerHeight }))(document.querySelector(".presenter").getBoundingClientRect())');
+    const person = () => tab.eval('(({ width, top }) => ({ width, top: top / innerHeight }))(document.querySelector(".demo-character").getBoundingClientRect())');
     try {
       await open("/3d#step=0");
       await tab.resize(540, 960);
@@ -158,7 +158,7 @@ describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
   test("without WebGL it leaves, and the page still tells its story", async () => {
     await open("/flat#step=1");
 
-    assert.equal(await tab.eval('document.querySelector(".presenter")'), null);
+    assert.equal(await tab.eval('document.querySelector(".demo-character")'), null);
     assert.equal(await tab.eval("document.querySelector('#words h2').textContent"), "First claim");
   });
 });

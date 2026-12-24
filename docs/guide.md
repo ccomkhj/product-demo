@@ -84,7 +84,7 @@ comes out the same. Every operation, with examples: [post-processing](postproces
 /product-demo:report-3d how our request pipeline is layered, for new hires
 ```
 
-A report becomes one interactive page, and the video is a recording of that page. `report` picks a flat (2D)
+A report becomes one interactive page, and the video shows that page: a flat one is recorded, one with the [3D character](#3d-character) is drawn frame by frame. `report` picks a flat (2D)
 or a 3D figure from what the report claims, and asks when both would work. Use `report-2d` or `report-3d` to
 decide yourself. With the video you get a **tour**, `<slug>-tour.html`: the same page with its narration inside,
 which a viewer can stop, look around in, and click to hear about a part.

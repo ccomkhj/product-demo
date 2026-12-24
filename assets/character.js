@@ -10,7 +10,7 @@
  *   tour:aim       a move or null  what the voice is about to name: { part } or { state }, and the spec's words for it
  *                                  in { target }. The arm goes to the [data-part] or [data-go] on show and follows it;
  *                                  that element has .aimed meanwhile
- * and it gives the page .presenter, the box it stands in, so a figure can keep clear of it.
+ * and it gives the page .demo-character, the box it stands in, so a figure can keep clear of it.
  */
 (() => {
   const look = JSON.parse(document.getElementById("character").textContent);
@@ -497,7 +497,7 @@
   // --- its place on the page
   const TALL = 3.2, TOP = 1.38; // the height the canvas shows, in the person's units, and where its upper edge is
   const STANDS = 0.27; // where the person stands in the canvas, from its right edge: the rest is room for the arm
-  const box = Object.assign(document.createElement("div"), { className: "presenter" });
+  const box = Object.assign(document.createElement("div"), { className: "demo-character" });
   const canvas = document.createElement("canvas");
   box.setAttribute("aria-hidden", "true"); // the voice and the captions say it all
   box.dataset.demoOverlay = ""; // for stage-check.js: it stands in the subtitle band on purpose

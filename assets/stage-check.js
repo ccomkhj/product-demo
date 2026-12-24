@@ -27,6 +27,8 @@
   // What a viewer reads on a target; it can stand outside the target's own box, as a pin's name does.
   const labelsOf = (el) => [...el.querySelectorAll("*")].filter((n) => visible(n) && [...n.childNodes].some((c) => c.nodeType === 3 && c.data.trim())).map((n) => n.getBoundingClientRect());
   const collide = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 4 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4;
+  // Boxes also meet where a button stands on a clickable card, so ask what a viewer sees where they do.
+  const onTop = (a, b) => document.elementFromPoint((Math.max(a.left, b.left) + Math.min(a.right, b.right)) / 2, (Math.max(a.top, b.top) + Math.min(a.bottom, b.bottom)) / 2)?.closest(CLICKABLE);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // The card a text sits in, unless something on the way there was placed freely and may hang out of it on purpose.
@@ -92,7 +94,7 @@
     if (frames > 1) add("settles", `a script still draws ${SETTLE_MS} ms after the state change`);
 
     const names = new Map(), labels = [], targets = [];
-    const presenter = document.querySelector(".presenter")?.getBoundingClientRect();
+    const presenter = document.querySelector(".demo-character")?.getBoundingClientRect();
     for (const el of document.querySelectorAll(CLICKABLE)) {
       if (inOverlay(el) || !visible(el)) continue;
       const name = nameOf(el);
@@ -115,7 +117,7 @@
       else if (!el.contains(hit)) add("reachable", `${describe(el)} ${hit.contains(el) ? "is cut off, hollow or takes no clicks at its centre" : `is covered by ${describe(hit)}`}`);
     }
     for (const { el, box } of labels) {
-      const over = targets.find((t) => t.el !== el && collide(t.box, box));
+      const over = targets.find((t) => t.el !== el && collide(t.box, box) && onTop(t.box, box) === t.el);
       if (over) add("readable", `${describe(over.el)} covers the name on ${describe(el)}`);
     }
     for (const [name, n] of names) if (n > 1) add("named-targets", `${n} clickable elements are named "${name.slice(0, 50)}"`);

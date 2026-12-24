@@ -29,8 +29,22 @@ class FilmError(RuntimeError):
     """Raised when the page can't be filmed."""
 
 
+def check_actions(spec):
+    """A film has no cursor or keyboard, so an action it can't show must stop it, not go missing."""
+    for scene in spec["scenes"]:
+        for action in scene.get("actions", []):
+            shown = action["type"] in ("click", "point") and "at" in action
+            if action["type"] != "wait" and not (shown and ("state" in action or "part" in action)):
+                what = action.get("target") or action.get("key") or ""
+                raise FilmError(
+                    f"scene '{scene['id']}': a film can't show the action {action['type']} {what!r}; "
+                    "it shows a click or point with an 'at' and a 'state' or 'part'"
+                )
+
+
 def direct(page, spec, plan, audio):
     """The page with its clock and its directions inside."""
+    check_actions(spec)
     starts = {scene.id: scene.offset_s for scene in plan.scenes}
     seconds = {scene.id: scene.audio_s for scene in plan.scenes}
     scenes = plan_scenes(spec, starts, seconds)

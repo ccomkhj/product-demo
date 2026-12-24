@@ -71,7 +71,7 @@ look at the console first when nothing shows.
 | ✓ `presenter` | No click target stands under the 3D character. | It would point at something nobody can see. |
 | ✓ `fits` | Text stays inside its card. | Cut or spilled text is the first thing a viewer sees. |
 | ✓ `settles` | The page answers a click at once and all motion is over within 1.5 s. No endless animation: no spinners, pulses, marching lines or canvas that keeps drawing. | Compose drops still frames to remove the agent's pauses. A page that never stops moving keeps every pause, and the next action plays late. |
-| ✓ `band` | Nothing sits in the bottom 20% of the window. | Burned-in subtitles and the presenter bubble cover it (the subtitle band). The 3D character may stand there: subtitles keep clear of it. |
+| ✓ `band` | Nothing sits in the bottom 20% of the window. | Burned-in subtitles and the presenter bubble cover it (the subtitle band). The 3D character may stand there: subtitles keep clear of the body, though they can cover part of a pointing arm. |
 | | Size text in `rem`: `stage.css` ties it to the window's shorter side. | The recording window is rarely as tall as asked (1920×1080 often comes back 836 px tall), and compose scales the take up. |
 | | Pin the theme (`data-theme="light"` or dark), and keep red for the ripple alone. | A system-theme page records differently per machine; a red highlight reads as a click. |
 | | Same page every load: no `localStorage`, no network, no clock, no randomness. One self-contained file. | A scene must start from the state its `url` names, on any take. |

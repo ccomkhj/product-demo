@@ -100,6 +100,32 @@ def test_a_film_asks_nothing_so_the_arm_need_not_wait_for_the_answer(tmp_path):
     assert click["aim"] == pytest.approx(click["t"] - LEAD_S, abs=0.001)
 
 
+@pytest.mark.parametrize(
+    "action",
+    [
+        {"type": "key", "key": "ArrowRight", "at": "here"},
+        {"type": "point", "target": "the Store pin", "at": "here"},
+        {"type": "point", "target": "the Store pin", "part": "store"},
+        {"type": "scroll", "by": 200, "at": "here", "part": "store"},
+    ],
+)
+def test_an_action_a_film_cannot_show_is_refused(action):
+    unseen = spec()
+    unseen["scenes"][0]["actions"] = [action]
+
+    with pytest.raises(
+        film.FilmError, match=f"'one': a film can't show the action {action['type']}"
+    ):
+        film.check_actions(validate_spec(unseen))
+
+
+def test_a_wait_has_nothing_to_show_so_a_film_takes_it():
+    waiting = spec()
+    waiting["scenes"][0]["actions"].append({"type": "wait", "ms": 500})
+
+    film.check_actions(validate_spec(waiting))
+
+
 def test_a_phone_scene_cannot_be_filmed():
     with pytest.raises(PlanError, match="'one': a page with the 3D character has no phone scenes"):
         film_plan(spec(device="phone"), SECONDS)

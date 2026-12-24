@@ -221,8 +221,8 @@ def preview(look, photos, out):
     page = f"""<!doctype html><meta charset="utf-8"><style>
       body {{ margin: 0; background: #f3f0e9; display: flex; flex-wrap: wrap; }}
       img {{ width: {TILE_PX}px; height: {TILE_PX}px; object-fit: cover; }}
-      .presenter {{ position: fixed; left: -3000px; top: 0; }}
-      .presenter canvas {{ width: 800px; height: 800px; }}
+      .demo-character {{ position: fixed; left: -3000px; top: 0; }}
+      .demo-character canvas {{ width: 800px; height: 800px; }}
     </style>{"".join(tiles)}{markup(complete(look))}{scripts}<script>
       for (const img of document.querySelectorAll("[data-turn], [data-body]"))
         img.src = __character.portrait(+img.dataset.turn || 0, Boolean(img.dataset.body));

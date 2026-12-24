@@ -77,7 +77,7 @@
       await moveTo(BEFORE_MS, () => say("speaking", true));
       last = from / film.fps - 1 / film.fps;
       for (let f = from; f < frame; f++) await draw(f);
-      return Math.ceil(document.querySelector(".presenter").getBoundingClientRect().width);
+      return Math.ceil(document.querySelector(".demo-character").getBoundingClientRect().width);
     },
   };
 })();

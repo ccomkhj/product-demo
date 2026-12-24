@@ -198,7 +198,8 @@ must appear in the narration in the same order as their actions.
 ## Tour
 
 Fields that make a stage page's narration interactive (ADR-0017). `tour.py` turns them into the page;
-`tts.py`, `check_audio.py` and `preflight.py` also cover the asides. The video ignores them.
+`tts.py`, `check_audio.py` and `preflight.py` also cover the asides. A recorded video ignores them. A film (a page the 3D character
+presents) follows `state` and `part`: it shows only `click` and `point` actions that have an `at` and one of the two, and compose refuses others.
 
 | Field | Where | Meaning |
 |-------|-------|---------|

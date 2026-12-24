@@ -66,6 +66,15 @@ def test_switched_off_it_stays_out_and_the_look_is_kept():
     assert presenter()["skin"] == "#112233"
 
 
+def test_an_empty_look_brings_the_neutral_person_back():
+    save({"skin": "#112233"})
+
+    save({})
+
+    assert presenter() == complete({})
+    assert own_voice.status()["look"] is False
+
+
 def test_saving_a_look_keeps_the_other_settings_and_switches_it_on():
     own_voice.save_defaults({"character": False, "burn_subs": False})
 

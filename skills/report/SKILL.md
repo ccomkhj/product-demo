@@ -86,7 +86,8 @@ Resolve **Settings** (run skill) for the voice, presenter and viewport. Add the 
 `data-part` on the page): a `state` on every click, a `part` where the voice names
 one, an aside of about 25 words for each part a viewer would ask about (six at
 most: they are voiced too, and can take longer to make than the video), and at most one `ask`, where the answer
-surprises. The video leaves them out. Skip them if the user only wants the video.
+surprises. A recorded video leaves them out: skip them if the user only wants the video. A page the 3D character
+presents always needs `state` and `part`, because the film is made from them; there, skip only the asides and the `ask`.
 
 Run `preflight.py demos/<slug>/demo.json` (run skill, step 3) and settle its `stills` warning now: a new
 reveal is a new page state, so it goes back to step 2.

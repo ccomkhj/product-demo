@@ -144,8 +144,8 @@ knows, and whether the subtitles are burned in (missing: burned). Post-processin
 link to the demo's structure; owned by `scripts/edit_map.py`.
 
 **Click sound**:
-The short sound post-processing plays one cursor glide after each click, double-click,
-field click (type) and upload whose start is in the edit map.
+The short sound post-processing plays when each click, double-click, field click (type) and upload
+lands: one cursor glide after its start in the edit map, or at once in a film, which has no cursor.
 
 **Post recipe**:
 The `post.json` in a demo folder: one optional key per post-processing operation (trim,

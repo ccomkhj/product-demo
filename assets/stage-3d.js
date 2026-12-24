@@ -316,7 +316,7 @@
         h -= taken;
         dy = taken / 2;
       }
-      const person = document.querySelector(".presenter")?.getBoundingClientRect(); // character.js
+      const person = document.querySelector(".demo-character")?.getBoundingClientRect(); // character.js
       let back = 1; // a scene keeps its place beside the words, with the character or without
       if (person?.width && person.top < r.bottom) {
         const taken = r.right - person.left;

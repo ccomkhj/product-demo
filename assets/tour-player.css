@@ -3,8 +3,8 @@
   position: fixed; inset: auto 0 0 0; height: 20vh; z-index: 10; padding: 0 3.2vw 2.4vh;
   display: flex; flex-direction: column; justify-content: flex-end; gap: 1.6vh; color: var(--text);
 }
-body:has(.tour) .presenter { bottom: 20vh; }
-body:has(.tour) .presenter canvas { mask-image: linear-gradient(#000 86%, transparent); } /* not cut off in mid-air */
+body:has(.tour) .demo-character { bottom: 20vh; }
+body:has(.tour) .demo-character canvas { mask-image: linear-gradient(#000 86%, transparent); } /* not cut off in mid-air */
 .tour button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; }
 .tour button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: .4rem; }
 .tour [hidden] { display: none; }

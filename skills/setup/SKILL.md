@@ -112,6 +112,9 @@ Save a new photo with `own_voice.py --photo <path>`.
 For "Looks like me", follow `${CLAUDE_PLUGIN_ROOT}/references/character.md`. The saved presenter photo counts as a front
 photo; ask once whether there are others from the side. It saves the look itself.
 
+For "A neutral person" when the status table says `on, with its own look`: tell the user this replaces that look, then save
+an empty one, `{}` in a temporary `look.json`, with `character.py save look.json` (short for the same command as in `character.md`).
+
 ## 6. Save and confirm
 
 ```bash
@@ -133,7 +136,7 @@ whole, so repeat the parts of it that stay the same:
 ```
 
 A free voice is `{"backend": "kokoro", "voice": "am_michael"}`. No photo is `"avatar": false`.
-"Nobody" is `"character": false`, which keeps a saved look for later; a neutral person is `true` without a look.
+"Nobody" is `"character": false`, which keeps a saved look for later; a neutral person is `true` without a saved look (step 5).
 Add `size` (0.05 to 0.5, normally 0.2) to `avatar` only when the user wants a smaller or larger photo.
 Leave out `corner` for "Wherever it covers the least". "Show my app on a phone" is
 `"device": "phone"`; every other format is `"device": "desktop"`. An own voice needs no
