@@ -68,6 +68,10 @@ def test_report_skill_builds_on_the_shipped_stage_page_and_hands_over_to_run():
     for shipped in (
         "assets/stage-page.html",
         "references/stage-page.md",
+        "assets/stage-page-3d.html",
+        "references/stage-3d.md",
+        "scripts/stage_page.py",
+        "scripts/tour.py",
         "references/pr-report.md",
         "references/demo-spec.md",
         "skills/run/SKILL.md",

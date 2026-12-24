@@ -84,6 +84,10 @@ You get three files in `demos/<slug>/`:
   /product-demo:report docs/auth-design.md for engineers who have not read the PR
   ```
 
+  Ask for **3D** when the subject has depth (layers, parts, a place). With the video you also get a
+  **tour**: the same page as one HTML file that plays the narration, and lets the viewer stop,
+  look around, click a part to hear about it and answer a question.
+
 - **Share it on Loom** with `/product-demo:loom`. It uploads the video to your Loom library
   and gives you the link (uploading a file needs a Loom Business plan).
 

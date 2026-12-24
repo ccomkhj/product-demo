@@ -5,7 +5,7 @@ reached by a click on the thing it explains. A page written for reading records 
 (ADR-0014): nothing moves but the cursor, the text is small, and subtitles land on content.
 
 Start from `${CLAUDE_PLUGIN_ROOT}/assets/stage-page.html`, which already follows every rule
-here. `${CLAUDE_PLUGIN_ROOT}/assets/stage-check.js` checks the rules marked ✓ in the
+here; for a subject with depth, `stage-3d.md` has a 3D one. `${CLAUDE_PLUGIN_ROOT}/assets/stage-check.js` checks the rules marked ✓ in the
 recording browser (see "Checking the page"). Each rule exists because of how the recorder
 works; when a rule and a design idea disagree, the rule wins.
 
@@ -35,7 +35,8 @@ caveats ("not verified", "per issue") and never fill a gap with a plausible deta
 | | No hover-only content, no drag, no native tooltips. | The demo spec has no such actions (`demo-spec.md`), so the recording can never show them. |
 | ✓ `named-targets` | Every clickable element has a name (`aria-label` or its text), unique among the visible ones. Give SVG groups `role="button"` and `tabindex="0"`. | Targets are resolved from words against the page snapshot; an unnamed or duplicate one is ambiguous. |
 | ✓ `target-size` | A click target is at least 28 px on its short side at the recording size, with its label beside it, not under its centre. | The ripple's core is 24 px and sits on the target's centre for 0.9 s. |
-| ✓ `settles` | The page answers a click at once and all motion is over within 1.5 s. No endless animation: no spinners, pulses or marching lines. | Compose drops still frames to remove the agent's pauses. A page that never stops moving keeps every pause, and the next action plays late. |
+| ✓ `reachable` | The centre of every click target is inside the window with nothing on top of it. | The recording clicks the centre, so a covered target clicks whatever covers it. |
+| ✓ `settles` | The page answers a click at once and all motion is over within 1.5 s. No endless animation: no spinners, pulses, marching lines or canvas that keeps drawing. | Compose drops still frames to remove the agent's pauses. A page that never stops moving keeps every pause, and the next action plays late. |
 | ✓ `band` | Nothing sits in the bottom 20% of the window. | Burned-in subtitles and the presenter bubble cover it (the subtitle band). |
 | | Size text by the shorter side: `font-size: clamp(13px, min(1.1vw, 1.95vh), 26px)` on `html`, `rem` everywhere else. | The recording window is rarely as tall as asked (1920×1080 often comes back 836 px tall), and compose scales the take up. |
 | | Pin the theme (`data-theme="light"` or dark), and keep red for the ripple alone. | A system-theme page records differently per machine; a red highlight reads as a click. |

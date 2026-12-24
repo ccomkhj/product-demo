@@ -41,7 +41,7 @@ if __name__ == "__main__" and sys.version_info < (3, 11):
 
 import demo_paths
 from compose import ComposeError, burn_method
-from demo_spec import SpecError, load_spec, positive_seconds, read_json_object
+from demo_spec import SpecError, load_spec, positive_seconds, read_json_object, spoken_parts
 from tts import BACKENDS, TtsError, choose_backend
 from voice_config import resolve_voice_config
 
@@ -165,12 +165,12 @@ def _duration(spec, path):
     try:
         values = read_json_object(path, "narration durations", SpecError)
         seconds = []
-        for scene in spec["scenes"]:
+        for scene in spoken_parts(spec):
             value = values.get(scene["id"])
             if not positive_seconds(value):
                 raise SpecError(f"scene '{scene['id']}' needs a finite positive narration duration")
             seconds.append(value)
-        total = sum(seconds)
+        total = sum(seconds[: len(spec["scenes"])])  # asides are heard on demand, not in the video
         if not math.isfinite(total):
             raise SpecError("total narration duration must be finite")
     except (SpecError, OverflowError, UnicodeError) as exc:
@@ -182,7 +182,7 @@ def _duration(spec, path):
                 "Regenerate audio/durations.json with tts.py for this spec.",
             )
         ]
-    return [_pace(spec["scenes"], seconds), _target(spec.get("target_duration_s"), total)]
+    return [_pace(spoken_parts(spec), seconds), _target(spec.get("target_duration_s"), total)]
 
 
 def _pace(scenes, seconds):

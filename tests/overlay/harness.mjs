@@ -90,6 +90,9 @@ export async function startBrowser({ pages = {} } = {}) {
       "--no-first-run",
       "--no-default-browser-check",
       "--window-size=1280,800",
+      // CI has no graphics card, and a tour's sound starts from a scripted click.
+      "--enable-unsafe-swiftshader",
+      "--autoplay-policy=no-user-gesture-required",
       "about:blank",
     ],
     { stdio: "ignore" },

@@ -322,6 +322,21 @@ def test_only_resynthesizes_the_listed_scenes_and_keeps_the_other_durations(tmp_
 
 
 @needs_ffmpeg
+def test_asides_are_voiced_after_the_scenes_and_can_be_redone_alone(tmp_path, heard):
+    from tts import generate
+
+    spec = two_scene_spec() | {
+        "asides": [{"id": "about-page", "part": "page", "state": "step=1", "narration": "A page."}]
+    }
+
+    assert list(generate(spec, "say", tmp_path, {})) == ["intro", "outro", "about-page"]
+    assert heard == ["First.", "Second.", "A page."]
+    heard.clear()
+    generate(spec, "say", tmp_path, {}, only=["about-page"])
+    assert heard == ["A page."]
+
+
+@needs_ffmpeg
 def test_only_with_an_unknown_scene_fails_before_synthesis(tmp_path, heard):
     from tts import TtsError, generate
 

@@ -191,6 +191,21 @@ must appear in the narration in the same order as their actions.
 | `wait` | `ms`, or `text` to wait for | Nothing; holds the page. |
 | `upload` | `target` (the visible control a user would tap, e.g. "the Add videos button"), `files` (non-empty list of paths, relative to the demo folder or absolute) | A tap on the control, then a badge naming what was added: the file name for one file, a count and kind for several (`📎 3 videos`). The page gets the real files; the native file picker is never shown. Local preflight fails if a file is missing. |
 
+## Tour
+
+Fields only `tour.py` reads, to make a stage page's narration interactive (ADR-0017). The video
+ignores them.
+
+| Field | Where | Meaning |
+|-------|-------|---------|
+| `state` | a `click` action with `at` | The hash the click leads to, such as `step=2`. Every such click needs one, and the next scene's `url` must start there. |
+| `part` | any action with `at` | The page part (`data-part`) to light up as the voice names it. |
+| `ask` | a scene | `{ "at", "question", "answer", "miss" }`: right before the phrase `at`, the voice stops and the viewer clicks the parts listed in `answer`. `miss` is the reply to a wrong part. Ask what the next words answer, and make the state on screen not give it away. |
+| `asides` | top level | List of `{ "id", "part", "state", "narration" }`: what a viewer hears on clicking a part, and the view it is heard in. Ids are unique among scenes and asides, because each names an audio file. |
+
+An aside is two to four sentences that make sense at any moment of the tour: start with what the
+part is, then the one thing worth knowing.
+
 ## Worked example
 
 Three scenes on public pages: a pointer on example.com, a link click and Back, then a Space

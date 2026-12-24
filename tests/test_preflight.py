@@ -197,3 +197,18 @@ def test_pace_flags_runaway_scene_without_target(local, seconds, status):
     if status == "fail":
         assert "export" in result["message"] and "3 words" in result["message"]
         assert "resynthesize" in result["remedy"]
+
+
+def test_an_aside_is_paced_like_a_scene_but_adds_nothing_to_the_length(local):
+    spec = json.loads(local.read_text())
+    aside = {"id": "about-export", "part": "export", "state": "step=1", "narration": "The export."}
+    local.write_text(json.dumps(spec | {"asides": [aside]}))
+    durations = local.parent / "durations.json"
+
+    durations.write_text(json.dumps({"export": 2.0, "about-export": 1.0}))
+    report = preflight.run_checks(local, durations=durations)
+    assert "duration: 2s " in check(report, "duration")["message"]
+
+    durations.write_text(json.dumps({"export": 2.0, "about-export": 60}))
+    result = check(preflight.run_checks(local, durations=durations), "pace")
+    assert result["status"] == "fail" and "about-export" in result["message"]

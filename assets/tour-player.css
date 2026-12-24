@@ -1,0 +1,34 @@
+/* The listening bar of a tour (tour-player.js). It lives in the subtitle band, which a stage page keeps empty. */
+.tour {
+  position: fixed; inset: auto 0 0 0; height: 20vh; z-index: 10; padding: 0 3.2vw 2.4vh;
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 1.6vh; color: var(--text);
+}
+.tour button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; }
+.tour button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: .4rem; }
+.tour [hidden] { display: none; }
+.tour-say { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 1.6rem; text-align: center; }
+.tour-caption { margin: 0; font-size: 1.5rem; line-height: 1.3; font-weight: 600; max-width: 56ch; text-wrap: balance; }
+.tour-actions { display: flex; gap: 1rem; flex: none; }
+.tour .tour-main {
+  background: var(--accent); color: #fff; font-size: 1.25rem; font-weight: 650; padding: .55em 1.3em; border-radius: 999px; white-space: nowrap;
+}
+.tour .tour-link { color: var(--accent); font-size: 1.15rem; font-weight: 650; padding: .4em .6em; white-space: nowrap; }
+.tour[data-mode="idle"] .tour-caption, .tour[data-mode="done"] .tour-caption { font-weight: 500; font-size: 1.3rem; order: 2; }
+.tour-bar { display: flex; align-items: center; gap: 1rem; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 1.05rem; }
+.tour .tour-toggle { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--text); color: #fff; font-size: .95rem; line-height: 1; }
+.tour-chapters { flex: 1; display: flex; gap: .3rem; }
+.tour-chapters button { height: 2rem; min-width: 1rem; flex: 1 1 0; }
+.tour-chapters span { display: block; height: .4rem; border-radius: 999px; background: rgb(0 0 0 / .14); overflow: hidden; transition: height .15s; }
+.tour-chapters button:hover span { height: .7rem; }
+.tour-chapters i { display: block; height: 100%; width: 0; background: var(--accent); }
+.tour .tour-speed { min-width: 3.2rem; min-height: 2rem; font-weight: 600; }
+.tour .tour-full { min-width: 2rem; min-height: 2rem; font-size: 1.3rem; }
+/* While a question is open, everything that can be an answer says so. */
+body:has(.tour[data-mode="ask"]) [data-part] { box-shadow: 0 0 0 .3rem color-mix(in srgb, var(--accent) 35%, transparent); }
+[data-part].picked { box-shadow: 0 0 0 .45rem var(--accent) !important; }
+@media (max-aspect-ratio: 1/1) {
+  .tour-say { flex-direction: column; gap: .5rem; }
+  .tour-caption, .tour[data-mode="idle"] .tour-caption, .tour[data-mode="done"] .tour-caption { font-size: 1.02rem; order: 0; }
+  .tour .tour-main { font-size: 1.05rem; }
+  .tour .tour-full, .tour .tour-speed { display: none; }
+}

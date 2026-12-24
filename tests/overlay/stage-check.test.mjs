@@ -19,6 +19,10 @@ const BROKEN = {
   "/band": page(`<p style="position:absolute;bottom:10px">Under the subtitles</p>`),
   "/endless": page(`<style>@keyframes spin { to { transform: rotate(1turn); } }</style>
     <div style="width:40px;height:40px;animation:spin 1s linear infinite">Spinner</div>`),
+  "/canvas-loop": page(`<canvas width="80" height="80"></canvas>
+    <script>const draw = () => requestAnimationFrame(draw); draw();</script>`),
+  "/covered": page(`<button style="width:80px;height:40px">Under</button>
+    <div style="position:absolute;inset:0 auto auto 0;width:200px;height:100px;background:#fff">On top</div>`),
   "/targets": page(`<button style="width:12px;height:12px;padding:0;border:0"></button>
     <button style="width:80px;height:40px">Next</button><button style="width:80px;height:40px">Next</button>`),
 };
@@ -69,6 +73,20 @@ describe("stage check", { skip: !chromePath && "Chrome not found" }, () => {
 
     assert.deepEqual(rules(result), ["settles"]);
     assert.match(result.problems[0].detail, /endless animation/);
+  });
+
+  test("a canvas that never stops drawing breaks settles", async () => {
+    const result = await check("/canvas-loop");
+
+    assert.deepEqual(rules(result), ["settles"]);
+    assert.match(result.problems[0].detail, /still draws/);
+  });
+
+  test("a click target under something else is reported with what covers it", async () => {
+    const result = await check("/covered");
+
+    assert.deepEqual(rules(result), ["reachable"]);
+    assert.match(result.problems[0].detail, /"Under" is covered by .*"On top"/);
   });
 
   test("unnamed, duplicate and tiny click targets are each reported", async () => {

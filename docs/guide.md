@@ -202,6 +202,13 @@ are burned in with `rsvg-convert` (`brew install librsvg`).
 | `references/pr-report.md` | What a pull request's report shows, in which order |
 | `references/stage-page.md` | What makes a report page recordable, and why |
 | `assets/stage-page.html` | The stage page skeleton a report walkthrough starts from |
+| `references/stage-3d.md` | When a report page earns a 3D figure, and how to build one |
+| `assets/stage-page-3d.html` | The skeleton of a 3D stage page |
+| `assets/stage-3d.js`, `stage-3d.css` | The 3D figure: parts, pins and camera moves |
+| `assets/three.min.js` | The subset of three.js it draws with, rebuilt by `tools/bundle-three.sh` |
+| `scripts/stage_page.py` | Folds a page source, its pictures and shared code into one file |
+| `scripts/tour.py` | Makes the tour: page, narration and player in one HTML file |
+| `assets/tour-player.js`, `tour-player.css` | The tour's player |
 | `assets/stage-check.js` | Checks a stage page in the recording browser before a take |
 | `references/` | Demo spec format, browser recording recipes and verification recipes |
 | `references/templates/` | Announcement, tutorial and sales script guidance |
