@@ -210,6 +210,30 @@ describe("overlay", { skip: !chromePath && "Chrome not found" }, () => {
     }
   });
 
+  test("play records a whole take: each button is clicked once at rest, with its marks and a ripple", async () => {
+    await page.inject();
+    await page.eval("__demo.sync(10)");
+    const [ended, log] = await page.eval(`(async () => {
+      document.body.insertAdjacentHTML("beforeend", '<div id="words">Before</div><button id="late" style="visibility:hidden">Save it</button>');
+      const log = [], button = document.querySelector("#btn"), late = document.querySelector("#late");
+      button.addEventListener("click", () => { log.push("button"); late.style.visibility = "visible"; });
+      late.addEventListener("click", () => { log.push(!!document.querySelector("[data-demo-overlay]").shadowRoot.querySelector(".ripple")); words.textContent = "Saved"; });
+      return [await __demo.play([["one", { point: "Go to second" }, "button"], ["two", "save"]]), log];
+    })()`);
+
+    assert.deepEqual(log, ["button", true]);
+    assert.deepEqual(ended.map((e) => [e.scene, e.words]), [["one", "Before"], ["two", "Saved"]]);
+    const marks = await page.eval("__demo.marks()");
+    assert.deepEqual(marks.map((m) => `${m.scene} ${m.event}`), ["one start", "one beat", "one beat", "one end", "two start", "two beat", "two end"]);
+  });
+
+  test("play stops at a button it cannot tell, naming the scene and what is there", async () => {
+    await page.inject();
+    await assert.rejects(page.eval(`__demo.play([["intro", "Nope"]])`), /scene "intro": no buttons named "Nope"; there are .*"button"/);
+    await page.eval(`document.querySelector("#btn").insertAdjacentHTML("afterend", "<button>Button two</button><button>Button three</button>")`);
+    await assert.rejects(page.eval(`__demo.play([["intro", "button t"]])`), /2 buttons named "button t"/);
+  });
+
   test("a beat clears the keycaps of the action before it, so they never pile up", async () => {
     await page.slowTimers(3);
     await page.inject();

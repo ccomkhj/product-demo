@@ -82,6 +82,7 @@ Called with `evaluate_script` (default `format: "function"`, so `args` work):
 | `__demo.start(scene)` | Marks the scene's start. A phone scene adds its sizes (Phone scenes below). |
 | `__demo.beat(scene[, el])` | Waits for the last click's ripple to finish, marks a beat and clears old keycaps; with an element, then does what `point` does. |
 | `__demo.end(scene)` | Waits for the last click's ripple to finish, then marks the scene's end. |
+| `__demo.play(scenes)` | A whole take of a stage page in one call (below). |
 | `__demo.marks()` | Every mark of this take on this site, for `mark.py add`. |
 | `__demo.tap(el)` | Draws a click on the element (ripple, or fingertip and ripple on a phone) without sending one. Only for a click the recipe can't send (see upload). |
 | `__demo.badge(text[, ms])` | Transient badge at the top left (default 1500 ms). Resolves after ~700 ms, so awaiting it before a navigation keeps it on screen long enough to be recorded. |
@@ -181,6 +182,18 @@ uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/mark
 
 It prints how many marks it added and for which scenes. On a page that blocks storage, mark from
 the shell instead: `mark.py <timeline> start|beat|end <scene-id>`, each as its own call.
+
+**A stage page is recorded in one call.** The page is ours, so nothing needs a snapshot in between. After
+`screencast_start`, name each scene and the buttons it clicks, in order; `{ point: "<name>" }` only points:
+
+```
+evaluate_script({ pageId, function: "async () => { __demo.device('desktop'); const sync_ms = await __demo.sync(); return { sync_ms, ended: await __demo.play([['verdict', 'New answer'], ['cause', 'The cause', 'Old queue']]) }; }" })
+```
+
+A name is a button's text or `aria-label`, or a part of it that only one visible button has. A name it can't place
+stops the call, with the scene and the names that are there. `ended` holds the words each scene ended on: compare them
+with its `expected_outcomes`. Then stop the screencast, and mark `rec_start --sync-ms` and the marks as above. Its
+clicks are the page's own events, not real input, so an app being demoed is still recorded click by click.
 
 If any condition fails or remains ambiguous, call `screencast_stop` immediately, retain
 the raw recording/timeline for diagnosis, and report the scene and condition. Do not

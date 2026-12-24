@@ -2,9 +2,7 @@
  * product-demo visible-interaction overlay.
  *
  * Inject with Chrome DevTools MCP as a classic script:
- *   evaluate_script(pageId, sourcePath="<skill>/assets/overlay.js", format="script")
- * or, when the path is outside the MCP workspace roots, pass this whole file inline:
- *   evaluate_script(pageId, function="<this file>", format="script")
+ *   evaluate_script(pageId, sourcePath="<a copy of this file inside the workspace>", format="script")
  * Re-inject after EVERY navigation. Injecting again on the same document is a
  * no-op apart from re-attaching the overlay host if the page removed it.
  *
@@ -28,6 +26,9 @@
  *                                with an element, then glide to it like point
  *   __demo.end(scene)            let the last click's ripple finish, then mark the scene's end
  *                                Await all three: they mark once the picture is ready for the cut
+ *   __demo.play([[scene, step, …], …])  a whole take in one call, on a page that is ours (a stage page): each
+ *                                step is the name of a button to click, or {point: name}. Clicks are the
+ *                                page's own events, not real input. Resolves to what each scene ended on
  *   __demo.marks()               the marks of this take on this site, for `mark.py TIMELINE add`
  * Clicks, double-clicks and key presses (real CDP input from MCP) are drawn
  * automatically by capture-phase listeners: ripple, double ring, keycap. On a phone
@@ -38,7 +39,7 @@
  * are passive and never cancel or stop events.
  */
 (() => {
-  const VERSION = 7;
+  const VERSION = 8;
   const existing = window.__demo;
   if (existing && existing.version === VERSION) {
     existing._ensureHost();
@@ -51,6 +52,7 @@
   const MARKS_KEY = "__demo_marks";
   const PAINT_MS = 60; // two frames: compose cuts at a mark, so what follows it must not be painted before it
   const TAP_MS = 1100; // until a click's last wave has faded
+  const SETTLE_MS = 1500; // a stage page has stopped moving by then (stage-check.js); a cut before that freezes it half-way
   const ABOVE_SUBTITLES = "22vh"; // burned-in subtitles take the bottom 20% of the frame
 
   const CSS = `
@@ -360,6 +362,39 @@
     mark(scene, "end");
   }
 
+  const nameOf = (n) => (n.getAttribute("aria-label") || n.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+  function named(name, scene) {
+    const wanted = name.toLowerCase();
+    const shown = [...document.querySelectorAll("button, a[href], [role=button], [role=tab], [role=link]")].filter((n) => {
+      const r = n.getBoundingClientRect(), s = getComputedStyle(n);
+      return r.width && r.height && s.visibility !== "hidden" && +s.opacity > 0 && !n.closest(".steps");
+    });
+    const exact = shown.filter((n) => nameOf(n) === wanted);
+    const found = exact.length ? exact : shown.filter((n) => nameOf(n).includes(wanted));
+    if (found.length === 1) return found[0];
+    const seen = (found.length ? found : shown).map((n) => `"${nameOf(n).slice(0, 60)}"`).join(", ");
+    throw new Error(`__demo.play: scene "${scene}": ${found.length || "no"} buttons named "${name}"; there are ${seen}`);
+  }
+
+  // One call for the whole take: between separate calls the agent thinks, and the recording waits.
+  async function play(scenes) {
+    const ended = [];
+    for (const [scene, ...steps] of scenes) {
+      await start(scene);
+      for (const step of steps) {
+        const node = named(step.point ?? step, scene);
+        await beat(scene, node);
+        if (step.point) continue;
+        tap(node);
+        node.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window }));
+        await sleep(SETTLE_MS);
+      }
+      await end(scene);
+      ended.push({ scene, at: location.hash, words: (document.querySelector("#words") ?? document.body).innerText.replace(/\s+/g, " ").trim().slice(0, 300) });
+    }
+    return ended;
+  }
+
   function sync(life = 400) {
     sessionStorage.removeItem(MARKS_KEY);
     const layerEl = ensureHost();
@@ -476,7 +511,7 @@
   window.addEventListener("keydown", onKeydown, opts);
 
   const api = {
-    version: VERSION, device, point, tap, badge, upload, caption, sync, start, beat, end, marks,
+    version: VERSION, device, point, tap, badge, upload, caption, sync, start, beat, end, marks, play,
     _ensureHost: ensureHost,
   };
   Object.defineProperty(window, "__demo", { value: Object.freeze(api), configurable: true, writable: false, enumerable: false });
