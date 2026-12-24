@@ -276,7 +276,8 @@ def overlay_burn_cmd(video, overlays, out):
     for index, (_, start, end, y) in enumerate(overlays, start=1):
         chain.append(
             f"[{last}][{index}:v]overlay=x=0:y={y}:"
-            f"enable='between(t,{start:.3f},{end:.3f})'[v{index}]"
+            # not between(): it includes the end, and the next cue starts in that very frame
+            f"enable='gte(t,{start:.3f})*lt(t,{end:.3f})'[v{index}]"
         )
         last = f"v{index}"
     return args + [

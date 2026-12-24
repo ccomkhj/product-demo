@@ -971,3 +971,25 @@ def test_only_a_take_of_another_shape_gets_black_bars(tmp_path, take, bars):
     pixels = out.read_bytes()
     assert len(pixels) == 1920 * 1080
     assert (min(pixels) < 100) == bars
+
+
+@needs_ffmpeg
+def test_two_cues_that_touch_are_never_drawn_in_the_same_frame(tmp_path):
+    """A cut on a whole second showed both cues on top of each other for one frame."""
+    from compose import overlay_burn_cmd
+
+    video, left, right = tmp_path / "v.mp4", tmp_path / "left.png", tmp_path / "right.png"
+    ffmpeg("-f", "lavfi", "-i", "color=black:s=64x32:r=30:d=2", video)
+    for image, x in ((left, 0), (right, 32)):
+        box = f"color=black@0:s=64x32,format=rgba,drawbox=x={x}:w=32:h=32:c=white:t=fill:replace=1"
+        ffmpeg("-f", "lavfi", "-i", box, "-frames:v", "1", image)
+    out, gray = tmp_path / "out.mp4", tmp_path / "out.gray"
+    subprocess.run(overlay_burn_cmd(video, [(left, 0, 1, 0), (right, 1, 2, 0)], out), check=True)
+    ffmpeg("-i", out, "-vf", "format=gray", "-f", "rawvideo", gray)
+
+    pixels, size = gray.read_bytes(), 64 * 32
+    row = 16 * 64
+    lit = [
+        (pixels[n * size + row + 8] > 128, pixels[n * size + row + 56] > 128) for n in (29, 30, 31)
+    ]
+    assert lit == [(True, False), (False, True), (False, True)]
