@@ -15,10 +15,10 @@
 .tour .tour-link { color: var(--accent); font-size: 1.15rem; font-weight: 650; padding: .4em .6em; white-space: nowrap; }
 .tour[data-mode="idle"] .tour-caption, .tour[data-mode="done"] .tour-caption { font-weight: 500; font-size: 1.3rem; order: 2; }
 .tour-bar { display: flex; align-items: center; gap: 1rem; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 1.05rem; }
-.tour .tour-toggle { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--text); color: #fff; font-size: .95rem; line-height: 1; }
+.tour .tour-toggle { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--text); color: var(--bg, #fff); font-size: .95rem; line-height: 1; }
 .tour-chapters { flex: 1; display: flex; gap: .3rem; }
 .tour-chapters button { height: 2rem; min-width: 1rem; flex: 1 1 0; }
-.tour-chapters span { display: block; height: .4rem; border-radius: 999px; background: rgb(0 0 0 / .14); overflow: hidden; transition: height .15s; }
+.tour-chapters span { display: block; height: .4rem; border-radius: 999px; background: color-mix(in srgb, var(--text) 14%, transparent); overflow: hidden; transition: height .15s; }
 .tour-chapters button:hover span { height: .7rem; }
 .tour-chapters i { display: block; height: 100%; width: 0; background: var(--accent); }
 .tour .tour-speed { min-width: 3.2rem; min-height: 2rem; font-weight: 600; }

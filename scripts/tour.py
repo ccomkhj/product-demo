@@ -108,7 +108,14 @@ def _cues(part, start, length):
 
 def _moves(scene, start, length):
     """The scene's actions as the page can replay them: views to show and parts to point out."""
-    anchored = [action for action in scene.get("actions", []) if "at" in action]
+    actions = scene.get("actions", [])
+    for action in actions:
+        if action["type"] == "click" and "at" not in action:
+            raise TourError(
+                f"scene '{scene['id']}': the click on {action.get('target')!r} needs an 'at', "
+                "the phrase it happens on"
+            )
+    anchored = [action for action in actions if "at" in action]
     times = _when(scene, [action["at"] for action in anchored], start, length)
     moves = []
     for action, when in zip(anchored, times):
@@ -122,18 +129,29 @@ def _moves(scene, start, length):
 
 
 def check_views(tour, page):
-    """A view the page doesn't have would silently show its first one."""
+    """A view the page lacks would silently show its first one; a part it lacks can't be clicked."""
+
+    def check_part(part, where):
+        # data-part in the markup of a flat page, or a key of stage3d's `pin` on a 3D one.
+        name = re.escape(part)
+        if not re.search(rf"""data-part=["']{name}["']|\b{name}["']?\s*:\s*\{{""", page):
+            raise TourError(f"{where}: the page has no part '{part}'")
+
     listed = re.search(r'<body[^>]*\sdata-states="([^"]*)"', page)
     known = set(listed[1].split()) if listed else set()
     for scene in tour["scenes"]:
         for state in [scene["state"], *(m["state"] for m in scene["moves"] if "state" in m)]:
             if state not in known:
                 raise TourError(f"scene '{scene['id']}': the page has no state #{state}")
+        for part in [
+            *(m["part"] for m in scene["moves"] if "part" in m),
+            *scene.get("ask", {}).get("answer", []),
+        ]:
+            check_part(part, f"scene '{scene['id']}'")
     for part, aside in tour["asides"].items():
         if aside["state"] not in known:
             raise TourError(f"aside on '{part}': the page has no state #{aside['state']}")
-        if not re.search(rf"\b{re.escape(part)}\b", page):
-            raise TourError(f"aside on '{part}': the page never names that part")
+        check_part(part, f"aside on '{part}'")
 
 
 def join_audio(ids, audio_dir, out):

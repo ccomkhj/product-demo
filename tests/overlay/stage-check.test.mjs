@@ -1,13 +1,11 @@
 // Run with: node --test tests/overlay/*.test.mjs
 // The stage check must pass the skeleton it ships with and name each rule a page breaks.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
-import { chromePath, startBrowser } from "./harness.mjs";
+import { asset, chromePath, foldedSkeleton, startBrowser } from "./harness.mjs";
 
-const asset = (name) => readFileSync(new URL(`../../assets/${name}`, import.meta.url), "utf8");
 const CHECK = asset("stage-check.js");
-const SKELETON = asset("stage-page.html");
+const SKELETON = foldedSkeleton("stage-2d.html");
 
 const page = (body, attrs = 'data-states="a"') =>
   `<!doctype html><html><body ${attrs} style="margin:0;height:100vh;overflow:hidden;font:16px sans-serif">${body}</body></html>`;
@@ -23,6 +21,11 @@ const BROKEN = {
     <script>const draw = () => requestAnimationFrame(draw); draw();</script>`),
   "/covered": page(`<button style="width:80px;height:40px">Under</button>
     <div style="position:absolute;inset:0 auto auto 0;width:200px;height:100px;background:#fff">On top</div>`),
+  "/clipped": page(`<div style="width:100px;height:60px;overflow:hidden"><button style="margin-top:80px;width:80px;height:40px">Clipped</button></div>`),
+  "/dead": page(`<button style="width:80px;height:40px;pointer-events:none">Dead</button>`),
+  "/cut-name": page(`<button style="position:absolute;right:4px;top:80px;width:40px;height:40px"><span style="position:absolute;left:0;white-space:nowrap">A name too long to fit</span></button>`),
+  "/names-collide": page(`<button style="position:absolute;left:40px;top:80px;width:40px;height:40px"><span style="position:absolute;left:40px;white-space:nowrap">The cursor</span></button>
+    <button style="position:absolute;left:120px;top:84px;width:40px;height:40px"><span>Page</span></button>`),
   "/targets": page(`<button style="width:12px;height:12px;padding:0;border:0"></button>
     <button style="width:80px;height:40px">Next</button><button style="width:80px;height:40px">Next</button>`),
 };
@@ -49,7 +52,7 @@ describe("stage check", { skip: !chromePath && "Chrome not found" }, () => {
 
     assert.deepEqual(result.problems, []);
     assert.equal(result.ok, true);
-    assert.deepEqual(result.states, ["step=0", "step=1", "step=2"]);
+    assert.deepEqual(result.states, ["step=0", "step=1", "step=2", "part=store"]);
     assert.equal(await tab.eval("location.hash"), "#step=1");
   });
 
@@ -89,11 +92,23 @@ describe("stage check", { skip: !chromePath && "Chrome not found" }, () => {
     assert.match(result.problems[0].detail, /"Under" is covered by .*"On top"/);
   });
 
+  test("a click target that is cut off or takes no clicks is reported", async () => {
+    for (const path of ["/clipped", "/dead"]) assert.deepEqual(rules(await check(path)), ["reachable"], path);
+  });
+
   test("unnamed, duplicate and tiny click targets are each reported", async () => {
     const result = await check("/targets");
 
     assert.deepEqual(rules(result), ["named-targets", "target-size"]);
     assert.ok(result.problems.some((p) => /has no name/.test(p.detail)));
     assert.ok(result.problems.some((p) => /2 clickable elements are named "Next"/.test(p.detail)));
+  });
+
+  test("a target whose name leaves the window or runs into another name breaks readable", async () => {
+    const cut = await check("/cut-name");
+    assert.ok(cut.problems.some((p) => p.rule === "readable" && /cut off/.test(p.detail)), JSON.stringify(cut.problems));
+
+    const collide = await check("/names-collide");
+    assert.ok(collide.problems.some((p) => p.rule === "readable" && /overlap/.test(p.detail)), JSON.stringify(collide.problems));
   });
 });

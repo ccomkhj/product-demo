@@ -58,10 +58,15 @@ _Avoid_: next button, step trigger
 The in-browser check (`assets/stage-check.js`) of the stage-page rules a browser can
 measure, run at the recording size before a take.
 
-**3D figure**:
-A stage page's scene drawn in 3D (`assets/stage-3d.js`), for a subject with depth. Its rules are in
-`references/stage-3d.md`.
-_Avoid_: 3D mode, game
+**Figure**:
+What a stage page shows next to its words, flat (2D) or in 3D. The report skill chooses which from the
+storyboard's claims.
+_Avoid_: diagram, 3D mode, game
+
+**Figure module**:
+The skill that builds one kind of figure, `skills/report-2d` or `skills/report-3d`. The report skill opens the
+one it needs; everything both share is in `references/stage-page.md` and `assets/stage.js`.
+_Avoid_: report type, template
 
 **Part**:
 A named thing in a figure that can be lit, pointed at and asked about.

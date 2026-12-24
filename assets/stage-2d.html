@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- 2D stage page skeleton for /product-demo:report. Copy it to demos/<slug>/page/src/index.html, replace the
+     figure and the panels, and fold it with scripts/stage_page.py. The attributes are explained at the top of
+     assets/stage.js; how to make a flat figure good is in skills/report-2d/SKILL.md. -->
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2D stage page</title>
+<link rel="stylesheet" href="stage.css">
+<style>
+/* Places are shares of the figure, so it fits any window. A state moves a part; the part's transition shows it. */
+.part {
+  position: absolute; left: var(--x); top: var(--y); width: 26%; height: 22%; font: inherit; font-size: 1.35rem; font-weight: 650;
+  color: #fff; background: var(--c); border: 0; border-radius: .8rem; cursor: pointer; box-shadow: 0 .3rem 1rem rgb(0 0 0 / .14);
+  transition: left .8s cubic-bezier(.2, .7, .2, 1), top .8s cubic-bezier(.2, .7, .2, 1), opacity .35s;
+}
+.sender { --x: 0%; --y: 39%; --c: var(--slate); }
+.decider { --x: 37%; --y: 39%; --c: var(--blue); }
+.store { --x: 74%; --y: 39%; --c: var(--teal); }
+[data-state="step=2"] .store { --x: 37%; --y: 70%; }
+.link { position: absolute; left: 26%; width: 11%; top: 50%; border-top: .2rem solid var(--muted); }
+.answer { position: absolute; left: 37%; top: 8%; width: 40%; }
+</style>
+</head>
+<!-- data-states lists every hash a scene can start from or end on; stage-check.js visits each. -->
+<body data-states="step=0 step=1 step=2 part=store">
+<section class="panel"><nav class="steps"></nav><div id="words" aria-live="polite"></div></section>
+
+<main class="figure" aria-label="What the figure shows, in a few words">
+  <!-- The reveal sits on its subject: the recording clicks these. -->
+  <button class="part sender" data-part="sender" data-go="step=0" data-on="step=1">Sender</button>
+  <div class="link" data-in="step=0 step=1" data-on="step=1"></div>
+  <button class="part decider" data-part="decider" data-go="step=1" data-on="step=1 step=2">Decider</button>
+  <button class="part store" data-part="store" data-go="step=2" data-on="step=2 part=store">Store</button>
+  <p class="answer" data-in="step=2">The real thing that proves the claim: an output, a diff, a measured number.</p>
+</main>
+
+<template data-panel="step=0"><h2>The one claim this page makes</h2><p>What the viewer should know after watching.</p></template>
+<template data-panel="step=1"><h2>First claim</h2><p>One sentence.</p><p class="fact">What in the figure proves it.</p></template>
+<template data-panel="step=2"><h2>Second claim</h2><p>One sentence.</p><p class="fact">What in the figure proves it.</p></template>
+<!-- A view of one part, for a viewer who clicks it during a tour. -->
+<template data-panel="part=store"><h2>The store</h2><p>What this part is for.</p></template>
+
+<script src="stage.js"></script>
+</body>
+</html>

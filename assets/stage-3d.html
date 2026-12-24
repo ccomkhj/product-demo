@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- 3D stage page skeleton for /product-demo:report. Copy it to demos/<slug>/page/src/index.html, replace the
+     parts, states and panels, and fold it with scripts/stage_page.py. stage3d({...}) is explained at the top of
+     assets/stage-3d.js; how to make a 3D figure good is in skills/report-3d/SKILL.md. -->
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D stage page</title>
+<link rel="stylesheet" href="stage.css">
+<link rel="stylesheet" href="stage-3d.css">
+</head>
+<!-- data-states lists every hash a scene can start from or end on; stage-check.js visits each. -->
+<body data-states="step=0 step=1 step=2 part=store">
+<div class="stage3d"><canvas id="stage" aria-label="What the figure shows, in a few words"></canvas><div class="pins" id="pins"></div></div>
+
+<section class="panel"><nav class="steps"></nav><div id="words" aria-live="polite"></div></section>
+
+<!-- Pictures for the scene go here: <img id="img-x" src="x.png" alt="">, next to this file. -->
+<div hidden></div>
+
+<template data-panel="step=0"><h2>The one claim this page makes</h2><p>What the viewer should know after watching.</p></template>
+<template data-panel="step=1"><h2>First claim</h2><p>One sentence.</p><p class="fact">What in the scene proves it.</p></template>
+<template data-panel="step=2"><h2>Second claim</h2><p>One sentence.</p><p class="fact">What in the scene proves it.</p></template>
+<!-- A view of one part, for a viewer who clicks it during a tour. -->
+<template data-panel="part=store"><h2>The store</h2><p>What this part is for.</p></template>
+
+<script src="three.min.js"></script>
+<script src="stage-3d.js"></script>
+<script>
+const FLOOR = -1;
+stage3d({
+  floor: FLOOR,
+  // Each part is built once, around its own origin; the states below place it.
+  parts: (kit) => {
+    const card = (text, color) => {
+      const words = kit.sign(text, { size: .34, color: "#ffffff" });
+      words.position.z = .01;
+      return kit.group(kit.board(2, 1.4, { color, depth: .12 }), words);
+    };
+    const amounts = [3, 5, 4, 7, 6, 9];
+    return {
+      sender: card("Sender", "#46505f"),
+      decider: card("Decider", "#2456d6"),
+      store: kit.blocks(amounts.map((n, i) => ({ x: i * .36 - .9, y: n * .09, w: .26, h: n * .18, d: .5 })), { color: "#0f8a7e" }),
+    };
+  },
+  pin: {
+    sender: { text: "Sender", at: [-.8, .7, 0], hue: "#46505f" },
+    decider: { text: "Decider", at: [-.8, .7, 0], hue: "#2456d6" },
+    store: { text: "Store", at: [-.9, .6, 0], hue: "#0f8a7e" },
+  },
+  states: (() => {
+    const place = { sender: { at: [-2.4, -.3, 0] }, decider: { at: [0, -.3, -1] }, store: { at: [2.6, FLOOR, 0] } };
+    const pins = { sender: "step=0", decider: "step=1", store: "step=2" };
+    return {
+      "step=0": { eye: [-2.5, 2.4, 9.5], look: [0, -.2, 0], place, pins },
+      "step=1": { eye: [-1.6, 1.8, 8.2], look: [-.7, -.2, -.5], place, lit: ["sender", "decider"], pins },
+      "step=2": { eye: [1.6, 1.8, 8.2], look: [1.1, -.2, -.5], place: { ...place, sender: { ...place.sender, fade: 0 } }, lit: ["decider", "store"], pins: { decider: "step=1", store: "step=2" } },
+      "part=store": { eye: [1.8, 1.2, 5.6], look: [2.4, -.2, 0], place: { ...place, sender: { ...place.sender, fade: 0 } }, lit: ["store"], pins: { store: "step=2" } },
+    };
+  })(),
+});
+</script>
+<script src="stage.js"></script>
+</body>
+</html>
