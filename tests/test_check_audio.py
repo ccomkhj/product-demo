@@ -1,5 +1,10 @@
+import json
+import sys
+import types
+
 import pytest
 
+import check_audio
 from check_audio import compare
 
 NARRATION = "Open the orders page and pick the late delivery from last week."
@@ -77,3 +82,35 @@ def test_the_platform_error_names_the_audio_check(monkeypatch):
     monkeypatch.setattr(voice_config.platform, "machine", lambda: "x86_64")
     with pytest.raises(ValueError, match="^check_audio requires native Apple Silicon"):
         voice_config.check_platform("check_audio")
+
+
+@pytest.mark.parametrize(
+    ("first", "again", "ok", "hearings"),
+    [
+        (
+            "A change adds one line on top.",
+            "A change, not live yet, adds one line on top.",
+            True,
+            2,
+        ),
+        ("A change adds one line on top.", "A change adds one line on top.", False, 2),
+        ("So thanks. A change adds one line on top.", "never asked", False, 1),
+    ],
+    ids=["whisper skipped it", "the voice left it out", "a leak is never heard away"],
+)
+def test_missing_words_get_a_second_hearing(tmp_path, monkeypatch, first, again, ok, hearings):
+    """Whisper skipped a phrase that was said, and the voice would have been made again for nothing."""
+    asked = []
+
+    def transcribe(wav, clip_timestamps, **_):
+        asked.append(clip_timestamps)
+        return {"text": first if clip_timestamps == "0" else again}
+
+    monkeypatch.setitem(sys.modules, "mlx_whisper", types.SimpleNamespace(transcribe=transcribe))
+    monkeypatch.setattr(check_audio, "pinned_snapshot", lambda *_: "model")
+    (tmp_path / "one.wav").touch()
+    (tmp_path / "durations.json").write_text(json.dumps({"one": 5.0}))
+    spec = {"scenes": [{"id": "one", "narration": "A change, not live yet, adds one line on top."}]}
+
+    assert check_audio.check(spec, tmp_path, "English") is ok
+    assert asked == ["0", "0,2.50,2.50,5.00"][:hearings]

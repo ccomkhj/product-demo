@@ -50,6 +50,9 @@ profile.
 "voice": { "backend": "kokoro", "pronounce": { "OOS": "O-O-S" } }
 ```
 
+Set it before the first synthesis for a name written in capitals (`"ACME": "Acme"`) and for a status code
+(`"403": "four oh three"`): a cloned voice said one such name differently in every scene, and slurred the code.
+
 Only the synthesised text changes: subtitles, the transcript and `at` phrases keep the
 written spelling. Each word is replaced once ("OOS" inside "BOOST" is left alone, and a
 replacement is never replaced again); where keys overlap, the longest wins.

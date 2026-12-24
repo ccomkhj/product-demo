@@ -16,6 +16,7 @@ downloads the pinned model.
 
 import argparse
 import difflib
+import json
 import re
 import sys
 from pathlib import Path
@@ -78,18 +79,36 @@ def compare(expected, heard):
     return ("ok" if ratio >= THRESHOLD else "check"), ratio, diff
 
 
+def only_missing(diff):
+    """Whisper can skip a phrase the voice did say, so missing words get a second hearing; extra
+    words never do, because a leak heard once is a leak."""
+    return any(d.startswith("- ") for d in diff) and not any(d.startswith("+ ") for d in diff)
+
+
 def check(spec, audio_dir, language):
     """Print each scene's verdict; return True when every scene is ok."""
     import mlx_whisper
 
     model = pinned_snapshot(WHISPER_MODEL, WHISPER_REVISION)
+    durations = demo_paths.durations(audio_dir)
     all_ok = True
     for scene in spoken_parts(spec):
         wav = audio_dir / f"{scene['id']}.wav"
         if not wav.is_file():
             raise FileNotFoundError(f"{wav} is missing; run tts.py first")
-        heard = mlx_whisper.transcribe(str(wav), path_or_hf_repo=model, language=language)["text"]
-        verdict, ratio, diff = compare(spoken(scene["narration"], spec.get("voice")), heard)
+        expected = spoken(scene["narration"], spec.get("voice"))
+
+        def hear(clips="0"):
+            said = mlx_whisper.transcribe(
+                str(wav), path_or_hf_repo=model, language=language, clip_timestamps=clips
+            )
+            return compare(expected, said["text"])
+
+        verdict, ratio, diff = hear()
+        if only_missing(diff):
+            half = json.loads(durations.read_text())[scene["id"]] / 2
+            again = hear(f"0,{half:.2f},{half:.2f},{half * 2:.2f}")
+            verdict, ratio, diff = max((verdict, ratio, diff), again, key=lambda found: found[1])
         print(f"{scene['id']}\t{verdict}\t{ratio:.2f}\t{'; '.join(diff)}")
         all_ok = all_ok and verdict == "ok"
     return all_ok
