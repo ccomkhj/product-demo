@@ -67,10 +67,11 @@ look at the console first when nothing shows.
 | ✓ `named-targets` | Every clickable element has a name (`aria-label` or its text), unique among the visible ones. Give SVG groups `role="button"` and `tabindex="0"`. | Targets are resolved from words against the page snapshot; an unnamed or duplicate one is ambiguous. |
 | ✓ `target-size` | A click target is at least 28 px on its short side at the recording size, with its label beside it. A larger one, such as a button with its name inside, is fine. | The ripple's core is 24 px and sits on the target's centre for 0.9 s. |
 | ✓ `reachable` | The centre of every click target is inside the window with nothing on top of it. | The recording clicks the centre, so a covered target clicks whatever covers it. |
-| ✓ `readable` | The name on a target is whole and clear of every other target's name. | The narration says the name and the viewer looks for it. |
+| ✓ `readable` | The name on a target is whole and clear of every other target and its name. | The narration says the name and the viewer looks for it. |
+| ✓ `presenter` | No click target stands under the 3D character. | It would point at something nobody can see. |
 | ✓ `fits` | Text stays inside its card. | Cut or spilled text is the first thing a viewer sees. |
 | ✓ `settles` | The page answers a click at once and all motion is over within 1.5 s. No endless animation: no spinners, pulses, marching lines or canvas that keeps drawing. | Compose drops still frames to remove the agent's pauses. A page that never stops moving keeps every pause, and the next action plays late. |
-| ✓ `band` | Nothing sits in the bottom 20% of the window. | Burned-in subtitles and the presenter bubble cover it (the subtitle band). |
+| ✓ `band` | Nothing sits in the bottom 20% of the window. | Burned-in subtitles and the presenter bubble cover it (the subtitle band). The 3D character may stand there: subtitles keep clear of it. |
 | | Size text in `rem`: `stage.css` ties it to the window's shorter side. | The recording window is rarely as tall as asked (1920×1080 often comes back 836 px tall), and compose scales the take up. |
 | | Pin the theme (`data-theme="light"` or dark), and keep red for the ripple alone. | A system-theme page records differently per machine; a red highlight reads as a click. |
 | | Same page every load: no `localStorage`, no network, no clock, no randomness. One self-contained file. | A scene must start from the state its `url` names, on any take. |

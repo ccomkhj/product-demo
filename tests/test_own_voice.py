@@ -366,6 +366,7 @@ def test_status_lists_voices_and_picks_one_for_the_language(registry, capsys):
             {"name": "lost", "language": "English", "ready": False},
         ],
         "photo": False,
+        "look": False,
         "defaults": data["defaults"],
     }
 

@@ -1,0 +1,66 @@
+{
+  "skin": "#d9a47f",
+  "ears": {
+    "size": 1.0,
+    "out": 0.5
+  },
+  "face": {
+    "width": 1.0,
+    "length": 1.0,
+    "jaw": 1.0,
+    "cheeks": 1.0,
+    "chin": 1.0
+  },
+  "nose": {
+    "width": 1.0,
+    "length": 1.0,
+    "out": 1.0
+  },
+  "eyes": {
+    "color": "#5b3a24",
+    "size": 1.0,
+    "open": 0.85,
+    "apart": 0.158,
+    "tilt": 0.03,
+    "y": 0.03
+  },
+  "brows": {
+    "color": "#3a2a20",
+    "thick": 1.0,
+    "length": 1.0,
+    "tilt": 0.0,
+    "arch": 0.015,
+    "y": 0.115
+  },
+  "mouth": {
+    "color": "#c4736a",
+    "width": 1.0,
+    "y": -0.262
+  },
+  "hair": {
+    "top": "fringe",
+    "color": "#3b2a20",
+    "length": 0.0,
+    "volume": 1.0,
+    "sides": 1.0,
+    "front": 0.8,
+    "part": 0.0
+  },
+  "beard": {
+    "style": "none",
+    "color": "#3b2a20"
+  },
+  "glasses": {
+    "shape": "none",
+    "color": "#1d1d20"
+  },
+  "body": {
+    "shoulders": 1.0,
+    "neck": 1.0
+  },
+  "top": {
+    "kind": "tee",
+    "color": "#3f5b7c",
+    "sleeves": "long"
+  }
+}

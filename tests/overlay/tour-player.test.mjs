@@ -14,12 +14,12 @@ function silence(seconds, rate = 8000) {
 
 // Two scenes of a second each and one aside, on a page that only shows its hash.
 const TOUR = {
-  title: "Fixture",
+  title: "Fixture", fps: 30, voice: "0".repeat(12) + "z".repeat(12),
   scenes: [
     { id: "one", title: "One", start: 0, end: 1, state: "a", cues: [{ start: 0, text: "First." }],
-      moves: [{ t: 0.4, state: "b" }, { t: 0.7, part: "box" }] },
+      moves: [{ t: 0.4, aim: 0, state: "b", target: "Step b" }, { t: 0.7, aim: 0.2, part: "box", target: "the box" }] },
     { id: "two", title: "Two", start: 1.2, end: 2.2, state: "b", cues: [{ start: 1.2, text: "Second." }],
-      moves: [{ t: 1.8, state: "c" }],
+      moves: [{ t: 1.8, aim: 1.7, state: "c" }],
       ask: { t: 1.7, question: "Which one?", answer: ["box"], miss: "Not that one." } },
   ],
   asides: {
@@ -30,21 +30,23 @@ const TOUR = {
 const pageOf = (tour) => `<!doctype html><html><head><style>${asset("tour-player.css")}</style></head>
   <body data-states="a b c" style="margin:0"><button data-part="box">Box</button><button data-part="ball">Ball</button>
   <button data-go="c">Step c</button>
-  <script>window.heard = []; for (const t of ["tour:part", "tour:speaking"]) document.addEventListener(t, (e) => heard.push([t, e.detail]));
+  <script>window.aims = []; window.voices = [];
+    document.addEventListener("tour:aim", (e) => aims.push(e.detail)); document.addEventListener("tour:voice", (e) => voices.push(e.detail));
+    window.heard = []; for (const t of ["tour:part", "tour:speaking"]) document.addEventListener(t, (e) => heard.push([t, e.detail]));
     document.querySelector("[data-go]").onclick = () => { location.hash = "c"; };</script>
   <script type="application/json" id="tour-data">${JSON.stringify(tour)}</script>
   <script type="text/plain" id="tour-audio">${silence(3.4)}</script><script>${asset("tour-player.js")}</script></body></html>`;
 
 // A question on the very first words, which also name a part.
-const EARLY = { ...TOUR, scenes: [{ ...TOUR.scenes[0], moves: [{ t: 0, part: "box" }], ask: { t: 0, question: "Which one?", answer: ["box"], miss: "No." } }, TOUR.scenes[1]] };
+const EARLY = { ...TOUR, scenes: [{ ...TOUR.scenes[0], moves: [{ t: 0, aim: 0, part: "box" }], ask: { t: 0, question: "Which one?", answer: ["box"], miss: "No." } }, TOUR.scenes[1]] };
 
 // The same player on each shipped skeleton: what a tour needs of a page must not hold for one figure only.
 // The second scene is long, so a slow machine still clicks before the tour is over.
 const SHIPPED = {
-  title: "Shipped",
+  title: "Shipped", fps: 30, voice: "",
   scenes: [
-    { id: "one", title: "One", start: 0, end: 1, state: "step=0", cues: [{ start: 0, text: "First." }], moves: [{ t: 0.3, state: "step=1" }] },
-    { id: "two", title: "Two", start: 1.2, end: 5.2, state: "step=1", cues: [{ start: 1.2, text: "Second." }], moves: [{ t: 1.9, state: "step=2" }],
+    { id: "one", title: "One", start: 0, end: 1, state: "step=0", cues: [{ start: 0, text: "First." }], moves: [{ t: 0.3, aim: 0, state: "step=1" }] },
+    { id: "two", title: "Two", start: 1.2, end: 5.2, state: "step=1", cues: [{ start: 1.2, text: "Second." }], moves: [{ t: 1.9, aim: 1.8, state: "step=2" }],
       ask: { t: 1.8, question: "Which one?", answer: ["store"], miss: "Not that one." } },
   ],
   asides: { store: { start: 5.4, end: 6, state: "part=store", cues: [{ start: 5.4, text: "About the store." }] } },
@@ -82,6 +84,18 @@ describe("tour player", { skip: !chromePath && "Chrome not found" }, () => {
 
     const heard = await tab.eval("heard");
     assert.deepEqual(heard.slice(0, 2), [["tour:speaking", true], ["tour:part", "box"]]);
+  });
+
+  test("tells the page how loud the voice is and what it is about to name", async () => {
+    await press("Play the tour");
+    await until('mode === "ask"');
+
+    const voices = await tab.eval("voices");
+    assert.equal(Math.min(...voices), 0);
+    assert.equal(Math.max(...voices), 1);
+    const aims = (await tab.eval("aims")).filter(Boolean);
+    assert.deepEqual(aims.map((m) => m.part ?? m.state), ["b", "box"]); // not yet what the question asks for
+    assert.equal(aims[1].target, "the box");
   });
 
   test("a question stops the voice until the right part is clicked", async () => {

@@ -60,8 +60,26 @@ def test_the_page_moves_when_the_voice_reaches_the_phrase():
     point, click = plan(spec(), SECONDS)["scenes"][0]["moves"]
 
     # "Look here." is 10 of the 22 spoken characters, "Now " 4 more.
-    assert point == {"t": pytest.approx(4 * 5 / 22, abs=0.001), "part": "box"}
-    assert click == {"t": pytest.approx(4 * 14 / 22, abs=0.001), "state": "step=1"}
+    assert (point["t"], point["part"]) == (pytest.approx(4 * 5 / 22, abs=0.001), "box")
+    assert (click["t"], click["state"]) == (pytest.approx(4 * 14 / 22, abs=0.001), "step=1")
+
+
+def test_the_character_aims_ahead_of_the_word_and_knows_the_words_for_it():
+    point, click = plan(spec(), SECONDS)["scenes"][0]["moves"]
+
+    assert point["aim"] == pytest.approx(point["t"] - tour.LEAD_S, abs=0.001)
+    assert (point["target"], click["target"]) == ("the box", "the box")
+
+
+def test_the_character_does_not_give_an_answer_away():
+    asked = spec()
+    asked["scenes"][1]["actions"] = [
+        {"type": "point", "target": "the box", "at": "Only this", "part": "box"}
+    ]
+
+    scene = plan(asked, SECONDS)["scenes"][1]
+
+    assert scene["moves"][0]["aim"] == scene["ask"]["t"]
 
 
 def test_a_question_waits_right_before_its_phrase():
@@ -194,6 +212,8 @@ def test_the_tour_is_the_page_plus_everything_it_needs(demo, capsys):
     html = (demo / "two-scenes-tour.html").read_text()
     assert html.startswith(PAGE[: PAGE.index("</head>")])
     data = json.loads(re.search(r'id="tour-data">(.*?)</script>', html)[1])
+    voice = data.pop("voice")
+    assert data.pop("fps") * (7 + 3 * GAP_S) == pytest.approx(len(voice), abs=1)
     assert data == json.loads(json.dumps(plan(spec(), SECONDS)))
     assert re.search(r'id="tour-audio">[A-Za-z0-9+/=]{100,}</script>', html)
     assert (demo / "page" / "index.html").read_text() == PAGE

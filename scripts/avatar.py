@@ -28,6 +28,8 @@ X264 = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv
 # lit and anything RANGE_DB below it is dark, so quiet and loud voices pulse alike.
 RANGE_DB = 30.0
 ATTACK, RELEASE = 0.6, 0.2  # per-frame smoothing toward a louder / quieter level
+BREATH = 0.06  # quieter than this share of the voice's loud end is breath and room, not speech
+DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
 STEP = 0.05  # opacity is sent in steps of this size, and only when it changes
 
 
@@ -189,21 +191,35 @@ def avatar_burn_cmd(video, bubble, halo, commands_name, geo, fps, out):
 # --- voice levels (pure) -----------------------------------------------------------------
 
 
+def _loudness(samples, rate, fps):
+    """Each video frame's RMS, from 0 to 1."""
+    window = max(1, round(rate / fps))
+    chunks = (samples[at : at + window] for at in range(0, len(samples), window))
+    return [math.sqrt(sum(v * v for v in chunk) / len(chunk)) / 32768 for chunk in chunks]
+
+
+def mouth_levels(samples, rate, fps):
+    """How far a mouth is open on each video frame, a base-36 digit each (0 shut, z wide open).
+
+    Not ``voice_levels``: a halo may linger in a pause, but lips that move without a sound are seen.
+    """
+    loudness = _loudness(samples, rate, fps)
+    loud = sorted(loudness)[int(len(loudness) * 0.95)] if loudness else 0
+    if not loud:
+        return "0" * len(loudness)
+    shares = (0 if v < loud * BREATH else min(1, (v / loud) ** 0.7) for v in loudness)
+    return "".join(DIGITS[round(share * 35)] for share in shares)
+
+
 def voice_levels(samples, rate, fps):
     """The voice's loudness for each video frame, smoothed, from 0 (silent) to 1 (loud).
 
     ``samples`` are mono 16-bit PCM values at ``rate`` Hz; one level per 1/``fps`` s.
     """
-    window = max(1, round(rate / fps))
-    frames = math.ceil(len(samples) / window)
-    if not frames:
+    decibels = [20 * math.log10(max(rms, 1e-6)) for rms in _loudness(samples, rate, fps)]
+    if not decibels:
         return []
-    decibels = []
-    for index in range(frames):
-        chunk = samples[index * window : (index + 1) * window]
-        rms = math.sqrt(sum(value * value for value in chunk) / len(chunk)) / 32768
-        decibels.append(20 * math.log10(max(rms, 1e-6)))
-    loud = sorted(decibels)[min(frames - 1, int(frames * 0.95))]
+    loud = sorted(decibels)[int(len(decibels) * 0.95)]
     levels, level = [], 0.0
     for db in decibels:
         target = min(1.0, max(0.0, (db - (loud - RANGE_DB)) / RANGE_DB))

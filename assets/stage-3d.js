@@ -316,9 +316,16 @@
         h -= taken;
         dy = taken / 2;
       }
+      const person = document.querySelector(".presenter")?.getBoundingClientRect(); // character.js
+      let back = 1; // a scene keeps its place beside the words, with the character or without
+      if (person?.width && person.top < r.bottom) {
+        const taken = r.right - person.left;
+        back = w / (w - taken);
+        dx += taken / 2;
+      }
       camera.aspect = r.width / r.height;
       camera.setViewOffset(r.width, r.height, dx, dy, r.width, r.height);
-      view = { w: r.width, h: r.height, far: Math.max(1, (NARROWEST * h) / w) * (r.height / h) };
+      view = { w: r.width, h: r.height, far: Math.max(1, (NARROWEST * h) / w) * (r.height / h) * back };
     }
 
     const swayAt = (now) => (drifting === null ? 0 : Math.sin((now - drifting) / 2600) * 0.06);

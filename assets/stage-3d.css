@@ -25,14 +25,24 @@
   box-shadow: 0 0 0 1px rgb(0 0 0 / .08), 0 .15rem .5rem rgb(0 0 0 / .1);
 }
 .pin.dim { opacity: .8; }
-.pin.spoken span { background: var(--hue, var(--accent)); color: #fff; }
+.pin.spoken span, .pin.aimed span { background: var(--hue, var(--accent)); color: #fff; }
+.pin.aimed { opacity: 1; animation: pin-in .3s .65s backwards, aimed 1.1s ease-out; } /* without its first animation the pin would come in again afterwards */
+@keyframes aimed { from { box-shadow: 0 0 0 0 var(--hue, var(--accent)); } to { box-shadow: 0 0 0 1.6rem transparent; } }
+/* The person who presents the figure (character.js) stands at the right, on the frame's lower edge. The canvas is
+   twice as wide as the box: the box is the body, which nothing may be under, and the rest is where the arm reaches. */
+body:has(.presenter) { --person: 17vw; }
+.presenter { position: absolute; right: 0; bottom: 0; width: var(--person); height: 57vh; pointer-events: none; z-index: 5; }
+.presenter canvas { position: absolute; right: 0; bottom: 0; width: 200%; height: 100%; }
 .pin:focus-visible, .reset-view:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .reset-view {
-  position: absolute; z-index: 9999; right: 1.2rem; bottom: 1.2rem; font: inherit; font-weight: 600; cursor: pointer; color: var(--text);
+  position: absolute; z-index: 9999; right: calc(var(--person, 0px) + 1.2rem); bottom: 1.2rem; font: inherit; font-weight: 600; cursor: pointer; color: var(--text);
   background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: .3em 1em; min-height: 2rem;
 }
 @media (max-aspect-ratio: 1/1) { /* a phone: the scene above, the words below it */
   .stage3d { bottom: 56vh; }
+  body:has(.presenter) { --person: 12vh; } /* small, in the subtitle band: beside the figure it would leave no room */
+  .presenter { height: 22vh; }
+  .reset-view { right: 1.2rem; }
   .pin { width: 26px; height: 26px; }
   .pin span { font-size: .78rem; left: calc(100% + .3rem); }
   .pin.dim span { display: none; } /* no room for names the view is not about */

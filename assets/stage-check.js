@@ -91,13 +91,16 @@
     await sleep(WATCH_MS);
     if (frames > 1) add("settles", `a script still draws ${SETTLE_MS} ms after the state change`);
 
-    const names = new Map(), labels = [];
+    const names = new Map(), labels = [], targets = [];
+    const presenter = document.querySelector(".presenter")?.getBoundingClientRect();
     for (const el of document.querySelectorAll(CLICKABLE)) {
       if (inOverlay(el) || !visible(el)) continue;
       const name = nameOf(el);
       if (!name) add("named-targets", `a clickable <${el.tagName.toLowerCase()}> has no name`);
       else names.set(name, (names.get(name) ?? 0) + 1);
       const r = el.getBoundingClientRect();
+      targets.push({ el, box: r });
+      if (presenter?.width && [r, ...labelsOf(el)].some((box) => collide(presenter, box))) add("presenter", `${describe(el)} is under the 3D character`);
       if (Math.min(r.width, r.height) < MIN_TARGET_PX) {
         add("target-size", `${describe(el)} is ${Math.round(r.width)}x${Math.round(r.height)} px, under ${MIN_TARGET_PX}`);
       }
@@ -110,6 +113,10 @@
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       if (!hit) add("reachable", `${describe(el)} has its centre outside the window`);
       else if (!el.contains(hit)) add("reachable", `${describe(el)} ${hit.contains(el) ? "is cut off, hollow or takes no clicks at its centre" : `is covered by ${describe(hit)}`}`);
+    }
+    for (const { el, box } of labels) {
+      const over = targets.find((t) => t.el !== el && collide(t.box, box));
+      if (over) add("readable", `${describe(over.el)} covers the name on ${describe(el)}`);
     }
     for (const [name, n] of names) if (n > 1) add("named-targets", `${n} clickable elements are named "${name.slice(0, 50)}"`);
   }

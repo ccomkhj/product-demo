@@ -104,6 +104,13 @@ def presenter_row(state):
     return Row(READY, "Presenter photo", f"on, {avatar.get('corner', 'corner chosen per demo')}")
 
 
+def character_row(state):
+    if not state["defaults"].get("character", True):
+        return Row(READY, "3D character", "off")
+    now = "on, with its own look" if state["look"] else "on, a neutral person"
+    return Row(READY, "3D character", now)
+
+
 def settings_rows(state):
     defaults = state["defaults"]
     viewport = defaults.get("viewport", DEFAULT_VIEWPORT)
@@ -113,6 +120,7 @@ def settings_rows(state):
         voice_row(state),
         *recording_rows(state),
         presenter_row(state),
+        character_row(state),
         Row(READY, "Subtitles", subtitles),
         Row(
             READY,
