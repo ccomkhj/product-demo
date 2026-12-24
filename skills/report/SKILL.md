@@ -114,7 +114,7 @@ the user what is still unclear.
 Continue with `${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md` from its step 2, with this spec as
 the draft: show the scenes, the narration and the cold read's result, and
 get the script approval.
-Then its steps 3 to 7, with the take in one call (`references/mcp-recipes.md`, "A stage page is recorded in one call"). The script approval covers how the video says it; what it
+Then its steps 3 to 7, with the take in one call (`references/mcp-recipes.md`, "A stage page is recorded in one call"). A page the 3D character presents has no take: step 6 films it. The script approval covers how the video says it; what it
 argues was approved in step 1, so a claim that changes here goes back there.
 
 ## 7. Tour
@@ -131,4 +131,4 @@ changes. Open it in the browser, press play, click one part and answer the `ask`
 the tour to open in a meeting or explore alone (ADR-0017).
 
 When the user asks to change the page after a take, fix the page, rerun steps 3 and 5, and
-record again: a new page state is new visuals, so a compose-only re-run does not apply.
+record again (or compose again, when the character presents it): a new page state is new visuals, so a compose-only re-run does not apply.

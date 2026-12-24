@@ -107,7 +107,7 @@ there once. Uploading a file needs a Loom Business plan or higher.
 /product-demo:setup change my voice
 ```
 
-Shows your tools and settings in one table, asks about voice, presenter photo, subtitles and
+Shows your tools and settings in one table, asks about voice, presenter (photo and 3D character), subtitles and
 video format, and lets you hear a voice before you keep it. The answers become the defaults for
 later `/product-demo:run` runs. `/product-demo:run --configure` opens the same setup. The defaults stay in the
 per-user `~/.config/product-demo/config.json` (under `$XDG_CONFIG_HOME` when set), so they survive plugin updates.
@@ -186,6 +186,19 @@ default `0.2`). To reuse one photo in every demo, save it once with
 `uv run python scripts/own_voice.py --photo me.png` and write `"avatar": { "profile": "own_photo" }`.
 See [`references/demo-spec.md`](../references/demo-spec.md).
 
+## 3D character
+
+A 3D report is presented by a 3D person instead of the bubble. They talk with the voice, look at the viewer and
+point at each part as it is named, in the video and in the tour. 2D reports and app demos keep the bubble.
+
+- **Make them look like you.** `/product-demo:setup turn my photos into a 3D character`. One photo from the front is
+  enough; photos from the side and at an angle come closer. The result is a cartoon that resembles you. Claude reads
+  the photos to describe you; the plugin saves only the description, on your computer.
+- **Switch them off** in `/product-demo:setup` or with `/product-demo:run --configure`.
+- Without photos you get a neutral person.
+
+Such a page is not recorded. Compose draws the video frame by frame, so the lips are on the voice.
+
 ## How it works
 
 - **Narration first.** The voice is generated before recording, so each scene's length is
@@ -219,6 +232,11 @@ are burned in with `rsvg-convert` (`brew install librsvg`).
 | `assets/stage.js`, `stage.css` | What every stage page shares: states, steps, panels, type |
 | `assets/stage-2d.html`, `stage-3d.html` | The two skeletons a stage page starts from |
 | `assets/stage-3d.js`, `stage-3d.css` | The 3D figure: parts, pins and camera moves |
+| `assets/character.js` | The 3D character: builds the person from their look, moves lips, eyes and arms |
+| `scripts/character.py` | The character's look: its fields, a preview beside photos, saving it |
+| `references/character.md` | How to read a look from photos |
+| `scripts/film.py`, `film.mjs`, `assets/film.js` | Draws a page with the character frame by frame, for `compose.py` |
+| `scripts/picture.mjs` | Pictures one page, for the look's preview |
 | `assets/three.min.js` | The subset of three.js it draws with, rebuilt by `tools/bundle-three.sh` |
 | `scripts/stage_page.py` | Folds a page source, its pictures and shared code into one file |
 | `scripts/check_page.mjs` | Checks a stage page and pictures each state, in a headless Chrome (`headless.mjs`) |
