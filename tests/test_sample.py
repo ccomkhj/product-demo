@@ -19,8 +19,11 @@ SAMPLE = Path(__file__).resolve().parent.parent / "docs" / "sample"
 def test_sample_spec_validates_with_three_scenes():
     spec = load_spec(SAMPLE / "demo.json")
 
-    assert [scene["id"] for scene in spec["scenes"]] == ["home", "overview", "president"]
-    assert all(scene["url"].startswith("https://www.korea.net") for scene in spec["scenes"])
+    assert [scene["id"] for scene in spec["scenes"]] == ["home", "skills", "skill"]
+    assert all(
+        scene["url"].startswith("https://github.com/ccomkhj/product-demo")
+        for scene in spec["scenes"]
+    )
 
 
 def test_sample_avatar_resolves_to_the_photo_in_assets():
@@ -42,14 +45,14 @@ def test_sample_video_runs_as_long_as_its_subtitles():
                 "-show_streams",
                 "-of",
                 "json",
-                str(SAMPLE / "korea-tour.mp4"),
+                str(SAMPLE / "repo-tour.mp4"),
             ],
             capture_output=True,
             text=True,
             check=True,
         ).stdout
     )
-    last_cue = (SAMPLE / "korea-tour.srt").read_text().strip().split("\n\n")[-1]
+    last_cue = (SAMPLE / "repo-tour.srt").read_text().strip().split("\n\n")[-1]
     end = last_cue.splitlines()[1].split(" --> ")[1]
     hours, minutes, rest = end.split(":")
     end_s = int(hours) * 3600 + int(minutes) * 60 + float(rest.replace(",", "."))

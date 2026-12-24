@@ -1,0 +1,39 @@
+1
+00:00:00,000 --> 00:00:02,298
+Every release needs a demo video.
+
+2
+00:00:02,298 --> 00:00:06,407
+Somebody records it, usually late, usually in eleven takes.
+
+3
+00:00:06,407 --> 00:00:08,635
+This repository does it instead.
+
+4
+00:00:08,635 --> 00:00:11,421
+Open the skills folder, and look inside.
+
+5
+00:00:11,433 --> 00:00:13,643
+There is no video editor in here.
+
+6
+00:00:13,643 --> 00:00:16,858
+There are five skills, written in plain English.
+
+7
+00:00:16,858 --> 00:00:20,667
+The main one is called run, and it is a single text file.
+
+8
+00:00:20,667 --> 00:00:23,961
+Claude reads it, writes a script, and waits for your yes.
+
+9
+00:00:23,961 --> 00:00:28,815
+Then it clicks through your product in a real browser, while your voice explains it.
+
+10
+00:00:28,815 --> 00:00:30,896
+You get the video, and your evening.
