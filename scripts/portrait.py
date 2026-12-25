@@ -31,6 +31,7 @@ green: that is where the head is cut off, whatever the hair or the beard.
 import argparse
 import base64
 import json
+import os
 import platform
 import sys
 import tempfile
@@ -99,6 +100,8 @@ class Painter:
 
             self.model = Flux2KleinEdit(model_path=folder)
         else:
+            # Loading it reports to Google Analytics otherwise, and the user was told nothing goes out.
+            os.environ["OPENVINO_TELEMETRY_OPTOUT"] = "1"
             import openvino
             import openvino_genai
 
