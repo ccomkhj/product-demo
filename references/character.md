@@ -57,6 +57,10 @@ Other what is wrong with all of them. Let them choose; you can't see it as well 
 | Nearly, but the hair, the eyes, … | That trait earlier and more exactly, and `--seed 20` for other drawings |
 | Too young, too thin, too pale | Say the opposite as a trait: "a man of 50", "full cheeks", "dark brown skin" |
 | Too serious, not cute enough | "a cute, cheerful young man", "soft round eyes"; the shape of the face stays |
+| Funnier, more of a cartoon | `--funny 0.6`: a bigger grin, bigger eyes and ears, a smaller nose. 1 is the most |
+| My jaw is more angular | `--angular 1`: straight sides, clear corners, a flat chin. 0.5 for half of it |
+| Tidier hair | "short, smooth hair, neatly combed" in `--traits`, without "tousled" or "choppy" |
+| The head is too large | Nothing here: `body.head` in step 3 |
 
 Two rounds are normal. After three, offer the realistic head.
 
@@ -160,6 +164,7 @@ showed what matters:
    that is a little wide becomes a chubby one.
 3. **Look at the drawing again.** The model rounds a jaw off whatever the words say. Find its line in the drawing and bend it back.
    Look for one unbroken line: ray by ray, a cheek's shadow passes for a jaw. And see that the cut at the neck leaves that line.
+   The more of a cartoon it is, the less of that: a real jaw on a funny face is a block.
 4. **Bones are shadows.** One tone of shadow gave cheekbones; lines gave wrinkles, and pastel with blush gave nothing.
 5. **Name the traits in the prompt**, and the age. Without them the skin came out pale and the open smile closed.
 6. **Take the room away first**, or it is drawn as well.

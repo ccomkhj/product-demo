@@ -31,11 +31,15 @@ MORE_FEATURES = 0.8  # and eyes, brows, nose and mouth
 LARGER_EYES = 0.12  # friendlier, and still theirs
 NOSE = [1, 2, 4, 98, 327, 168, 6]
 PARTS = (RIGHT_EYE, LEFT_EYE, RIGHT_BROW, LEFT_BROW, LIPS, NOSE)
-FOREHEAD, CHIN, NOSE_TIP, MOUTH = 10, 152, 1, (13, 14)
+FOREHEAD, CHIN, NOSE_TIP, MOUTH, EARS = 10, 152, 1, (13, 14), (234, 454)
 POINTS = 468  # without the irises
 ANGLES = np.radians(np.arange(180, 361, 4))  # from ear to ear below the nose
 WAYS = np.stack([np.cos(ANGLES), -np.sin(ANGLES)], 1)
 CORRECTIONS = 2
+FUNNY_EYES, FUNNY_MOUTH, FUNNY_EARS, FUNNY_NOSE = 0.4, 0.38, 0.4, -0.25  # how much larger
+FUNNY_LOOSE = 0.75  # how much less a funny drawing is corrected: a real jaw on it is a block
+CORNER, FLAT_CHIN = (0.925, 0.38), 0.3  # in half widths, and from the mouth down to the chin
+SHORTER = 0.065  # of the face: a flat chin looks longer than a round one that ends as low
 JUMP = 0.3  # what a step to a nearer or further place costs the line of a jaw, in darkness
 
 
@@ -155,6 +159,28 @@ def exaggerated(photo, detector):
     return bent, Likeness(detector.look(bent)[0], wanted, bare)
 
 
+def funnier(photo, likeness, amount, detector):
+    """Funny has to be in the picture: asked for in words, the model hardly changes a face."""
+    points, size = likeness.points, face_height(likeness.points)
+    grid = np.linspace(0, SIZE, 25)[1:-1]
+    places = np.vstack([np.stack(np.meshgrid(grid, grid), -1).reshape(-1, 2), likeness.jaw])
+    moves = np.zeros_like(places)
+    for at, larger, reach in (
+        (points[RIGHT_EYE].mean(0), FUNNY_EYES, (0.17, 0.17)),
+        (points[LEFT_EYE].mean(0), FUNNY_EYES, (0.17, 0.17)),
+        (points[list(MOUTH)].mean(0), FUNNY_MOUTH, (0.27, 0.16)),
+        (points[NOSE_TIP], FUNNY_NOSE, (0.14, 0.18)),
+        (points[EARS[0]], FUNNY_EARS, (0.16, 0.24)),
+        (points[EARS[1]], FUNNY_EARS, (0.16, 0.24)),
+    ):
+        off = places - at
+        near = np.exp(-((off / (np.array(reach) * size)) ** 2).sum(-1))
+        moves += amount * larger * off * near[:, None]
+    bent = _bent(photo, places, moves)
+    jaw = likeness.jaw + moves[-len(likeness.jaw) :]
+    return bent, Likeness(detector.look(bent)[0], jaw, likeness.bare)
+
+
 def _drawn_jaw(drawing, points, skin):
     """The line a drawing has for a jaw: the darkest one without a jump, near where it is expected.
 
@@ -189,15 +215,16 @@ def _drawn_jaw(drawing, points, skin):
     return line, (darkest > 35) & (np.mean(skinny) > 0.7)
 
 
-def _evenly(line):
+def _evenly(line, count=None):
     """As many places at equal steps, so that two lines are compared corner by corner."""
     steps = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
-    at = np.linspace(0, steps[-1], len(line))
+    at = np.linspace(0, steps[-1], count or len(line))
     return np.stack([np.interp(at, steps, line[:, k]) for k in (0, 1)], 1)
 
 
-def corrected(drawing, likeness, detector):
+def corrected(drawing, likeness, detector, funny=0):
     """The drawing with its jaw and features where they belong; the model only comes close."""
+    share = 1 - (FUNNY_LOOSE * funny) ** (1 / CORRECTIONS)
     side = drawing.shape[0]
     drawing = cv2.resize(drawing, (SIZE, SIZE), interpolation=cv2.INTER_CUBIC)
     wanted = np.array([likeness.points[part].mean(0) for part in PARTS])
@@ -216,5 +243,25 @@ def corrected(drawing, likeness, detector):
         places = [_evenly(_along(jaw))[right], *(points[part] for part in PARTS)]
         shifts = [np.repeat(move[None], len(part), 0)
                   for move, part in zip(placed(wanted) - drawn, PARTS)]  # fmt: skip
-        drawing = _bent(drawing, np.vstack(places), np.vstack([moves[right], *shifts]))
+        drawing = _bent(drawing, np.vstack(places), share * np.vstack([moves[right], *shifts]))
+    return cv2.resize(drawing, (side, side), interpolation=cv2.INTER_AREA)
+
+
+def angular(drawing, likeness, amount, detector):
+    """A wider jaw is only a larger one; it looks angular when its sides and chin are straight."""
+    side = drawing.shape[0]
+    drawing = cv2.resize(drawing, (SIZE, SIZE), interpolation=cv2.INTER_CUBIC)
+    points, _ = detector.look(drawing)
+    jaw, found = _drawn_jaw(drawing, points, skin_of(drawing, points))
+    right, jaw = found & likeness.bare, _evenly(_along(jaw))
+    (middle, ear), half = jaw[[0, -1]].mean(0), (jaw[-1][0] - jaw[0][0]) / 2
+    mouth = points[list(MOUTH)].mean(0)[1]
+    chin = jaw[:, 1].max() - SHORTER * face_height(points)
+    sides = [(1, ear), (CORNER[0], mouth + CORNER[1] * (chin - mouth)), (FLAT_CHIN, chin)]
+    corners = [(middle - half * x, y) for x, y in sides]
+    corners += [(middle + half * x, y) for x, y in reversed(sides)]
+    straight = _evenly(np.array(corners), len(jaw))
+    keep = np.vstack([points[part] for part in PARTS] + [points[[*EARS, FOREHEAD]]])
+    moves = amount * (_evenly(_along(straight)) - jaw)[right]
+    drawing = _bent(drawing, np.vstack([jaw[right], keep]), np.vstack([moves, np.zeros_like(keep)]))
     return cv2.resize(drawing, (side, side), interpolation=cv2.INTER_AREA)

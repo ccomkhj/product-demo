@@ -26,6 +26,11 @@ the likeness needs it most. `portrait.py` draws it again.
 **Shadow draws the bones.** The prompt asks for one tone of shadow under the cheekbones, along the jaw and beside the nose. Asked for
 lines, the model drew wrinkles.
 
+**Funnier and more angular are settings, not words** (`--funny`, `--angular`, both 0 to 1 and off by default). Asked for a funny
+drawing, the model hardly changed the face, so `--funny` bends the photo first: a bigger grin, bigger eyes and ears, a smaller nose.
+Then the drawing is corrected less. `--angular` bends the finished drawing's jaw to straight sides and a flat chin, because making the
+jaw wider only made it larger. A flat chin looks longer than a round one, so it ends a little higher.
+
 | | Exaggerate, then correct | Only a better prompt | Only a stronger bend | Train the model on the user |
 |---|---|---|---|---|
 | Jaw | The user's | Still tapers | Rounded off again | Probably the user's |

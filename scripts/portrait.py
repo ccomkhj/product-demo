@@ -13,7 +13,7 @@
 
 Usage:
     uv run --script scripts/portrait.py draw PHOTO [MORE...] [--traits TEXT] [--wears TEXT]
-        [--versions N] [--seed N] [--out FOLDER]
+        [--funny 0-1] [--angular 0-1] [--versions N] [--seed N] [--out FOLDER]
     uv run --script scripts/portrait.py animate DRAWING [--seed N] [--out LOOK.json]
 
 character.py runs this; it is a separate script so that character.py stays stdlib only. The drawing
@@ -42,7 +42,17 @@ import numpy as np
 
 from character import HEAD_FILE, HEAD_VERSION, merged
 from face_fit import Detector, FitError, cut, read_photo
-from likeness import CHIN, FOREHEAD, corrected, exaggerated, face_height, patch_of, skin_of
+from likeness import (
+    CHIN,
+    FOREHEAD,
+    angular,
+    corrected,
+    exaggerated,
+    face_height,
+    funnier,
+    patch_of,
+    skin_of,
+)
 
 DRAWN_PX = 512
 PAPER = 245
@@ -57,6 +67,12 @@ PORTRAIT = (
     "age and the exact outline and proportions of the face. Cel shaded with one soft warm shadow "
     "tone that models the face: under the cheekbones, along the jaw corners, beside the nose. Open "
     "friendly smile with teeth, {wears}. Delicate thin brown lines, plain light background."
+)
+FUNNY_PORTRAIT = (
+    "A cute, funny Korean webtoon character drawn from this person, with a big grin: {traits}. "
+    "Keep their age, the exaggerated proportions and the outline of the face. Smooth skin without "
+    "lines, one soft shadow tone, soft blush. Big open smile with teeth, {wears}. Thin brown lines, "
+    "plain light background."
 )
 SAME = (
     "Keep everything else exactly the same: same face, same hair, same position, same lines and "
@@ -134,13 +150,18 @@ def draw(args):
     seen = [
         exaggerated(on_paper(cut(read_photo(p), detector), detector), detector) for p in args.photo
     ]
-    prompt = PORTRAIT.format(traits=args.traits.strip(" ."), wears=args.wears.strip(" ."))
+    if args.funny:
+        seen = [funnier(*one, args.funny, detector) for one in seen]
+    wanted = FUNNY_PORTRAIT if args.funny else PORTRAIT
+    prompt = wanted.format(traits=args.traits.strip(" ."), wears=args.wears.strip(" ."))
     args.out.mkdir(parents=True, exist_ok=True)
     painter, drawings = Painter(), []
     for n in range(args.versions):
         photo, likeness = seen[n % len(seen)]
         drawing = painter.paint(prompt, photo, args.seed + n)
-        drawing = corrected(drawing, likeness, detector)
+        drawing = corrected(drawing, likeness, detector, args.funny)
+        if args.angular:
+            drawing = angular(drawing, likeness, args.angular, detector)
         path = args.out / f"portrait-{n + 1}.png"
         write(path, drawing)
         drawings.append(cv2.putText(drawing.copy(), str(n + 1), (14, 44), 0, 1.4, (90, 90, 90), 3))
@@ -405,6 +426,14 @@ def animate(args):
     print(f"look\t{args.out}")
 
 
+def share(text):
+    """Past 1 the bends tear the face, and below 0 they undo the likeness."""
+    value = float(text)
+    if not 0 <= value <= 1:
+        raise argparse.ArgumentTypeError(f"{text} is not from 0 to 1")
+    return value
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(required=True)
@@ -416,6 +445,12 @@ def main(argv=None):
         help="what makes the face theirs, in a few words each",
     )
     drawing.add_argument("--wears", default="the same clothes", help="'black collared shirt'")
+    drawing.add_argument(
+        "--funny", type=share, default=0, help="larger grin, eyes and ears, 0 to 1; default: 0"
+    )
+    drawing.add_argument(
+        "--angular", type=share, default=0, help="straighter jaw, 0 to 1; default: 0"
+    )
     drawing.add_argument("--versions", type=int, default=4, help="how many to draw; default: 4")
     drawing.add_argument("--seed", type=int, default=2, help="another number, other drawings")
     drawing.add_argument(
