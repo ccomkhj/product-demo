@@ -59,6 +59,8 @@ from tts import SAMPLE_RATE
 from voice_config import saved_photo
 
 SAME_SHAPE = 0.005  # an aspect ratio this close to the viewport's is meant to be the viewport's
+# ffmpeg 9.1 never finishes some mono recordings at 176k and up
+AAC = ["-c:a", "aac", "-b:a", "128k"]
 X264 = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
 
 
@@ -323,10 +325,7 @@ def mux_cmd(video, audio, out):
         "1:a:0",
         "-c:v",
         "copy",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "192k",
+        *AAC,
         "-movflags",
         "+faststart",
         str(out),
@@ -565,7 +564,7 @@ def burned_cue_box(text, width, height, reserve=0):
     lines = textwrap.wrap(
         text, max(10, int(min(width * 0.85, width - 2 * reserve) / (font * 0.55)))
     )
-    w = even(min(width, (max(map(len, lines), default=0) * 0.62 + 2) * font))
+    w = even(min(width - 2 * reserve, (max(map(len, lines), default=0) * 0.62 + 2) * font))
     h = even(min(height, top + font // 2) - bottom)
     return even((width - w) // 2), even(height - bottom - h), w, h
 

@@ -775,6 +775,39 @@ def test_a_camera_clip_can_open_or_close_the_demo(tmp_path, at):
 
 
 @needs_ffmpeg
+@needs_rsvg
+@pytest.mark.parametrize(
+    ("secret", "redact", "at"),
+    [
+        ("between(n,60,112)", (2.0, 3.766), 3.8),  # ends one frame before the clip
+        ("between(n,159,175)", (5.32, 5.9), 5.32),  # starts inside the held frame
+    ],
+)
+def test_a_redacted_secret_never_shows_while_the_user_talks(tmp_path, secret, redact, at):
+    demo = make_demo(
+        tmp_path,
+        {
+            "redact": [{"box": [40, 40, 80, 40], "start": redact[0], "end": redact[1], "style": "solid"}],
+            "camera": [{"file": "camera/c.mp4", "at": at, "corner": "top-right"}],
+        },
+        picture=f"color=c=black:s=320x240:r=30:d={SOURCE_S},"
+        f"drawbox=x=40:y=40:w=80:h=40:color=white:t=fill:enable='{secret}'",
+    )  # fmt: skip
+    add_clip(demo)
+
+    result = run_post(demo / "post.json")
+
+    assert result.returncode == 0, result.stderr
+    frames = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", demo / "smoke-post.mp4", "-vf",
+         "crop=60:20:50:50,scale=1:1:flags=area,format=gray", "-f", "rawvideo", "-"],
+        capture_output=True, check=True,
+    ).stdout  # fmt: skip
+    assert len(frames) == round((SOURCE_S + 2.0) * 30)
+    assert max(frames) < 100
+
+
+@needs_ffmpeg
 def test_a_missing_camera_file_fails_before_any_output(tmp_path):
     demo = make_demo(tmp_path, {"camera": [{"file": "camera/c.mp4", "at": 3.0}]})
 

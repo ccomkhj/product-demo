@@ -25,7 +25,7 @@ Every time is in the **source** video (`<slug>.mp4`), never the output, either:
   is the scene's start. Ids and phrases are in `<slug>.editmap.json`; anchors need it.
 
 A time before 0, past the end of the source, or (for operations after trim) inside a cut
-is an error. Colours are hex, `"#rrggbb"` or `"#rgb"`.
+is an error; only a `camera` clip moves to the cut's edge instead. Colours are hex, `"#rrggbb"` or `"#rgb"`.
 
 ## `source`
 

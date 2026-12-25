@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 import proc
+from compose import AAC
 from edit_plan import FPS
 from narration import Narration
 from subtitles import Cue
@@ -26,8 +27,8 @@ class CameraError(ValueError):
     """Raised when a recording can't be used; the message is shown to the user as it is."""
 
 
-def run(cmd):
-    return proc.run(cmd, error=CameraError)
+def run(cmd, timeout_s=None):
+    return proc.run(cmd, error=CameraError, timeout_s=timeout_s)
 
 
 def measure(path, audio_filter):
@@ -95,8 +96,13 @@ def import_cmd(source, out, gain_db, picture):
         "ffmpeg", "-v", "error", "-y", "-nostdin", "-protocol_whitelist", "file,pipe",
         "-i", str(source), *video, "-map", "0:a:0",
         "-af", f"aresample=async=1:first_pts=0,highpass=f=80,volume={gain_db:.2f}dB,alimiter=limit=0.9:level=0",
-        "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out),
+        "-ar", "48000", *AAC, "-movflags", "+faststart", str(out),
     ]  # fmt: skip
+
+
+def import_limit_s(source):
+    """A stuck ffmpeg must not leave the page on "Saving…"; even a slow computer beats this."""
+    return 120 + source.stat().st_size / 100_000
 
 
 def import_recording(source, out, target_lufs):
@@ -111,7 +117,7 @@ def import_recording(source, out, target_lufs):
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as work:
         ready = Path(work) / out.name
-        run(import_cmd(source, ready, min(gain, 30), picture))
+        run(import_cmd(source, ready, min(gain, 30), picture), import_limit_s(source))
         seconds, _ = probe(ready)
         span = speech_span(ready, seconds)
         ready.replace(out)

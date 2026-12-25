@@ -111,6 +111,26 @@ def test_corrected_words_and_a_new_place_are_saved(opened):
     assert state["clips"][0]["at_s"] == 4.0
 
 
+def test_a_clip_at_the_very_end_does_not_lock_the_studio(opened, monkeypatch):
+    demo, url, server = opened
+    for scenes in (server.studio.edit_map, None):  # placed by scene, and by seconds
+        monkeypatch.setattr(server.studio, "edit_map", scenes)
+        monkeypatch.setattr(server.studio, "seconds", 5.999667)
+
+        place = server.studio._time(5.999667)
+
+        assert (place["offset_s"] if scenes else place - 2.0) == pytest.approx(3.999)
+
+
+def test_finish_works_before_the_first_edit(opened):
+    demo, _, server = opened
+    (demo / "post.json").unlink()
+
+    server.studio._finish()
+
+    assert server.studio.render["state"] == "done"
+
+
 def test_quick_edits_go_into_the_recipe_and_out_again(opened):
     demo, url, _ = opened
 
