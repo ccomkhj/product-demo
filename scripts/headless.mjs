@@ -52,7 +52,7 @@ class Cdp {
   }
 }
 
-export async function launch({ width = 1280, height = 800 } = {}) {
+export async function launch({ width = 1280, height = 800, args = [] } = {}) {
   const profile = mkdtempSync(join(tmpdir(), "product-demo-chrome-"));
   const proc = spawn(
     chromePath,
@@ -66,6 +66,7 @@ export async function launch({ width = 1280, height = 800 } = {}) {
       // CI has no graphics card, and a tour's sound starts from a scripted click.
       "--enable-unsafe-swiftshader",
       "--autoplay-policy=no-user-gesture-required",
+      ...args,
       "about:blank",
     ],
     { stdio: "ignore" },

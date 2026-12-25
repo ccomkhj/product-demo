@@ -21,6 +21,15 @@ def run(cmd, *, error, cwd=None):
     Raises ``error`` (the calling CLI's exception class) when the tool is not on
     PATH or exits non-zero, with the exit code and the end of its stderr.
     """
+    return _run(cmd, error, cwd).stdout
+
+
+def run_logged(cmd, *, error):
+    """ffmpeg's analysis filters report on stderr, which ``run`` keeps for failures only."""
+    return _run(cmd, error).stderr
+
+
+def _run(cmd, error, cwd=None):
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd)
     except FileNotFoundError as exc:
@@ -28,4 +37,4 @@ def run(cmd, *, error, cwd=None):
     if result.returncode != 0:
         tail = "\n".join(result.stderr.strip().splitlines()[-STDERR_LINES:])
         raise error(f"{cmd[0]} failed (exit {result.returncode}): {tail}")
-    return result.stdout
+    return result

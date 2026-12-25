@@ -3,11 +3,13 @@ from pathlib import Path
 
 import pytest
 
+from avatar import Avatar, geometry
 from edit_map import MapAction, from_dict
 from post_draw import card_svg
 from post_plan import (
     Cue,
     RecipeError,
+    Recording,
     build_post_plan,
     card_defaults,
     cards_cmd,
@@ -1316,3 +1318,199 @@ def test_a_zoom_view_over_the_presenter_bubble_warns():
         {"zoom": [zoom(2, 4, box=(0, 360, 640, 360))]}, edit_map=clean, bubble=bubble
     ).warnings == ("zoom[0] overlaps the presenter bubble (bottom-left)",)
     assert overlay_plan({"zoom": [zoom(2, 4)]}, edit_map=clean, bubble=bubble).warnings == ()
+
+
+# --- camera clips ------------------------------------------------------------------------
+
+CLIP = Recording(5.0, True, (Cue(1.0, 2.0, "Hi."), Cue(2.0, 4.5, "Look here.")))
+
+
+def camera_plan(recipe, *recordings, **more):
+    recipe = {
+        **recipe,
+        "camera": [{"file": f"camera/{i}.mp4", **e} for i, e in enumerate(recipe["camera"])],
+    }
+    return build_post_plan(
+        recipe, SOURCE_S, CUES, EDIT_MAP, frame=(1920, 1080), recordings=recordings, **more
+    )
+
+
+def test_a_camera_clip_holds_the_demo_and_moves_everything_after_it():
+    result = camera_plan({"camera": [{"at": 4.0, "from": 0.5, "to": 4.5}]}, CLIP)
+
+    assert result.total_s == SOURCE_S + 4.0
+    assert result.output_s(3.9) == pytest.approx(3.9)
+    assert result.output_s(scene("report")) == pytest.approx(8.0)
+    assert [(c.start_s, c.end_s, c.text) for c in result.cues] == [
+        (0.0, 2.0, "Welcome."),
+        (2.0, 4.0, "This is the intro."),
+        (4.5, 5.5, "Hi."),
+        (5.5, 8.0, "Look here."),
+        (8.0, 11.0, "Open the report."),
+        (11.0, 16.0, "Export it."),
+    ]
+
+
+def test_the_voice_of_a_clip_is_not_sped_up_with_the_demo():
+    result = camera_plan({"speed": 2.0, "camera": [{"at": 4.0}]}, CLIP)
+
+    assert result.total_s == SOURCE_S / 2 + 5.0
+    assert result.time_map.hold_spans == ((2.0, 7.0),)
+
+
+def test_a_cue_across_a_clip_shows_before_and_after_it():
+    result = camera_plan({"camera": [{"at": 5.0}]}, Recording(3.0))
+
+    assert [(c.start_s, c.end_s) for c in result.cues if c.text == "Open the report."] == [
+        (4.0, 5.0),
+        (8.0, 10.0),
+    ]
+
+
+def test_a_cue_split_by_a_clip_leaves_no_flash_of_text():
+    result = camera_plan({"camera": [{"at": 4.2}]}, Recording(3.0))
+
+    assert [(c.start_s, c.end_s) for c in result.cues if c.text == "Open the report."] == [
+        (7.2, 10.0)
+    ]
+
+
+def test_clips_play_in_the_order_of_the_demo_and_together_at_one_moment():
+    result = camera_plan(
+        {"camera": [{"at": 8.0}, {"at": 2.0}, {"at": 8.0}]},
+        Recording(1.0),
+        Recording(2.0),
+        Recording(3.0),
+    )
+
+    assert result.time_map.hold_spans == ((2.0, 4.0), (10.0, 11.0), (11.0, 14.0))
+    assert [clip.file for clip in result.camera] == [f"camera/{i}.mp4" for i in (1, 0, 2)]
+
+
+def test_a_clip_at_the_very_start_holds_the_first_frame_and_keeps_chapters_at_zero():
+    result = camera_plan({"chapters": True, "camera": [{"at": 0}]}, CLIP)
+
+    assert result.time_map.hold_spans == ((0.0, 5.0),)
+    assert result.chapters[0].start_s == 0.0
+    assert result.output_s(1.0) == 6.0
+
+
+def test_a_clip_inside_a_cut_is_kept_at_the_cuts_edge():
+    result = camera_plan(
+        {"trim": {"cuts": [{"from": 3.0, "to": 6.0}]}, "camera": [{"at": 4.0}]}, CLIP
+    )
+
+    assert result.time_map.hold_spans == ((3.0, 8.0),)
+    assert any("inside a cut" in warning for warning in result.warnings)
+
+
+@pytest.mark.parametrize("speed", [1.0, 1.25])
+@pytest.mark.parametrize(
+    ("window", "hidden"),
+    [
+        ({"start": 1.0, "end": 4.0}, True),  # ends with the held frame
+        ({"start": 1.0, "end": 3.975}, True),  # ends inside the held frame
+        ({"start": 1.0, "end": 9.0}, True),
+        ({"start": 0.5, "end": 3.0}, False),
+    ],
+)
+def test_what_is_redacted_on_the_held_frame_stays_hidden_while_the_user_talks(
+    window, hidden, speed
+):
+    result = camera_plan(
+        {"speed": speed, "redact": [{"box": [0, 0, 100, 100], **window}], "camera": [{"at": 4.0}]},
+        CLIP,
+    )
+    [(hold_start, hold_end)] = result.time_map.hold_spans
+    [redaction] = step_of(result, "redact").params["redactions"]
+
+    assert redaction.start_s < hold_start
+    assert (redaction.end_s >= hold_end - 1e-6) is hidden
+
+
+def test_a_redaction_that_starts_with_the_clip_covers_a_resampled_held_frame():
+    result = camera_plan(
+        {
+            "speed": 1.25,
+            "redact": [{"box": [0, 0, 100, 100], "start": 4.0}],
+            "camera": [{"at": 4.0}],
+        },
+        CLIP,
+    )
+    [redaction] = step_of(result, "redact").params["redactions"]
+
+    assert redaction.start_s < result.time_map.hold_spans[0][0]
+
+
+def test_the_camera_takes_the_place_of_the_presenters_photo():
+    result = camera_plan({"camera": [{"at": 4.0}]}, CLIP, bubble=("bottom-right", 0.2))
+    photo = geometry(Avatar(None, "bottom-right", 0.2), 1920, 1080)
+    face = result.camera[0].geometry
+
+    assert face.face >= photo.canvas
+    assert face.x + face.canvas / 2 == photo.x + photo.canvas / 2
+    assert face.y + face.canvas / 2 == photo.y + photo.canvas / 2
+
+
+def test_the_words_are_burned_in_only_when_the_narrators_are():
+    clean = replace(EDIT_MAP, subtitles_burned=False)
+    recipe = {"camera": [{"file": "a.mp4", "at": 4.0}]}
+    burned = camera_plan({"camera": [{"at": 4.0}]}, CLIP)
+    tracks = build_post_plan(recipe, SOURCE_S, CUES, clean, frame=(1920, 1080), recordings=[CLIP])
+
+    assert len(step_of(burned, "camera_bubble").params["layers"]) == 2
+    assert burned.camera[0].cover is not None  # the narrator's cue on the held frame
+    assert step_of(tracks, "camera_bubble").params["layers"] == ()
+    assert tracks.camera[0].cover is None
+    assert "Hi." in [cue.text for cue in tracks.cues]
+
+
+def test_a_voice_only_clip_has_no_bubble():
+    result = camera_plan({"camera": [{"at": 4.0}]}, Recording(5.0, False, CLIP.cues))
+
+    assert step_of(result, "camera_bubble").params["clips"] == ()
+
+
+def test_the_camera_is_drawn_after_the_zoom_and_the_hold_comes_before_the_page_steps():
+    result = camera_plan(
+        {
+            "camera": [{"at": 4.0}],
+            "zoom": [{"box": [0, 0, 960, 540], "start": 1.0, "end": 9.0}],
+            "watermark": {"text": "x"},
+            "redact": [{"box": [0, 0, 10, 10]}],
+        },
+        CLIP,
+    )
+
+    assert [step.op for step in result.steps] == [
+        "camera", "redact", "zoom", "camera_bubble", "watermark"
+    ]  # fmt: skip
+
+
+def test_translated_tracks_use_the_spoken_words_until_the_clip_is_translated():
+    recipe = {"translations": ["ko"], "camera": [{"at": 4.0}]}
+    translated = replace(CLIP, translations={"ko": (Cue(1.0, 2.0, "안녕"),)})
+    plain = camera_plan(recipe, CLIP, translations={"ko": CUES})
+    done = camera_plan(recipe, translated, translations={"ko": CUES})
+
+    assert "Hi." in [cue.text for cue in plain.translations["ko"]]
+    assert any("no ko subtitles" in warning for warning in plain.warnings)
+    assert "안녕" in [cue.text for cue in done.translations["ko"]]
+    assert not any("no ko subtitles" in warning for warning in done.warnings)
+
+
+@pytest.mark.parametrize(
+    ("entry", "message"),
+    [
+        ({"at": 1.0}, "file"),
+        ({"file": "a.mp4"}, "needs 'at'"),
+        ({"file": "https://x.y/a.mp4", "at": 1.0}, "local file"),
+        ({"file": "a.mp4", "at": 1.0, "corner": "middle"}, "corner"),
+        ({"file": "a.mp4", "at": 1.0, "size": 2}, "size"),
+        ({"file": "a.mp4", "at": 1.0, "from": 4.0, "to": 3.0}, "empty"),
+        ({"file": "a.mp4", "at": 1.0, "wat": 3.0}, "unknown key"),
+    ],
+)
+def test_a_malformed_camera_clip_is_an_error(entry, message):
+    with pytest.raises(RecipeError, match=message):
+        build_post_plan({"camera": [entry]}, SOURCE_S, CUES, EDIT_MAP, recordings=[CLIP])

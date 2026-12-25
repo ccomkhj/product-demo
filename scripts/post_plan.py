@@ -23,7 +23,8 @@ import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from avatar import CORNERS, Avatar, geometry
+from avatar import CORNERS, DEFAULT_CORNER, Avatar, camera_geometry, geometry
+from compose import OVERLAY_BOTTOM, burned_cue_box, cue_svg
 from edit_map import NEEDS_COMPOSE, EditMap, EditMapError, subtitles_burned
 from edit_plan import FPS
 from post_draw import callout_svg, watermark_svg
@@ -58,6 +59,9 @@ REDACT_COLOR = "#000000"
 BLUR_SIGMA, BLUR_SHARE = 16, 0.02
 ZOOM_KEYS = ("box", "start", "end")
 ZOOM_EASE_S, MIN_ZOOM_S, MAX_ZOOM = 0.4, 1.0, 4  # output seconds; zoom factor
+CAMERA_SIZE, MIN_CAMERA, MAX_CAMERA = 0.28, 0.1, 0.6  # the face's share of the video's height
+CAMERA_FADE_S = 0.2
+MIN_PIECE_S = 0.5  # a cue split by a camera clip leaves no flash of text shorter than this
 SUBTITLE_BAND = 0.2  # burned-in subtitles sit in the bottom 20% of the frame
 AUDIO_FORMAT = "aformat=sample_rates=48000:channel_layouts=stereo"
 CARD_KEYS = {"title": ("title", "subtitle", "logo"), "closing": ("text", "url")}
@@ -156,6 +160,33 @@ class Zoom:
 
 
 @dataclass(frozen=True)
+class Recording:
+    """What only the runner can know about a camera clip's file; its cues are in clip seconds."""
+
+    seconds: float
+    picture: bool = True  # False: voice only, so no bubble
+    cues: tuple = ()
+    translations: dict = field(default_factory=dict)  # language code -> cues
+
+
+@dataclass(frozen=True)
+class CameraClip:
+    """One camera clip, placed by the plan so the command builders only cut and draw it."""
+
+    file: str
+    from_s: float  # seconds of the clip
+    seconds: float  # whole frames
+    start_s: float  # seconds of the output
+    geometry: object = None  # avatar.Geometry of its bubble; None: voice only
+    cues: tuple = ()  # in output seconds
+    cover: tuple | None = None  # (x, y, w, h) of the burned-in cue its held picture shows
+
+    @property
+    def end_s(self):
+        return self.start_s + self.seconds
+
+
+@dataclass(frozen=True)
 class Skipped:
     """A step builder's result when nothing is left to run but its warnings must reach the plan."""
 
@@ -167,19 +198,38 @@ class Skipped:
 
 @dataclass(frozen=True)
 class TimeMap:
-    """Source time -> output time: the kept ranges laid end to end, then the speed,
-    then ``lead_s`` (the title card) in front and ``tail_s`` (the closing card) after."""
+    """Source time -> output time: the kept ranges laid end to end, then the speed, then the
+    holds (camera clips), then ``lead_s`` (the title card) in front and ``tail_s`` (the closing
+    card) after.
+
+    A hold belongs to the frame before it, so its own moment lands after it. Only at the very
+    start is there no such frame: it holds the first one, and time 0 stays before it."""
 
     kept: tuple  # ((start_s, end_s), ...) in source seconds, in order
     source_s: float  # the source's length
     speed: float = 1.0
     lead_s: float = 0.0
     tail_s: float = 0.0
+    holds: tuple = ()  # ((demo seconds after the speed, length), ...) in order, on whole frames
+
+    @property
+    def played_s(self):
+        """The demo's own length in the output, without holds and cards."""
+        return sum(end - start for start, end in self.kept) / self.speed
 
     @property
     def demo_span(self):
         """(start, end) of the demo itself in the output: the cards excluded."""
-        return self.lead_s, self.lead_s + sum(end - start for start, end in self.kept) / self.speed
+        return self.lead_s, self.lead_s + self.played_s + sum(s for _, s in self.holds)
+
+    @property
+    def hold_spans(self):
+        """(start, end) of each hold in the output."""
+        spans, held = [], self.lead_s
+        for at_s, seconds in self.holds:
+            spans.append((at_s + held, at_s + held + seconds))
+            held += seconds
+        return tuple(spans)
 
     @property
     def total_s(self):
@@ -196,9 +246,30 @@ class TimeMap:
         done = 0.0
         for start, end in self.kept:
             if start - 1e-9 <= source_s <= end + 1e-9:
-                return self.lead_s + (done + min(max(source_s, start), end) - start) / self.speed
+                played = (done + min(max(source_s, start), end) - start) / self.speed
+                return self.lead_s + played + self._held_before(played)
             done += end - start
         raise RecipeError(f"{source_s:.3f}s is inside a cut")
+
+    def _held_before(self, played_s):
+        near = 0.5 / FPS  # holds are on whole frames, the times around them are not
+        return sum(
+            seconds
+            for at_s, seconds in self.holds
+            if (at_s <= played_s + near if at_s else played_s > near)
+        )
+
+    def hold_at(self, source_s):
+        """(demo seconds, on a whole frame, for a hold at ``source_s``; whether a cut moved it).
+        A recording is never lost to a cut: it moves to the cut's edge."""
+        done = 0.0
+        for start, end in self.kept:
+            if source_s <= end + 1e-9:
+                inside = max(source_s, start)
+                played = (done + min(inside, end) - start) / self.speed
+                return min(_frame(played), _frame(self.played_s)), source_s < start - 1e-9
+            done += end - start
+        return _frame(self.played_s), source_s > self.kept[-1][1] + 1e-9
 
     def range(self, start_s, end_s):
         """The output range of source range [start_s, end_s] with its cut parts removed:
@@ -232,6 +303,7 @@ class PostPlan:
     chapters: tuple = ()  # Chapter, in order, covering the whole output
     frame: tuple | None = None  # (width, height) of the source video
     bubble: tuple | None = None  # (corner, size) of the demo's presenter bubble
+    camera: tuple = ()  # CameraClip, in output order
 
     @property
     def source_s(self):
@@ -255,7 +327,15 @@ class PostPlan:
 
 
 def build_post_plan(
-    recipe, source_s, cues, edit_map, demo=None, frame=None, bubble=None, translations=None
+    recipe,
+    source_s,
+    cues,
+    edit_map,
+    demo=None,
+    frame=None,
+    bubble=None,
+    translations=None,
+    recordings=(),
 ):
     """Validate ``recipe`` and build the plan; raise RecipeError before any ffmpeg work.
 
@@ -264,10 +344,13 @@ def build_post_plan(
     card defaults ``{"title", "url"}`` (see ``card_defaults``), or None. frame: the
     source's (width, height), needed by overlays. bubble: the presenter bubble's
     (corner, size) from the demo spec, or None without one. translations: {language
-    code: its cues in source time} for the recipe's ``translations``.
+    code: its cues in source time} for the recipe's ``translations``. recordings: the
+    Recording of each of the recipe's ``camera`` entries, in the same order.
     """
     validate_recipe(recipe)
     time_map = _time_map(recipe, source_s, edit_map)
+    placed, moved = _place_camera(recipe.get("camera", ()), recordings, time_map, edit_map)
+    time_map = replace(time_map, holds=tuple((at_s, cut[1]) for at_s, _, cut, _ in placed))
     cards = resolve_cards(recipe.get("cards"), demo)
     time_map = replace(
         time_map,
@@ -275,7 +358,20 @@ def build_post_plan(
         tail_s=cards["closing"]["seconds"] if "closing" in cards else 0.0,
     )
     retimed, warnings = _retime(cues, time_map)
+    camera = _camera_clips(
+        placed, time_map, frame, bubble, cues if subtitles_burned(edit_map) else ()
+    )
     translated = _translations(recipe.get("translations", ()), cues, translations, time_map)
+    retimed = _merged(retimed, *(clip.cues for clip in camera))
+    for lang in translated:
+        spoken = [_spoken_cues(placed, time_map, lang)]
+        translated[lang] = _merged(translated[lang], *spoken)
+        if any(r.cues and lang not in r.translations for _, _, _, r in placed):
+            warnings.append(
+                f"a camera clip has no {lang} subtitles, so its spoken words are used; "
+                f"write <clip>.{lang}.srt next to it"
+            )
+    warnings += moved
     if translated and subtitles_burned(edit_map):
         warnings.append(
             "translated subtitle tracks over burned-in subtitles: viewers see two at once "
@@ -294,6 +390,7 @@ def build_post_plan(
         chapter_list,
         frame,
         bubble,
+        camera,
     )
     built = [result for build in STEPS.values() if (result := build(recipe, plan))]
     return replace(
@@ -318,8 +415,258 @@ def _retime(cues, time_map):
                 if b > cue.start_s and a < cue.end_s
             )
             warnings.append(f'cut at {cuts} splits cue {number} "{cue.text}"')
-        retimed.append(Cue(round(start, 3), round(end, 3), cue.text))
+        retimed += [
+            Cue(round(a, 3), round(b, 3), cue.text) for a, b in _around_holds(start, end, time_map)
+        ]
     return tuple(retimed), warnings
+
+
+def _around_holds(start, end, time_map):
+    """The narrator is silent during a hold, so a cue across one shows before and after it only."""
+    pieces = []
+    for hold_start, hold_end in time_map.hold_spans:
+        if hold_start < end and hold_end > start:
+            pieces.append((start, hold_start))
+            start = hold_end
+    pieces.append((start, end))
+    if len(pieces) == 1:
+        return pieces
+    longest = max(pieces, key=lambda piece: piece[1] - piece[0])
+    return [p for p in pieces if p is longest or p[1] - p[0] >= MIN_PIECE_S]
+
+
+def _merged(*groups):
+    return tuple(sorted((cue for group in groups for cue in group), key=lambda cue: cue.start_s))
+
+
+# --- camera clips ----------------------------------------------------------------------
+
+
+def _place_camera(entries, recordings, time_map, edit_map):
+    """([(demo seconds, entry, (from, length), Recording)] in output order, warnings)."""
+    if len(entries) != len(recordings):
+        raise RecipeError("camera needs the length of each clip")
+    placed, warnings = [], []
+    for index, (entry, recording) in enumerate(zip(entries, recordings)):
+        where = f"camera[{index}]"
+        at_s, moved = time_map.hold_at(
+            source_time(entry["at"], time_map.source_s, edit_map, f"{where}.at")
+        )
+        if moved:
+            warnings.append(f"{where} is inside a cut, so it plays at the cut's edge")
+        start, end = entry.get("from", 0.0), min(entry.get("to", math.inf), recording.seconds)
+        seconds = _frame(end - start)
+        if seconds <= 0:
+            raise RecipeError(f"{where} is empty: 'to' must be after 'from', inside the clip")
+        if not recording.cues:
+            warnings.append(f"{where} has no subtitles ({Path(entry['file']).stem}.srt)")
+        placed.append((at_s, entry, (start, seconds), recording))
+    return sorted(placed, key=lambda clip: clip[0]), warnings
+
+
+def _camera_clips(placed, time_map, frame, bubble, burned_cues):
+    clips = []
+    for (at_s, entry, (from_s, seconds), recording), span in zip(placed, time_map.hold_spans):
+        geo = cover = None
+        if frame and recording.picture:
+            corner = entry.get("corner", bubble[0] if bubble else DEFAULT_CORNER)
+            geo = camera_geometry(corner, entry.get("size", CAMERA_SIZE), bubble, *frame)
+        if frame and (shown := _cue_held(burned_cues, at_s, time_map)):
+            reserve = geometry(Avatar(None, *bubble), *frame).reserve if bubble else 0
+            cover = burned_cue_box(shown.text, *frame, reserve)
+        cues = _clip_cues(recording.cues, from_s, *span)
+        clips.append(CameraClip(entry["file"], from_s, seconds, span[0], geo, cues, cover))
+    return tuple(clips)
+
+
+def _cue_held(cues, at_s, time_map):
+    """The source cue on the held frame: the last one before the hold, or the video's first."""
+    left = max(0.0, at_s - 0.5 / FPS) * time_map.speed
+    for start, end in time_map.kept:
+        if left < end - start + 1e-9:
+            held_s = start + left
+            return next((cue for cue in cues if cue.start_s <= held_s < cue.end_s), None)
+        left -= end - start
+    return None
+
+
+def _spoken_cues(placed, time_map, lang):
+    return [
+        cue
+        for (_, _, (from_s, _), recording), span in zip(placed, time_map.hold_spans)
+        for cue in _clip_cues(recording.translations.get(lang, recording.cues), from_s, *span)
+    ]
+
+
+def _clip_cues(cues, from_s, start, end):
+    """A clip's cues in output seconds, inside its hold."""
+    moved = ((c.start_s - from_s + start, c.end_s - from_s + start, c.text) for c in cues)
+    return tuple(
+        Cue(round(max(a, start), 3), round(min(b, end), 3), text)
+        for a, b, text in moved
+        if min(b, end) - max(a, start) > 1e-3
+    )
+
+
+def _camera_step(recipe, plan):
+    """Hold the picture and play the user's voice; the page steps after it then see one video."""
+    if not plan.camera:
+        return None
+    lead = plan.time_map.lead_s
+    spans = ", ".join(f"{clip.start_s:.3f}s-{clip.end_s:.3f}s" for clip in plan.camera)
+    return Step(
+        "camera",
+        f"camera\t{len(plan.camera)}\t{spans}",
+        {
+            "clips": tuple(replace(clip, start_s=clip.start_s - lead) for clip in plan.camera),
+            "holds": plan.time_map.holds,
+            "played_s": plan.time_map.played_s,
+            "sigma": max(BLUR_SIGMA, round(BLUR_SHARE * plan.frame[1])) if plan.frame else 0,
+        },
+        builder=camera_cmd,
+    )
+
+
+def _camera_bubble_step(recipe, plan):
+    """Drawn after the zoom: the camera belongs to the video, not to the page."""
+    burned = subtitles_burned(plan.edit_map)
+    clips = [clip for clip in plan.camera if clip.geometry or (burned and clip.cues)]
+    if not clips:
+        return None
+    width, height = _frame_of(plan, "camera")
+    lead = plan.time_map.lead_s
+    strips = []
+    for clip in clips if burned else ():
+        for cue in clip.cues:
+            svg, strip_h = cue_svg(
+                cue.text, width, height, clip.geometry.reserve if clip.geometry else 0
+            )
+            y = max(0, height - strip_h - round(height * OVERLAY_BOTTOM))
+            name = f"spoken-{len(strips)}.png"
+            strips.append(
+                Layer(name, svg, y=str(y), start_s=cue.start_s - lead, end_s=cue.end_s - lead)
+            )
+    bubbles = tuple(replace(clip, start_s=clip.start_s - lead) for clip in clips if clip.geometry)
+    return Step(
+        "camera_bubble",
+        f"camera_bubble\t{len(bubbles)} bubbles\t{len(strips)} cues burned in",
+        {"clips": bubbles, "layers": tuple(strips)},
+        builder=camera_bubble_cmd,
+    )
+
+
+def camera_cmd(src, out, clips, holds, played_s, sigma):
+    """Hold the picture at each clip's moment, play the clip's voice there, and blur the
+    narrator's burned-in cue out of the held picture."""
+    held = {}
+    for at_s, seconds in holds:
+        held[at_s] = held.get(at_s, 0.0) + seconds
+    half = 0.5 / FPS
+    bounds = sorted({0.0, *held} | {played_s})
+    bounds = [b for b in bounds if b == played_s or b < played_s - half]
+    chain, video, audio, joined_v, joined_a = [], 0, 0, "", ""
+
+    def voices(at_s):
+        nonlocal audio, joined_a
+        for index, (hold, clip) in enumerate(zip(holds, clips), start=1):
+            if hold[0] != at_s:
+                continue
+            fade = _fade(0, clip.seconds)
+            chain.append(
+                f"[{index}:a]{AUDIO_FORMAT},atrim=start={clip.from_s:.3f},asetpts=PTS-STARTPTS,"
+                f"apad,atrim=duration={clip.seconds:.4f},afade=t=in:d={fade:.3f},"
+                f"afade=t=out:st={clip.seconds - fade:.3f}:d={fade:.3f}[a{audio}]"
+            )
+            joined_a += f"[a{audio}]"
+            audio += 1
+
+    voices(0.0)
+    for start, end in zip(bounds, bounds[1:]):
+        last = end == played_s
+        at_end = next((at for at in held if at >= played_s - half), None) if last else end
+        pads = []
+        if start == 0.0 and 0.0 in held:
+            pads.append(f"start_mode=clone:start_duration={held[0.0]:.4f}")
+        if at_end is not None and at_end in held:
+            pads.append(f"stop_mode=clone:stop_duration={held[at_end]:.4f}")
+        stop = "" if last else f":end={end - half:.4f}"
+        chain.append(
+            f"[0:v]fps={FPS},trim=start={max(start - half, 0):.4f}{stop},setpts=PTS-STARTPTS"
+            f"{',tpad=' + ':'.join(pads) if pads else ''}[v{video}]"
+        )
+        fade = _fade(start, end)
+        fades = f",afade=t=in:d={fade:.3f}" if start else ""
+        if at_end is not None:
+            fades += f",afade=t=out:st={end - start - fade:.3f}:d={fade:.3f}"
+        chain.append(
+            f"[0:a]{AUDIO_FORMAT},atrim=start={start:.4f}:end={end:.4f},asetpts=PTS-STARTPTS,"
+            f"apad,atrim=duration={end - start:.4f}{fades}[a{audio}]"
+        )
+        joined_v, joined_a = joined_v + f"[v{video}]", joined_a + f"[a{audio}]"
+        video, audio = video + 1, audio + 1
+        if at_end is not None:
+            voices(at_end)
+    covers = [clip for clip in clips if clip.cover]
+    chain.append(f"{joined_a}concat=n={audio}:v=0:a=1[a]")
+    chain.append(f"{joined_v}concat=n={video}:v=1:a=0[{'joined' if covers else 'v'}]")
+    if covers:
+        chain.append(
+            f"[joined]split={len(covers) + 1}[o0]{''.join(f'[c{i}]' for i in range(len(covers)))}"
+        )
+    for index, clip in enumerate(covers):
+        x, y, w, h = clip.cover
+        label = "v" if index == len(covers) - 1 else f"o{index + 1}"
+        chain += [
+            f"[c{index}]crop={w}:{h}:{x}:{y},gblur=sigma={sigma}[b{index}]",
+            f"[o{index}][b{index}]overlay=x={x}:y={y}:enable='{_shown(clip.start_s, clip.end_s)}'[{label}]",
+        ]
+    inputs = [arg for clip in clips for arg in ("-i", str(clip.file))]
+    return _filter_cmd(src, out, ";".join(chain), inputs)
+
+
+def camera_bubble_cmd(src, out, clips, layers, frames=()):
+    """Draw each clip's face in its circle, then the words being said. ``frames``: each clip's
+    (rim, mask) images, drawn by the runner (avatar.py)."""
+    inputs, chain, last, count = [], [], "0:v", 0
+    for clip, (rim, mask) in zip(clips, frames):
+        geo, n = clip.geometry, len(chain)
+        length = f"{clip.seconds:.4f}"
+        inputs += ["-i", str(clip.file)]
+        for image in (rim, mask):
+            inputs += ["-loop", "1", "-framerate", str(FPS), "-t", length, "-i", str(image)]
+        face, rim_in, mask_in = count + 1, count + 2, count + 3
+        count += 3
+        inset = geo.rim + geo.halo
+        fade = min(CAMERA_FADE_S, clip.seconds / 4)
+        chain += [
+            f"[{face}:v]trim=start={clip.from_s:.3f},setpts=PTS-STARTPTS,fps={FPS},"
+            f"tpad=stop=-1:stop_mode=clone,trim=duration={length},crop='min(iw,ih)':'min(iw,ih)',"
+            f"scale={geo.face}:{geo.face}:flags=lanczos,format=rgba[f{n}]",
+            f"[{mask_in}:v]format=gray[m{n}]",
+            f"[f{n}][m{n}]alphamerge[r{n}]",
+            f"[{rim_in}:v]format=rgba[g{n}]",
+            f"[g{n}][r{n}]overlay={inset}:{inset}:format=auto,"
+            f"fade=t=in:st=0:d={fade:.3f}:alpha=1,"
+            f"fade=t=out:st={clip.seconds - fade:.3f}:d={fade:.3f}:alpha=1,"
+            f"setpts=PTS+{clip.start_s:.4f}/TB[b{n}]",
+            f"[{last}][b{n}]overlay=x={geo.x}:y={geo.y}:eof_action=pass"
+            f":enable='{_shown(clip.start_s, clip.end_s)}'[o{n}]",
+        ]
+        last = f"o{n}"
+    for layer in layers:
+        inputs += ["-i", str(layer.image)]
+        count += 1
+        chain.append(
+            f"[{last}][{count}:v]overlay=x={layer.x}:y={layer.y}"
+            f":enable='{_shown(layer.start_s, layer.end_s)}'[s{count}]"
+        )
+        last = f"s{count}"
+    return _filter_cmd(src, out, ";".join(chain), inputs, video=f"[{last}]", audio="0:a")
+
+
+def _shown(start_s, end_s):
+    """Half a frame early: a frame at the start is in, a frame at the end is out."""
+    return f"gte(t,{start_s - 0.5 / FPS:.4f})*lt(t,{end_s - 0.5 / FPS:.4f})"
 
 
 def _translations(languages, cues, translations, time_map):
@@ -431,13 +778,15 @@ def _check_music(value, where):
         raise RecipeError(f"{where}.fade_out_s must be a number of seconds (>= 0)")
 
 
-def _check_file(value, where, required=False):
+def _check_file(value, where, required=False, kind="audio"):
     name = value.get("file")
     if (required or "file" in value) and (not isinstance(name, str) or not name.strip()):
-        raise RecipeError(f"{where}.file must be an audio file name next to the recipe")
+        raise RecipeError(
+            f"{where}.file must be {'an audio' if kind == 'audio' else 'a ' + kind} file name next to the recipe"
+        )
     if isinstance(name, str) and re.match(r"[a-z][a-z0-9+.-]*://", name, re.IGNORECASE):
         raise RecipeError(
-            f"{where}.file must be a local file: audio is never downloaded; "
+            f"{where}.file must be a local file: {kind} is never downloaded; "
             f"use a file you have the rights to"
         )
 
@@ -573,6 +922,28 @@ def _check_trim(value, where):
             raise RecipeError(f"{here} needs 'from' and 'to'")
         check_time(cut["from"], f"{here}.from")
         check_time(cut["to"], f"{here}.to")
+
+
+def _check_camera(value, where):
+    if not isinstance(value, list):
+        raise RecipeError(f'{where} must be a list of {{"file": name, "at": t}} clips')
+    for index, entry in enumerate(value):
+        here = f"{where}[{index}]"
+        _check_keys(entry, here, ("file", "at", "from", "to", "corner", "size"))
+        _check_file(entry, here, required=True, kind="video")
+        if "at" not in entry:
+            raise RecipeError(f"{here} needs 'at'")
+        check_time(entry["at"], f"{here}.at")
+        for key in ("from", "to"):
+            if key in entry and (not _is_number(entry[key]) or entry[key] < 0):
+                raise RecipeError(f"{here}.{key} must be seconds of the clip (>= 0)")
+        if entry.get("corner", DEFAULT_CORNER) not in CORNERS:
+            raise RecipeError(f"{here}.corner must be one of {', '.join(CORNERS)}")
+        size = entry.get("size", CAMERA_SIZE)
+        if not _is_number(size) or not MIN_CAMERA <= size <= MAX_CAMERA:
+            raise RecipeError(
+                f"{here}.size must be a share of the video's height from {MIN_CAMERA} to {MAX_CAMERA}"
+            )
 
 
 def _check_exports(value, where):
@@ -816,6 +1187,7 @@ VALIDATORS = {
     "source": _check_source,
     "trim": _check_trim,
     "speed": _check_speed,
+    "camera": _check_camera,
     "redact": _check_redact,
     "callouts": _check_callouts,
     "zoom": _check_zoom,
@@ -887,6 +1259,7 @@ def _redact_step(recipe, plan):
             continue
         first_frame = math.floor((placed[0] - lead) * FPS + 1e-6) - pad
         end_frame = math.ceil((placed[1] - lead) * FPS - 1e-6) + pad
+        first_frame, end_frame = _over_holds(first_frame, end_frame, pad, time_map)
         start_s = first_frame / FPS if first_frame > 0 else None
         end_s = end_frame / FPS if end_frame / FPS < demo_s - 1e-6 else None
         style = entry.get("style", REDACT_STYLES[0])
@@ -907,6 +1280,17 @@ def _redact_step(recipe, plan):
         warnings=tuple(warnings),
         builder=redact_cmd,
     )
+
+
+def _over_holds(first_frame, end_frame, pad, time_map):
+    """A hold repeats the frame before it, so what is hidden there stays hidden throughout."""
+    for hold in time_map.hold_spans:
+        start, end = (round((edge - time_map.lead_s) * FPS) for edge in hold)
+        if pad and start <= first_frame < end:
+            first_frame = start - 1  # the held frame may show the redaction's first moment
+        if first_frame < start <= end_frame:
+            end_frame = max(end_frame, end + pad)
+    return first_frame, end_frame
 
 
 def _zoom_step(recipe, plan):
@@ -1192,16 +1576,19 @@ def _contact_sheet_step(recipe, plan):
 
 
 # The fixed step order, whatever order the recipe lists its keys in (spec #14): trim and
-# cuts -> speed -> redact -> callouts -> zoom -> watermark, progress bar -> cards ->
+# cuts -> speed -> camera (hold + voice) -> redact -> callouts -> zoom -> camera bubble and
+# its subtitles -> watermark, progress bar -> cards ->
 # subtitle tracks and chapters -> click sounds and music -> exports. One slot per
 # operation. Redact first, so everything after is made from the hidden picture; zoom
 # after what belongs to the page, before what belongs to the video.
 STEPS = {
     "trim": _trim_step,
     "speed": _speed_step,
+    "camera": _camera_step,
     "redact": _redact_step,
     "callouts": _callouts_step,
     "zoom": _zoom_step,
+    "camera_bubble": _camera_bubble_step,
     "watermark": _watermark_step,
     "progress_bar": _progress_bar_step,
     "cards": _cards_step,

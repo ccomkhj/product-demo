@@ -1,6 +1,6 @@
 ---
 name: postprocessing
-description: Edit a finished product-demo video (speed, trims, redact or zoom a region, cards, watermark, music, subtitles, GIF and more) without touching the original.
+description: Edit a finished product-demo video (add your camera and voice like Loom, speed, trims, redact or zoom a region, cards, watermark, music, subtitles, GIF and more) without touching the original.
 argument-hint: "[demo slug] [what to change]"
 ---
 
@@ -25,14 +25,41 @@ otherwise ask which (newest first). If `post.json` exists, read it and **edit it
 only what the user asked for and keep every other key, so a re-run reproduces the rest
 exactly. Otherwise start from `{}`.
 
-### No edit asked for: show the options
+### No edit asked for, or "add my camera": open the studio
 
-When the user ran `/product-demo:postprocessing` with no edit (or asks what it can do), show
+When the user names no edit, or wants to add themselves (camera, voice, an explanation in the
+middle), open the studio. Ask nothing first. Run it in the background (`run_in_background`),
+because it ends only when the user is done:
+
+```
+uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/studio.py demos/<slug>
+```
+
+Say in one or two lines: "The studio is open in your browser. Play the demo, press Record where
+you want to explain something, talk, press Stop, then Finish. Cuts, blur, zoom, music,
+translations or a GIF: just tell me here." If no page opened, give them the `Studio: <url>` line.
+Then wait for the script to end; don't poll it and don't edit `post.json` while it runs.
+
+It writes the recipe and renders by itself, so skip steps 2 and 3. Its last line says how it ended:
+
+- `studio  finished  <n> camera clips`: the lines above it are the run output of step 3. Go to
+  step 4.
+- `studio  not rendered  <n> camera clips`: the page was closed before Finish. The clips are saved
+  in the recipe. With at least one, ask whether to make the video now (step 3) or leave it.
+
+Each clip's words are in `demos/<slug>/camera/<id>.srt` (clip seconds). Read them after it ends
+and fix a product name that was misheard, then re-run step 3; change nothing else in what the
+user said. Never delete anything in `camera/`: a recording can't be made again.
+
+### Asked what it can do: show the options
+
+When the user asks what post-processing can do, show
 this menu, with the demo's current recipe (if any) summarised above it in one line, then
 let them answer in plain words ("2 and 5, closing card with our URL") and continue at step 2:
 
 | Group | # | Edit | Say |
 |---|---|---|---|
+| You | 0 | Your camera and voice | "let me explain the export step myself" |
 | Timing | 1 | Speed | "1.25x" |
 | | 2 | Trim / cut | "cut the first 2 s" |
 | Branding | 3 | Title card | "add a title card" |
@@ -108,9 +135,11 @@ operation applied, then the totals:
 trim  removed <s>s in <n> ranges  kept <s>s
 speed  <x>x
 watermark  text "<text>" | image <file>  <corner>
+camera  <n>  <start>s-<end>s, ...
 redact  <n>  <style> <start>s-<end>s | <style> whole video, ...
 callouts  <n>  <type> <start>s-<end>s, ...
 zoom  <n>  <factor>x <start>s-<end>s, ...
+camera_bubble  <n> bubbles  <n> cues burned in
 progress_bar  <edge> <n>px  <start>s-<end>s
 cards  [title <s>s]  [closing <s>s]
 subtitle_tracks  original, <lang>, ...
@@ -125,7 +154,8 @@ total  <s>s  <video path>
 subtitles  <n> cues  <.srt path>
 ```
 
-Warnings go to stderr (`postprocess: warning: ...`): a cut that splits a subtitle cue (a cut
+Warnings go to stderr (`postprocess: warning: ...`): a camera clip without subtitles, without a
+translation (write `camera/<id>.<lang>.srt`), or inside a cut (it plays at the cut's edge), a cut that splits a subtitle cue (a cut
 mid-sentence; offer to move it to a cue boundary), a callout over the subtitle band or the
 presenter bubble (offer to move it; the band only counts when the subtitles are burned in), a
 redaction entirely inside a cut (dropped; nothing to hide there), a zoom while burned-in
@@ -148,6 +178,8 @@ overwrites them. A demo without
   that changed: the frames either side of each cut, that nothing important was cut, and that each watermark, callout (inside its window) and progress bar shows where expected.
   For each redaction, check a frame just inside each edge of its window: the box must be
   hidden, nothing readable in it. For each zoom, a frame mid-window shows the box.
+- Camera clips: a frame inside each clip's span shows the user in the bubble, the demo's held
+  picture behind them and their words as the subtitle, not the narrator's.
 - Cards: the frames inside the title card (0 to its `seconds`) and the closing card (its
   last `seconds`) show the card's text, logo and colours, readable and not cut off. If the
   sheet has no frame inside a card, make a per-moment contact sheet at the card moments

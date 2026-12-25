@@ -64,6 +64,15 @@ def post_prefix(demo_dir):
     return Path(demo_dir) / f"{slug(demo_dir)}-post"
 
 
+def recipe(demo_dir):
+    return Path(demo_dir) / "post.json"
+
+
+def camera_clip(demo_dir, clip_id):
+    """A camera clip from the studio; its subtitles are next to it (``srt``)."""
+    return Path(demo_dir) / "camera" / f"{clip_id}.mp4"
+
+
 def srt(video, language=None):
     """The subtitles next to ``video``; with a language, its translation (<name>.<lang>.srt)."""
     return Path(video).with_suffix(f".{language}.srt" if language else ".srt")

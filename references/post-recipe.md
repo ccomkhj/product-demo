@@ -3,8 +3,8 @@
 `demos/<slug>/post.json`, read by `${CLAUDE_PLUGIN_ROOT}/scripts/postprocess.py`. One
 optional key per operation; an absent key means the operation is off. Unknown keys and
 out-of-range values fail before any encoding. Whatever order the keys are written in, the
-operations run in this fixed order: trim and cuts, speed, redact, callouts, zoom,
-watermark / progress bar, cards, subtitle tracks and chapters, click sounds and music,
+operations run in this fixed order: trim and cuts, speed, camera clips, redact, callouts, zoom, camera
+bubble, watermark / progress bar, cards, subtitle tracks and chapters, click sounds and music,
 exports.
 
 ```json
@@ -46,6 +46,33 @@ warning.
 
 One factor for the whole video, `0.5` to `2`. Video is retimed by timestamps, audio by a
 tempo change that keeps the pitch; subtitles are retimed with it.
+
+## `camera`
+
+A list of the user's own clips, each at one moment of the demo. The demo holds its picture while a
+clip plays, then goes on. The studio (`scripts/studio.py`) records them and writes this key.
+
+```json
+{"camera": [{"file": "camera/3f2a9c01.mp4", "at": {"scene": "export", "offset_s": 2.4}, "from": 0.3, "to": 9.8, "corner": "bottom-left"}]}
+```
+
+- `file` (required): the recording, relative to the recipe. Its subtitles are read from next to it
+  (`3f2a9c01.srt`, in seconds of the clip); without them the clip plays and the run warns. With
+  `translations`, `3f2a9c01.<lang>.srt` is used in that track, else the spoken words, with a warning.
+- `at` (required): a recipe time. Inside a cut the clip plays at the cut's edge, with a warning.
+  Clips at the same moment play in the order of the list.
+- `from`, `to`: the part of the clip to use, in seconds of the clip. Default: all of it.
+- `corner`: as for `watermark`; default the presenter photo's corner, else `bottom-left`.
+- `size`: the face's diameter as a share of the video's height, `0.1` to `0.6`, default `0.28`. In
+  the corner of the presenter's photo it is ignored: the camera takes the photo's place.
+
+The clip keeps its own speed whatever `speed` says. The held picture is the last frame before `at`
+(at 0, the first frame), with everything that covers it: a redaction, callout or zoom that reaches
+`at` stays until the clip ends. What starts at `at` starts after the clip. A narrator's subtitle
+across `at` shows before and after the clip. The spoken words are added to `<slug>-post.srt` and,
+when the narrator's subtitles are burned in, drawn into the picture in the same style, over the
+narrator's, which is blurred out of the held picture. A recording without a picture is voice only.
+Needs `rsvg-convert` for burned-in words.
 
 ## `redact`
 

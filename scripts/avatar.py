@@ -79,6 +79,19 @@ def geometry(avatar, width, height):
     )
 
 
+def camera_geometry(corner, size, photo, width, height):
+    """The bubble of a camera clip. In the corner of the presenter's ``photo`` ((corner, size) or
+    None) it takes the photo's place, halo included, whatever ``size``: one face, now alive."""
+    if photo is None or photo[0] != corner:
+        return geometry(Avatar(None, corner, size), width, height)
+    under = geometry(Avatar(None, *photo), width, height)
+    face = even(under.canvas)
+    rim, halo = max(2, round(face * 0.025)), max(4, round(face * 0.12))
+    inset = rim + halo
+    reserve = under.reserve + 2 * rim if under.reserve else 0
+    return Geometry(face, rim, halo, face + 2 * inset, under.x - inset, under.y - inset, reserve)
+
+
 # --- command builders (pure: arguments in, argument list out) ---------------------------
 
 
@@ -120,6 +133,16 @@ def bubble_cmd(image, geo, out):
         "1",
         str(out),
     ]
+
+
+def mask_cmd(geo, out):
+    """A white disc on black, ``geo.face`` across: what a moving picture in the bubble is cut with."""
+    return [
+        "ffmpeg", "-v", "error", "-y", "-f", "lavfi",
+        "-i", f"color=c=black:s={geo.face}x{geo.face}",
+        "-vf", f"format=gray,geq=lum='{_disc('W/2', 'W/2', 'H/2')}'",
+        "-frames:v", "1", "-update", "1", str(out),
+    ]  # fmt: skip
 
 
 def halo_cmd(geo, out, colour=HALO_COLOUR):
