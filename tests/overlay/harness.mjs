@@ -23,7 +23,8 @@ export const foldedSkeleton = (name, look = null) =>
       + `<script>${asset(js)}</script>`);
 
 const presenter = (look) => `<script type="application/json" id="character">${JSON.stringify(look)}</script>`
-  + (look.head ? `<script type="application/json" id="head-mesh">${asset("head-mesh.json")}</script><script>${asset("head.js")}</script>` : "")
+  + (look.head && look.style === "real" ? `<script type="application/json" id="head-mesh">${asset("head-mesh.json")}</script>` : "")
+  + (look.head ? `<script>${asset(look.style === "real" ? "head.js" : "head-anime.js")}</script>` : "")
   + `<script>${asset("character.js")}</script>`;
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`../fixtures/${name}`, import.meta.url), "utf8"));

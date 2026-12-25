@@ -173,13 +173,16 @@ def test_a_head_that_cannot_be_drawn_is_refused(tmp_path, monkeypatch, head, mes
         complete({"head": head})
 
 
-def test_only_a_page_with_a_fitted_head_carries_its_weight():
-    assert "head-mesh" not in markup(complete({}))
+def test_only_a_page_with_a_realistic_head_carries_its_weight():
+    assert "<script>" not in markup(complete({}))
 
-    page = markup(complete({"head": str(HEAD)}))
+    drawn = markup(complete({"head": str(HEAD)}))
+    real = markup(complete({"head": str(HEAD), "style": "real"}))
 
-    assert 'id="head-mesh"' in page
-    assert "function buildHead(" in page
+    assert "function animeHead(" in drawn
+    assert "function buildHead(" in real
+    assert 'id="head-mesh"' in real
+    assert len(drawn) < 40_000 < len(real)
 
 
 def test_fitting_again_keeps_what_was_set_by_hand():
@@ -204,3 +207,6 @@ def test_fit_measures_the_photo_in_its_own_environment(tmp_path, monkeypatch):
     assert character.main(["fit", "me.jpg", "--out", "look.json"]) == 3
     assert calls[0][:3] == ["uv", "run", "--script"]
     assert calls[0][4:] == ["me.jpg", "--out", "look.json"]
+
+    character.main(["fit", "me.jpg", "beach.jpg", "--out", "look.json"])
+    assert calls[1][4:] == ["me.jpg", "beach.jpg", "--out", "look.json"]

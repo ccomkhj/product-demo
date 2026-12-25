@@ -87,8 +87,11 @@ user and kept in the registry; its fields are in `scripts/character.py`.
 _Avoid_: model, 3D scan, profile
 
 **Fitted head**:
-The character's realistic head: a face model bent until it matches one photo (`scripts/face_fit.py`), drawn by `assets/head.js`.
-Without one the character is a **cartoon**.
+The character's head with the user's proportions: a face model bent until it matches a photo (`scripts/face_fit.py`). Its **style**
+is `anime`, a caricature (`assets/head-anime.js`), or `real` (`assets/head.js`). Without one the character is a **cartoon**.
+
+**Trait**:
+How far one feature of the user is from the average face's. The anime style pushes it further.
 _Avoid_: scan, photo texture, face swap
 
 **Tour**:

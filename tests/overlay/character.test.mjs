@@ -7,10 +7,16 @@ import { asset, chromePath, FITTED_LOOK, foldedSkeleton, NEUTRAL_LOOK, startBrow
 const PAGE = foldedSkeleton("stage-3d.html", NEUTRAL_LOOK);
 const fitted = (change = {}) => foldedSkeleton("stage-3d.html", { ...FITTED_LOOK, ...change });
 const { hair, beard, glasses } = FITTED_LOOK;
-const VARIANTS = { // two at a time: each page takes seconds to load without a graphics card
-  "/long-glasses": fitted({ hair: { ...hair, length: 0.7 }, glasses: { ...glasses, shape: "round" } }),
-  "/curls-beard": fitted({ hair: { ...hair, top: "curls" }, beard: { ...beard, style: "full" } }),
-  "/bald": fitted({ hair: { ...hair, top: "none" } }),
+const changes = { // two at a time: each page takes seconds to load without a graphics card
+  "long-glasses": { hair: { ...hair, length: 0.7 }, glasses: { ...glasses, shape: "round" } },
+  "curls-beard": { hair: { ...hair, top: "curls" }, beard: { ...beard, style: "full" } },
+  bald: { hair: { ...hair, top: "none" } },
+};
+const { traits } = FITTED_LOOK.head;
+const VARIANTS = {
+  ...Object.fromEntries(["anime", "real"].flatMap((style) => Object.entries(changes).map(([name, change]) => [`/${style}-${name}`, fitted({ style, ...change })]))),
+  "/swept": fitted({ hair: { ...hair, top: "swept" } }),
+  "/someone": fitted({ head: { ...FITTED_LOOK.head, traits: { ...traits, eyeGap: 3, jaw: 2, ears: 2 } } }),
 };
 const NO_WEBGL = PAGE.replace("<head>", "<head><script>HTMLCanvasElement.prototype.getContext = () => null;</script>");
 
@@ -19,7 +25,7 @@ describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
   let tab;
 
   before(async () => {
-    browser = await startBrowser({ pages: { "/3d": PAGE, "/fitted": fitted(), ...VARIANTS, "/alone": foldedSkeleton("stage-3d.html"), "/flat": NO_WEBGL } });
+    browser = await startBrowser({ pages: { "/3d": PAGE, "/anime": fitted(), "/real": fitted({ style: "real" }), ...VARIANTS, "/alone": foldedSkeleton("stage-3d.html"), "/flat": NO_WEBGL } });
     tab = browser.page;
   });
   after(() => browser?.close());
@@ -145,7 +151,7 @@ describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
     }
   });
 
-  for (const [who, path] of [["it", "/3d"], ["one with a fitted head", "/fitted"]]) test(`${who} moves while the voice speaks and is still when it stops`, async () => {
+  for (const [who, path] of [["it", "/3d"], ["one with a drawn head", "/anime"], ["one with a realistic head", "/real"]]) test(`${who} moves while the voice speaks and is still when it stops`, async () => {
     await open(`${path}#step=0`);
     const before = await tab.picture();
     await say("speaking", true);
@@ -162,9 +168,9 @@ describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
     assert.ok(after < 0.005, `${after} away from where it started`);
   });
 
-  test("a fitted head takes the place of the sculpted one, with any hair, beard and glasses", async () => {
+  test("a fitted head takes the place of the sculpted one, in both styles, with any hair, beard, glasses and features", async () => {
     const pictures = [];
-    for (const path of ["/3d", "/fitted", ...Object.keys(VARIANTS)]) {
+    for (const path of ["/3d", "/anime", "/real", ...Object.keys(VARIANTS)]) {
       await open(path);
       pictures.push(await tab.eval("__character.portrait(0)"));
     }

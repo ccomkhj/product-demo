@@ -110,8 +110,8 @@ Save a new photo with `own_voice.py --photo <path>`.
 ## 5. Make the 3D character
 
 For "Looks like me", follow `${CLAUDE_PLUGIN_ROOT}/references/character.md`. The saved presenter photo counts as a front
-photo; use it unless the user names a better one. It measures the face and draws a realistic head; offer the cartoon only when that
-fails or they ask for it. It saves the look itself.
+photo; use it unless the user names a better one, and ask for two or three more. It measures the face and draws an anime caricature,
+or a realistic head if they prefer that; offer the cartoon only when that fails or they ask for it. It saves the look itself.
 
 For "A neutral person" when the status table says `on, with its own look`: tell the user this replaces that look, then save
 an empty one, `{}` in a temporary `look.json`, with `character.py save look.json` (short for the same command as in `character.md`).

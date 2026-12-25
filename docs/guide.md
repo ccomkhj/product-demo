@@ -235,7 +235,8 @@ are burned in with `rsvg-convert` (`brew install librsvg`).
 | `assets/stage-2d.html`, `stage-3d.html` | The two skeletons a stage page starts from |
 | `assets/stage-3d.js`, `stage-3d.css` | The 3D figure: parts, pins and camera moves |
 | `assets/character.js` | The 3D character: builds the person from their look, moves lips, eyes and arms |
-| `assets/head.js`, `head-mesh.json` | The character's realistic head, once it is fitted to a photo |
+| `assets/head-anime.js` | The character's head as an anime caricature, once it is fitted to photos |
+| `assets/head.js`, `head-mesh.json` | The same head drawn realistically, for a look with `"style": "real"` |
 | `scripts/face_fit.py`, `assets/face-model.npz` | Measures a face in a photo and fits the head to it |
 | `scripts/character.py` | The character's look: its fields, fitting it to a photo, a preview beside photos, saving it |
 | `references/character.md` | How to make the character look like someone, step by step |

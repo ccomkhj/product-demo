@@ -2,10 +2,10 @@
 # requires-python = ">=3.11"
 # dependencies = ["mediapipe==1.5.0", "numpy==2.5.5", "scipy==1.18.1"]
 # ///
-"""Turn one photo of a person's face into the measured head assets/head.js draws.
+"""Turn photos of a person's face into the measured head assets/head-anime.js and head.js draw.
 
 Usage:
-    uv run --script scripts/face_fit.py PHOTO --out LOOK.json [--rounds N]
+    uv run --script scripts/face_fit.py PHOTO [MORE...] --out LOOK.json [--rounds N]
 
 character.py fit runs this; it is a separate script so that character.py stays stdlib only and uv
 installs MediaPipe into its own cached environment. Two detector models (20 MB, Apache-2.0) are
@@ -15,7 +15,8 @@ and tones. A look that is there already keeps what a front photo doesn't settle.
 
 How it works: the face model knows how faces differ. The head is drawn, the same detector looks at
 the drawing and at the photo, and the model is bent until both give the same points. Then the
-photo's light is divided out of the skin, and the hair's outline is read. Needs Node and Chrome.
+photo's light is divided out of the skin, and the hair's outline is read. Of more photos only the
+traits are used, their middle value: a smile or a lens bends one photo, seldom all. Needs Node and Chrome.
 """
 
 import argparse
@@ -27,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
@@ -88,6 +90,14 @@ SCORES = {
     "browUp": "browOuterUp",
     "browDown": "browDown",
 }
+
+
+# The outline's directions, and the features a caricature pushes.
+AROUND, UPWARD = 48, 32
+TRAITS = (
+    "face", "jaw", "ears", "eyeWidth", "eyeHeight", "eyeGap", "eyeTilt", "browHeight", "browTilt",
+    "noseWidth", "noseOut", "mouthWidth", "lips",
+)  # fmt: skip
 
 
 class FitError(RuntimeError):
@@ -498,6 +508,69 @@ def gaze_of(model, points):
     return out
 
 
+def traits_of(model, corners, shares):
+    """A caricature pushes what is unusual, so each size is told against how much people differ in it."""
+
+    def sizes(shape):
+        places = model.mean + np.tensordot(shape, model.shapes, 1)
+        p = (places[corners] * shares[..., None]).sum(1)
+
+        def far(a, b):
+            return np.linalg.norm(p[a] - p[b])
+
+        def rise(inner, outer):
+            return (p[outer][1] - p[inner][1]) / abs(p[outer][0] - p[inner][0])
+
+        low = places[(np.abs(places[:, 1] - p[61][1]) < 0.6) & (np.abs(places[:, 0]) < 7.6)]
+        ears = places[(np.abs(places[:, 1] - 1) < 3) & (np.abs(places[:, 2]) < 3)]
+        return np.array(
+            [
+                far(10, 152),
+                np.ptp(low[:, 0]),
+                np.abs(ears[:, 0]).max(),
+                far(33, 133) + far(362, 263),
+                far(159, 145) + far(386, 374),
+                far(133, 362),
+                rise(133, 33) + rise(362, 263),
+                far(105, 159) + far(334, 386),
+                rise(107, 70) + rise(336, 300),
+                far(98, 327),
+                p[4][2] - (p[205][2] + p[425][2]) / 2,
+                far(61, 291),
+                far(0, 13) + far(14, 17),
+            ]
+        )
+
+    random = np.random.default_rng(0)
+    people = np.std([sizes(0.6 * random.normal(size=model.kinds)) for _ in range(150)], 0)
+    apart = (sizes(model.shape) - sizes(np.zeros(model.kinds))) / people
+    return dict(zip(TRAITS, apart.round(2).tolist()))
+
+
+def outline_of(model):
+    """The drawn head must have the person's own shape, a little overdone, without the model's features."""
+    middle = np.array([0, 3.0, 0.5])
+
+    def distances(places):
+        keep = places[(np.abs(places[:, 0]) < 7.1) | (places[:, 1] > 6.8) | (places[:, 2] > 3.5)]
+        keep = keep[(keep[:, 1] > -8.5) & ((keep[:, 1] > -3) | (keep[:, 2] > 2))] - middle
+        far = np.linalg.norm(keep, axis=1)
+        turn = ((np.arctan2(keep[:, 0], keep[:, 2]) / np.pi + 1) / 2 * AROUND).round().astype(int)
+        rise = ((np.arcsin(keep[:, 1] / far) / np.pi + 0.5) * (UPWARD - 1)).round().astype(int)
+        grid = np.zeros((UPWARD, AROUND))
+        np.maximum.at(grid, (rise, turn % AROUND), far)
+        for step in range(24):  # fills the gaps, then evens it out
+            near = [np.roll(grid, k, 1) for k in (-1, 0, 1)]
+            near += [np.vstack([grid[1:], grid[-1:]]), np.vstack([grid[:1], grid[:-1]])]
+            near = np.stack(near)
+            known = np.maximum((near > 0).sum(0), 1)
+            grid = np.where((grid == 0) | (step > 20), near.sum(0) / known, grid)
+        return grid
+
+    average, own = distances(model.mean), distances(model.rest())
+    return np.round(own + 0.8 * (own - average), 2).tolist()
+
+
 def text(array):
     return base64.b64encode(np.ascontiguousarray(array).tobytes()).decode()
 
@@ -508,7 +581,7 @@ def hex_of(linear):
 
 
 def measured(model, photo, mask, points):
-    """What head.js draws, and the look's fields a photo settles."""
+    """What the page draws, and the look's fields a photo settles."""
     rest, places = model.rest(), model.places()
     corners, shares, _ = spots_under(model, places, points)
     spots = (model.uv[corners] * shares[..., None]).sum(1)
@@ -527,6 +600,8 @@ def measured(model, photo, mask, points):
         "stand": np.round(stand, 2).tolist(),
         "fringe": np.round(fringe, 2).tolist(),
         "parting": round(parting, 2),
+        "outline": outline_of(model),
+        "traits": traits_of(model, corners, shares),
     }
     light = (photo / 255) ** 2.2
     strands = light[mask[..., HAIR] > 0.85] if has_hair else np.array([tone * 0.2])
@@ -612,9 +687,20 @@ def fit(photo, rounds, say=print):
     return measured(model, photo, mask, points)
 
 
+def fit_named(photo, rounds):
+    """Several photos are measured at once, so every line must say which one it is about."""
+    try:
+        return fit(photo, rounds, lambda line: print(f"{photo.name}\t{line}"))
+    except FitError as exc:
+        raise FitError(f"{photo.name}: {exc}") from exc
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("photo", type=Path, help="one person, seen from the front")
+    parser.add_argument(
+        "more", type=Path, nargs="*", help="more photos of them, for features one photo gets wrong"
+    )
     parser.add_argument(
         "--out", type=Path, default="look.json", help="the look; head.json goes beside it"
     )
@@ -622,7 +708,13 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         before = json.loads(args.out.read_text()) if args.out.exists() else {}
-        face, look = fit(args.photo, args.rounds)
+        photos = [args.photo, *args.more]
+        with ThreadPoolExecutor(3) as pool:
+            (face, look), *others = pool.map(lambda photo: fit_named(photo, args.rounds), photos)
+        seen = [face["traits"], *(other["traits"] for other, _ in others)]
+        face["traits"] = {
+            name: round(float(np.median([t[name] for t in seen])), 2) for name in TRAITS
+        }
     except (FitError, OSError, ValueError) as exc:
         print(f"face: error: {exc}", file=sys.stderr)
         return 1
