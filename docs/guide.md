@@ -191,9 +191,11 @@ See [`references/demo-spec.md`](../references/demo-spec.md).
 A 3D report is presented by a 3D person instead of the bubble. They talk with the voice, look at the viewer and
 point at each part as it is named, in the video and in the tour. 2D reports and app demos keep the bubble.
 
-- **Make them look like you.** `/product-demo:setup turn my photos into a 3D character`. One photo from the front is
-  enough; photos from the side and at an angle come closer. The result is a cartoon that resembles you. Claude reads
-  the photos to describe you; the plugin saves only the description, on your computer.
+- **Make them look like you.** `/product-demo:setup turn my photo into a 3D character`. Give one photo from the front, in even
+  light. The plugin measures your face on your computer and draws a head with your proportions, eyes, skin tone and hair.
+  It takes about a minute. The photo itself is never saved or put into a page. What makes a good photo, and how to
+  correct the result: [`references/character.md`](../references/character.md).
+- **Prefer a cartoon?** Say so in setup. It is also what you get without a photo from the front.
 - **Switch them off** in `/product-demo:setup` or with `/product-demo:run --configure`.
 - Without photos you get a neutral person.
 
@@ -233,8 +235,10 @@ are burned in with `rsvg-convert` (`brew install librsvg`).
 | `assets/stage-2d.html`, `stage-3d.html` | The two skeletons a stage page starts from |
 | `assets/stage-3d.js`, `stage-3d.css` | The 3D figure: parts, pins and camera moves |
 | `assets/character.js` | The 3D character: builds the person from their look, moves lips, eyes and arms |
-| `scripts/character.py` | The character's look: its fields, a preview beside photos, saving it |
-| `references/character.md` | How to read a look from photos |
+| `assets/head.js`, `head-mesh.json` | The character's realistic head, once it is fitted to a photo |
+| `scripts/face_fit.py`, `assets/face-model.npz` | Measures a face in a photo and fits the head to it |
+| `scripts/character.py` | The character's look: its fields, fitting it to a photo, a preview beside photos, saving it |
+| `references/character.md` | How to make the character look like someone, step by step |
 | `scripts/film.py`, `film.mjs`, `assets/film.js` | Draws a page with the character frame by frame, for `compose.py` |
 | `scripts/picture.mjs` | Pictures one page, for the look's preview |
 | `assets/three.min.js` | The subset of three.js it draws with, rebuilt by `tools/bundle-three.sh` |

@@ -82,9 +82,14 @@ Drawn by `assets/character.js`, on or off in the defaults.
 _Avoid_: avatar, 3D avatar, mascot
 
 **Look**:
-The JSON the character is built from: colours, shapes, hairstyle. Read from photos of the user and kept in the
-registry; its fields are in `scripts/character.py`.
+The JSON the character is built from: colours, shapes, hairstyle, and a fitted head if there is one. Made from a photo of the
+user and kept in the registry; its fields are in `scripts/character.py`.
 _Avoid_: model, 3D scan, profile
+
+**Fitted head**:
+The character's realistic head: a face model bent until it matches one photo (`scripts/face_fit.py`), drawn by `assets/head.js`.
+Without one the character is a **cartoon**.
+_Avoid_: scan, photo texture, face swap
 
 **Tour**:
 A stage page with its narration and a player inside, as one HTML file (`<slug>-tour.html`), made by
