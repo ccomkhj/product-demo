@@ -1,7 +1,7 @@
 """Stamp a scene marker into a demo timeline (stdlib only).
 
 Usage:
-    uv run python scripts/mark.py TIMELINE rec_start [--sync-ms MS]
+    uv run python scripts/mark.py TIMELINE rec_start [--sync-ms MS] [--retake FILE]
     uv run python scripts/mark.py TIMELINE start SCENE_ID [--window WxH --page WxH --dpr N]
     uv run python scripts/mark.py TIMELINE beat SCENE_ID
     uv run python scripts/mark.py TIMELINE end SCENE_ID
@@ -15,9 +15,14 @@ the timeline up on it, which is exact however long the call took to arrive.
 A phone scene's ``start`` also records the window and emulated page sizes (CSS
 pixels) and the device pixel ratio, so compose can crop the page out of the take.
 ``beat`` marks the moment just before an action that has
-an ``at`` phrase, so compose can start that part of the scene on its phrase. A re-recording
-appends a new ``rec_start``; compose uses only the events after the last one, so earlier
-takes can stay in the file.
+an ``at`` phrase, so compose can start that part of the scene on its phrase.
+
+A ``rec_start`` without ``--retake`` starts a full take, recorded into raw.mp4: compose
+ignores everything before the last one, so earlier takes can stay in the file. With
+``--retake FILE`` it starts a re-take, recorded into FILE (relative to the timeline's
+folder): compose cuts the scenes marked after it from FILE and every other scene from
+the newest earlier take that marks it. FILE need not exist yet, because the mark is
+stamped while the recording runs.
 
 ``add`` appends the marks the page made itself (``__demo.start``, ``beat`` and ``end``), from a
 file holding what ``__demo.marks()`` returned. Marks older than the last ``rec_start`` belong to
@@ -43,6 +48,9 @@ def main(argv=None):
     parser.add_argument(
         "--sync-ms", type=int, metavar="MS", help="rec_start only: the value __demo.sync() returned"
     )
+    parser.add_argument(
+        "--retake", metavar="FILE", help="rec_start only: the file this re-take is recorded into"
+    )
     phone_sizes = parser.add_argument_group("phone scene start (ADR-0011)")
     phone_sizes.add_argument(
         "--window", type=_size, metavar="WxH", help="innerWidth x innerHeight before emulate"
@@ -59,6 +67,8 @@ def main(argv=None):
         parser.error("--window, --page and --dpr go with start only")
     if args.sync_ms is not None and args.event != "rec_start":
         parser.error("--sync-ms goes with rec_start only")
+    if args.retake is not None and args.event != "rec_start":
+        parser.error("--retake goes with rec_start only")
 
     if args.event == "add":
         if not args.scene:
@@ -70,6 +80,10 @@ def main(argv=None):
         record = {"event": "rec_start", "t_ms": _now_ms()}
         if args.sync_ms is not None:
             record["sync_ms"] = args.sync_ms
+        if args.retake is not None:
+            if not args.retake:
+                parser.error("--retake needs a file name")
+            record["retake"] = args.retake
     else:
         if not args.scene:
             parser.error(f"'{args.event}' needs a scene id")

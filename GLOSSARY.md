@@ -110,10 +110,17 @@ The user's sign-off on the scene titles and narration before any audio or record
 ### Recording
 
 **Take**:
-One recording attempt: `raw.mp4` plus its timeline.
+One recording attempt: one video file plus its marks in the timeline, from a `rec_start`
+to the next. A full take records every scene into `raw.mp4` and discards the takes before it.
+
+**Re-take**:
+A take that records only some scenes again, into its own file, after a full take
+(`rec_start --retake FILE`). Compose cuts each scene from the newest take that marks it
+(ADR-0024).
+_Avoid_: scene retry, patch, partial take
 
 **Timeline**:
-The marks (`rec_start`, scene start and end, beats) linking a take to the spec.
+The marks (`rec_start`, scene start and end, beats) linking a demo's takes to the spec.
 
 **Beat**:
 A mark right before an action that has an at phrase. The page makes it (ADR-0019).
@@ -131,7 +138,7 @@ Local preflight plus browser checks before recording, recorded in `readiness.md`
 ### Edit and voice
 
 **Compose**:
-Cutting each scene from the take, dropping frozen frames, fitting it to its narration and
+Cutting each scene from its take, dropping frozen frames, fitting it to its narration and
 burning in subtitles.
 
 **Film**:

@@ -994,3 +994,144 @@ def test_two_cues_that_touch_are_never_drawn_in_the_same_frame(tmp_path):
         (pixels[n * size + row + 8] > 128, pixels[n * size + row + 56] > 128) for n in (29, 30, 31)
     ]
     assert lit == [(True, False), (False, True), (False, True)]
+
+
+# --- re-takes ----------------------------------------------------------------------------
+
+RED = (255, 0, 0)
+
+
+def add_retake(demo_dir, file="retake-1.mp4", record=True):
+    """Re-take 'brisk' in a 640x480 recording: a sync flash, then motion under a red corner."""
+    if record:
+        ffmpeg(
+            "-f", "lavfi", "-i", "color=c=0xff00ff:s=640x480:r=30:d=0.4",
+            "-f", "lavfi", "-i", "testsrc2=size=640x480:rate=30:duration=4",
+            "-filter_complex",
+            "[1:v]drawbox=x=0:y=0:w=160:h=120:t=fill:color=red[m];[0:v][m]concat=n=2:v=1:a=0",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", demo_dir / file,
+        )  # fmt: skip
+    sync = 1_800_000_000_000  # the flash shows at 0 s; brisk is 2.5 s of the motion after it
+    events = [
+        {"event": "rec_start", "t_ms": sync + 9_000, "sync_ms": sync, "retake": file},
+        {"scene": "brisk", "event": "start", "t_ms": sync + 900},
+        {"scene": "brisk", "event": "end", "t_ms": sync + 3_400},
+    ]
+    with (demo_dir / "timeline.jsonl").open("a") as timeline:
+        timeline.write("".join(json.dumps(e) + "\n" for e in events))
+
+
+def corner_is_red(video, at):
+    pixel = rgb_frame(video, at)[(30 * 320 + 40) * 3 :][:3]
+    return sum(abs(a - b) for a, b in zip(pixel, RED)) < 90
+
+
+@needs_ffmpeg
+def test_compose_cuts_a_retaken_scene_from_its_own_recording(tmp_path):
+    audio = write_demo(tmp_path)
+    make_media(tmp_path, audio)
+    add_retake(tmp_path)
+
+    result = run_compose(tmp_path / "demo.json", "--no-burn-subs")
+
+    assert result.returncode == 0, result.stderr
+    final = default_out(tmp_path)
+    video = next(s for s in probe(final)["streams"] if s["codec_type"] == "video")
+    assert (video["width"], video["height"]) == (320, 240)
+    assert float(probe(final)["format"]["duration"]) == pytest.approx(EXPECTED_TOTAL, abs=0.15)
+    # frozen 0-3 s and long 5-6.67 s are the full take's; brisk 3-5 s is the re-take's
+    assert [corner_is_red(final, at) for at in (1.5, 3.3, 4.7, 5.8)] == [False, True, True, False]
+    lines = result.stdout.splitlines()
+    assert [line.split("\t")[0] for line in lines[:4]] == ["frozen", "brisk", "long", "sync"]
+    assert lines[1].endswith("\tfrom retake-1.mp4") and "from" not in lines[0] + lines[2]
+    assert lines[3] == "sync\tflash at 0.000s in retake-1.mp4"
+
+
+@needs_ffmpeg
+def test_compose_names_the_missing_file_of_a_used_retake(tmp_path):
+    audio = write_demo(tmp_path)
+    make_media(tmp_path, audio)
+    add_retake(tmp_path, record=False)
+
+    result = run_compose(tmp_path / "demo.json", "--no-burn-subs")
+
+    assert result.returncode == 1
+    assert result.stderr.strip() == (
+        f"compose: error: raw recording not found: {tmp_path / 'retake-1.mp4'}"
+    )
+    assert not default_out(tmp_path).exists()
+
+
+def test_compose_refuses_a_retake_recorded_over_the_full_take(tmp_path):
+    write_demo(tmp_path)
+    add_retake(tmp_path, file="./raw.mp4", record=False)
+
+    result = run_compose(tmp_path / "demo.json", "--no-burn-subs")
+
+    assert result.returncode == 1
+    assert "compose: error: re-take './raw.mp4' is recorded into the full take" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_a_retaken_phone_scene_is_cropped_in_its_own_takes_pixels():
+    from compose import phone_layouts
+    from edit_plan import build_plan
+    from fake_video import FakeVideo
+
+    class Sized(FakeVideo):
+        def __init__(self, size):
+            super().__init__()
+            self.size = lambda: size
+
+    sizes = {"window": PHONE_WINDOW, "page": PHONE_PAGE, "dpr": 1}
+    scene = {"url": "u", "narration": "On the phone.", "device": "phone"}
+    spec = {
+        "viewport": {"width": 320, "height": 240},
+        "phone": {"width": 390, "height": 844, "background": BACKDROP},
+        "scenes": [{"id": "pick", **scene}, {"id": "post", **scene}],
+    }
+    timeline = [
+        {"event": "rec_start", "t_ms": 0},
+        {"scene": "pick", "event": "start", "t_ms": 500, **sizes},
+        {"scene": "pick", "event": "end", "t_ms": 3_500},
+        {"scene": "post", "event": "start", "t_ms": 4_500, **sizes},
+        {"scene": "post", "event": "end", "t_ms": 7_500},
+        {"event": "rec_start", "t_ms": 10_000, "retake": "retake-1.mp4"},
+        {"scene": "post", "event": "start", "t_ms": 10_500, **sizes, "dpr": 2},
+        {"scene": "post", "event": "end", "t_ms": 13_500},
+    ]
+    videos = {None: Sized((320, 240)), "retake-1.mp4": Sized((640, 480))}
+    plan = build_plan(spec, timeline, {"pick": 3.0, "post": 3.0}, videos)
+
+    layouts = phone_layouts(plan, spec, 0, videos)
+
+    assert layouts["pick"].crop == (110, 0, 80, 240)
+    assert layouts["post"].crop == (220, 0, 160, 480)
+    assert layouts["pick"].geo == layouts["post"].geo
+
+
+@needs_ffmpeg
+def test_a_retaken_phone_scene_is_framed_from_its_own_takes_size_and_start_mark(tmp_path):
+    write_phone_demo(tmp_path, page=None)  # the full take's phone scene could not be framed
+    folder = tmp_path / "takes"
+    folder.mkdir()
+    timeline = (tmp_path / "timeline.jsonl").rename(folder / "marks.jsonl")
+    retake = [
+        {"event": "rec_start", "t_ms": 0, "retake": "pick.mp4"},
+        {"event": "start", "scene": "pick", "t_ms": 500}
+        | {"window": PHONE_WINDOW, "page": PHONE_PAGE, "dpr": 2},
+        {"event": "end", "scene": "pick", "t_ms": 3500},
+    ]
+    with timeline.open("a") as out:
+        out.write("".join(json.dumps(event) + "\n" for event in retake))
+    # twice the full take's size: at dpr 2 the page is the red 160 px strip from x=220
+    ffmpeg("-f", "lavfi", "-i", "color=black:s=640x480:r=30:d=4,drawbox=220:0:160:480:red:fill",
+           folder / "pick.mp4")  # fmt: skip
+
+    result = run_compose(tmp_path / "demo.json", "--timeline", timeline, "--no-burn-subs")
+
+    assert result.returncode == 0, result.stderr
+    assert "\tphone\tfrom pick.mp4\n" in result.stdout
+    centre = (120 * 320 + 160) * 3
+    frame = rgb_frame(default_out(tmp_path), 4.5)
+    assert frame[centre] > 230 and frame[centre + 1] < 20

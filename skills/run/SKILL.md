@@ -241,9 +241,32 @@ the actions keep pace with the voice.
   words describe and every `at` phrase is still in the narration; otherwise repeat
   readiness from step 3 and record again from step 5.
 - **Mispronounced word:** add `voice.pronounce`, rerun TTS and compose.
+- **One scene went wrong, or is new** (a wrong click, a missing effect, a scene added to the
+  spec): re-take it. A re-take records only those scenes into a new file, and compose cuts
+  every other scene from the recording it already has. Use it only when both hold:
+  - **The scene's entry state can be reached again.** If an earlier scene changed the
+    product (created the record this scene opens, used up a one-time link) and that cannot
+    be set up again without recording, only a full re-record will do.
+  - **The picture the scene ends on matches what the next scene starts with,** and the
+    picture it starts on matches what the scene before it ends with. Compose cuts straight
+    between takes, so any difference (another page, scroll position, window size, a row
+    that is now there) shows as a jump.
+
+  Otherwise, or when most scenes need recording again, run step 5 in full: a full take
+  discards every take before it. To re-take: if the scene's wording changed, run
+  `tts.py demos/<slug>/demo.json --scenes <id>,…` so the other
+  scenes' audio stays exactly as it was checked, with step 4's pace and audio check for
+  those scenes. Then follow "Re-take" in `${CLAUDE_PLUGIN_ROOT}/references/mcp-recipes.md`,
+  record its evidence as `${CLAUDE_PLUGIN_ROOT}/references/readiness.md` says, and run step 6.
+  A re-take that stopped half-way still owns the scenes it marked, so compose fails and
+  names them rather than fall back to the older recording: re-take them again, or delete
+  that re-take's lines from `timeline.jsonl` to go back.
 
 In every case, finish with step 7 and meet its Done-when before handing the new video over:
 new audio or new fitting can break length, overlay effects or sync just like a new take.
+After a re-take, also check that compose's `from <FILE>` column names the new file on
+exactly the re-taken scenes, and look at the joins on both sides of each one ("Joins
+around a re-taken scene" in `verify.md`).
 
 ## Settings
 

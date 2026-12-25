@@ -168,3 +168,37 @@ def test_add_needs_a_recording_start(tmp_path):
 
     assert result.returncode == 1
     assert "no rec_start" in result.stderr
+
+
+def test_rec_start_records_the_file_of_a_retake(tmp_path):
+    timeline = tmp_path / "timeline.jsonl"
+
+    result = run_mark(timeline, "rec_start", "--sync-ms", "5", "--retake", "retake-1.mp4")
+
+    assert result.returncode == 0, result.stderr
+    (event,) = read_events(timeline)
+    assert (event["event"], event["sync_ms"], event["retake"]) == ("rec_start", 5, "retake-1.mp4")
+
+
+def test_a_full_take_has_no_retake_field(tmp_path):
+    timeline = tmp_path / "timeline.jsonl"
+
+    run_mark(timeline, "rec_start")
+
+    assert "retake" not in read_events(timeline)[0]
+
+
+def test_retake_is_only_for_rec_start(tmp_path):
+    result = run_mark(tmp_path / "timeline.jsonl", "start", "home", "--retake", "retake-1.mp4")
+
+    assert result.returncode != 0
+    assert "--retake goes with rec_start only" in result.stderr
+    assert not (tmp_path / "timeline.jsonl").exists()
+
+
+def test_retake_needs_a_file_name(tmp_path):
+    result = run_mark(tmp_path / "timeline.jsonl", "rec_start", "--retake", "")
+
+    assert result.returncode != 0
+    assert "--retake needs a file name" in result.stderr
+    assert not (tmp_path / "timeline.jsonl").exists()

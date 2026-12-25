@@ -8,9 +8,10 @@ Recipes for step 7 of `${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md`. Run them from
 action in it, then the totals:
 
 ```
-<id>  <hold|speedup|pad>  <speed>x  video <s>s  audio <s>s  scene <s>s
+<id>  <hold|speedup|pad>  <speed>x  video <s>s  audio <s>s  scene <s>s  [phone]  [from <FILE>]
 at  <id>  <n>  <s>s  "<phrase>"  [late <s>s]
 sync  flash at <s>s in the raw video
+sync  flash at <s>s in <FILE>
 total  <s>s  <video path>
 subtitles  <n> cues  <.srt path>  <burned in (subtitles|overlay)|not burned in>
 transcript  <transcript.md path>
@@ -27,7 +28,12 @@ character  filmed
   `late` means an earlier segment ran past the phrase and pushed the action back by that
   much, usually because its phrase follows a click's within about 1.7 s (the glide and the ripple).
   Under 0.5 s nobody notices; above that, move the phrase later.
-- `sync`: present when `rec_start` has a `sync_ms`; where compose found the flash.
+- `from <FILE>`: the scene was cut from that re-take's recording. A scene without it comes
+  from the full take, `raw.mp4`. After a re-take, check that exactly the scenes you
+  recorded again carry it, with the file you just recorded.
+- `sync`: one line per take a scene is cut from whose `rec_start` has a `sync_ms`; where
+  compose found that take's flash. The full take's line says `the raw video`, a re-take's
+  names its file.
 - A scene's `offset` (where it starts in `<slug>.mp4`) is the sum of the earlier scenes'
   `scene` values.
 
@@ -80,10 +86,28 @@ ffmpeg -v error -y -ss <time> -t 1 -i demos/<slug>/<slug>.mp4 \
 A link click with no ripple at all means the hold-the-navigation step of the click recipe
 was skipped.
 
+## Joins around a re-taken scene
+
+Compose cuts straight from one take to another, with no blending, so a re-taken scene can
+jump where it meets its neighbours. For each scene with a `from <FILE>` column, look at
+both joins: the 0.5 s before its `offset` to 0.5 s after it, and the same around the next
+scene's `offset`.
+
+```
+ffmpeg -v error -y -ss <offset - 0.5> -t 1 -i demos/<slug>/<slug>.mp4 \
+  -vf "fps=8,scale=960:-1,tile=4x2:padding=12:color=red" -frames:v 1 \
+  demos/<slug>/frames/<scene-id>-join.png
+```
+
+The page, its scroll position and the window size must carry across the cut as they do
+between two scenes of one take. A jump means the re-take started from the wrong entry
+state or ended on the wrong picture: re-take the scene again, or record a full take.
+
 ## Scene readiness and outcomes
 
 Before delivering a new take, read `demos/<slug>/readiness.md`: all declared prerequisites
-and expected outcomes must have passed for this take. Deferred, ambiguous, timed-out, or
+and expected outcomes must have passed for this take. After a re-take, each scene's must
+have passed in the take it is cut from, and the re-take's entry and exit rows too. Deferred, ambiguous, timed-out, or
 failed checks prevent delivery. No checks declared means “not declared,” not proof of an
 outcome. Existing demos without these optional fields remain compatible with the original
 visual checks. Do not deliver an old `<slug>.mp4` as the result of a failed retry.

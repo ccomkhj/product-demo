@@ -130,8 +130,9 @@ checking the current session. Capability discovery does not prove capture succee
 6. Flash the sync frame: `evaluate_script({ pageId, function: "() => __demo.sync()" })`.
    It fills the page with magenta for 0.4 s and returns the wall-clock milliseconds at
    which the flash was painted, such as `1760900000123`.
-7. Mark the recording start with that number. It appends to the timeline; compose uses
-   only the events after the last `rec_start`, so the timeline needs no cleanup before a re-recording:
+7. Mark the recording start with that number. It appends to the timeline; a `rec_start`
+   without `--retake` is a full take and compose ignores everything before the last one,
+   so a re-recording needs no cleanup:
    `uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/mark.py demos/<slug>/timeline.jsonl rec_start --sync-ms <ms>`
 
    Chrome starts the recording on its own clock and never says when, and the agent takes
@@ -197,7 +198,8 @@ clicks are the page's own events, not real input, so an app being demoed is stil
 
 If any condition fails or remains ambiguous, call `screencast_stop` immediately, retain
 the raw recording/timeline for diagnosis, and report the scene and condition. Do not
-compose or deliver this take; preserve diagnostics before a full retry after correction.
+compose or deliver this take; preserve diagnostics before recording again after correction
+(a re-take of the failed scenes when one will do, see Re-take below, or a full take).
 If stopping itself fails, report that failure and try to stop through the same MCP session;
 never claim capture ended without confirmation.
 
@@ -205,6 +207,39 @@ At the end: `screencast_stop({ pageId })`. It returns
 `The screencast recording has been stopped and saved to <path>`. If the last scene was a
 phone scene, switch back to desktop afterwards. Once the video is verified, `close_page` the
 demo's tab, so the browser is left as it was found.
+
+## Re-take
+
+Record one or more scenes again and keep the rest of the take (ADR-0024). First check in
+`${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md` (Re-running) that a re-take will do. Then run
+"Recording start and stop" with these changes:
+
+1. Steps 1 to 2 unchanged: the same tab, resized to the same window size as the full take,
+   with no emulation on. Compose places a take of another pixel size in the viewport all
+   the same, but another aspect ratio would show as bars on the re-taken scenes only.
+2. Step 3: `navigate_page` to the first re-taken scene's `url`, then restore its entry
+   state: the page, scroll position and data it started on in the take it replaces. Do
+   that with ordinary navigation and clicks now, before the recording starts.
+3. Step 5: a new file, never `raw.mp4` and never an earlier re-take's file:
+   `screencast_start({ pageId, filePath: "<abs path>/demos/<slug>/retake-<n>.mp4" })`, with
+   `<n>` the next free number from 1. With the temp-file fallback, move the file there
+   after stopping.
+4. Step 6 unchanged: every take has its own sync flash, and compose lines each take up on
+   its own.
+5. Step 7: mark it as a re-take, naming the file relative to the timeline's folder:
+   `uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/mark.py demos/<slug>/timeline.jsonl rec_start --sync-ms <ms> --retake retake-<n>.mp4`
+6. Run the per-scene steps for the re-taken scenes only, in spec order: prerequisites,
+   `start`, a `beat` before each `at` action, outcomes, `end`. A phone scene switches to
+   phone after the flash and before its start mark, as in any take, and its start mark
+   carries this re-take's `--window`, `--page` and `--dpr`. Before each end mark, also
+   check that the page shows what the next scene starts on. Mark no other scene: a scene
+   marked here is cut from this file.
+7. `screencast_stop({ pageId })`, then compose. Its output must show `from retake-<n>.mp4`
+   on the re-taken scenes.
+
+If a condition fails, stop as in any take. The scenes this re-take marked now belong to
+it, so compose refuses them until they are re-taken again (a new file, a new
+`rec_start --retake`) or this re-take's lines are deleted from the timeline by hand.
 
 ## Phone scenes
 
