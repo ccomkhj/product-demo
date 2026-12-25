@@ -49,6 +49,8 @@ installs the rest themselves, go on without them, except for `uv`: stop until it
 ## 2. Show the status
 
 Command output is folded away in the terminal, so paste the status table into your reply.
+When the 3D character is `a cartoon`, add that it can now be an anime portrait drawn from their photo: a cartoon may
+be older than that choice.
 When the user only asked to see the settings, stop here.
 
 ## 3. Interview
@@ -114,7 +116,7 @@ photo; use it unless the user names a better one. An image model on this compute
 one of four; tell them about the 5 GB download first. Offer the realistic head when they prefer it or have less than 16 GB of memory, and
 the cartoon only when both fail or they ask for it. It saves the look itself.
 
-For "A neutral person" when the status table says `on, with its own look`: tell the user this replaces that look, then save
+For "A neutral person" when the status table says `on, your own look`: tell the user this replaces that look, then save
 an empty one, `{}` in a temporary `look.json`, with `character.py save look.json` (short for the same command as in `character.md`).
 
 ## 6. Save and confirm
