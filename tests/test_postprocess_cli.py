@@ -1,6 +1,7 @@
 import hashlib
 import json
 import shutil
+import statistics
 import subprocess
 import sys
 from pathlib import Path
@@ -54,15 +55,29 @@ EDIT_MAP = from_dict(
 )
 
 
-def make_demo(tmp_path, recipe, edit_map=True):
-    """A composed demo folder (slug = folder name): a 6 s source, its .srt, edit map, recipe."""
+# Quadrants of a 320x240 picture: top-left red, top-right green, bottom-right blue,
+# bottom-left a 4 px checkerboard (detail a blur must remove).
+QUADRANTS = (
+    f"color=c=black:s=320x240:r=30:d={SOURCE_S},format=yuv444p,"
+    "geq=lum='255*mod(floor(X/4)+floor(Y/4)\\,2)':cb=128:cr=128,"
+    "drawbox=x=0:y=0:w=160:h=120:color=0xff0000:t=fill,"
+    "drawbox=x=160:y=0:w=160:h=120:color=0x00ff00:t=fill,"
+    "drawbox=x=160:y=120:w=160:h=120:color=0x0000ff:t=fill"
+)
+RED, GREEN, BLUE, MAGENTA, WHITE = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 0, 255), (255,) * 3
+
+
+def make_demo(tmp_path, recipe, edit_map=True, picture=None):
+    """A composed demo folder (slug = folder name): a 6 s source, its .srt, edit map, recipe.
+
+    picture: a lavfi source for the video, default a moving test pattern."""
     demo = tmp_path / "smoke"
     demo.mkdir(parents=True)
     ffmpeg(
         "-f",
         "lavfi",
         "-i",
-        f"testsrc2=size=320x240:rate=30:duration={SOURCE_S}",
+        picture or f"testsrc2=size=320x240:rate=30:duration={SOURCE_S}",
         "-f",
         "lavfi",
         "-i",
@@ -601,3 +616,90 @@ def _path_without_rsvg(tmp_path):
     for tool in ("ffmpeg", "ffprobe"):
         (bin_dir / tool).symlink_to(shutil.which(tool))
     return str(bin_dir)
+
+
+# --- redact and zoom -------------------------------------------------------------------
+
+
+def is_colour(rgb, colour, tol=70):
+    return all(abs(a - b) <= tol for a, b in zip(rgb, colour))
+
+
+def contrast(video, at_s, x, y, w, h):
+    """Spread of brightness over a rectangle: high on the checkerboard, near zero once blurred."""
+    gray = subprocess.run(
+        ["ffmpeg", "-v", "error", "-ss", str(at_s), "-i", str(video), "-frames:v", "1",
+         "-vf", f"crop={w}:{h}:{x}:{y}", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+        capture_output=True,
+        check=True,
+    ).stdout  # fmt: skip
+    return statistics.pstdev(gray)
+
+
+@needs_ffmpeg
+def test_redact_fills_a_box_in_its_window_and_blurs_another_for_the_whole_video(tmp_path):
+    solid = {"box": [20, 20, 60, 40], "style": "solid", "color": "#f0f", "start": 1, "end": 2}
+    blur = {"box": [20, 140, 100, 80]}
+    demo = make_demo(tmp_path, {"redact": [solid, blur]}, picture=QUADRANTS)
+
+    result = run_post(demo / "post.json")
+
+    assert result.returncode == 0, result.stderr
+    assert "redact\t2\tsolid 1.000s-2.000s, blur whole video" in result.stdout
+    out = demo / "smoke-post.mp4"
+    assert is_colour(pixel(out, 1.5, 50, 40), MAGENTA)
+    assert is_colour(pixel(out, 1.5, 120, 40), RED)
+    assert is_colour(pixel(out, 0.5, 50, 40), RED) and is_colour(pixel(out, 2.5, 50, 40), RED)
+    assert contrast(demo / "smoke.mp4", 3.0, 30, 150, 80, 60) > 60
+    for at_s in (0.2, 3.0, 5.7):
+        assert contrast(out, at_s, 30, 150, 80, 60) < 12
+        assert contrast(out, at_s, 128, 130, 30, 100) > 60
+    info = probe(out)
+    assert float(info["format"]["duration"]) == pytest.approx(SOURCE_S, abs=0.05)
+    assert {s["codec_type"] for s in info["streams"]} == {"video", "audio"}
+
+
+@needs_ffmpeg
+def test_zoom_fills_the_frame_with_the_box_and_leaves_the_watermark_in_place(tmp_path):
+    demo = make_demo(
+        tmp_path,
+        {
+            "watermark": {"image": "logo.png", "size": 0.2, "opacity": 1},
+            "zoom": [{"box": [160, 120, 160, 120], "start": 2, "end": 4}],
+        },
+        picture=QUADRANTS,
+    )
+    ffmpeg("-f", "lavfi", "-i", "color=c=white:s=40x40", "-frames:v", "1", demo / "logo.png")
+
+    result = run_post(demo / "post.json")
+
+    assert result.returncode == 0, result.stderr
+    assert "zoom\t1\t2.0x 2.000s-4.000s" in result.stdout
+    out = demo / "smoke-post.mp4"
+    corners = [(10, 10), (300, 230), (10, 230), (160, 120)]
+    assert all(is_colour(pixel(out, 3.0, x, y), BLUE) for x, y in corners)
+    for at_s in (1.0, 3.0):
+        assert is_colour(pixel(out, at_s, 290, 30), WHITE)
+    for at_s in (1.6, 4.4):
+        assert is_colour(pixel(out, at_s, 50, 40), RED)
+    assert float(probe(out)["format"]["duration"]) == pytest.approx(SOURCE_S, abs=0.05)
+
+
+@needs_ffmpeg
+def test_trim_keeps_exactly_the_planned_frames_so_a_redaction_never_starts_late(tmp_path):
+    # frame n of the source is n + 1 white columns wide
+    counter = f"color=c=black:s=320x240:r=30:d={SOURCE_S},format=gray,geq=lum='255*lt(X,N+1)'"
+    cuts = [{"from": 32 / 30, "to": 62 / 30}, {"from": 94 / 30, "to": 101 / 30}]
+    demo = make_demo(tmp_path, {"trim": {"start": 2 / 30, "cuts": cuts}}, picture=counter)
+
+    result = run_post(demo / "post.json")
+
+    assert result.returncode == 0, result.stderr
+    rows = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(demo / "smoke-post.mp4"), "-vf", "scale=320:1:flags=area",
+         "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+        capture_output=True,
+        check=True,
+    ).stdout  # fmt: skip
+    shown = [sum(b > 128 for b in rows[i : i + 320]) - 1 for i in range(0, len(rows), 320)]
+    assert shown == [*range(2, 32), *range(62, 94), *range(101, 180)]

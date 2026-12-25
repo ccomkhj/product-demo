@@ -13,8 +13,8 @@ You say what you want in plain words. The agent writes the edits as a **post rec
 The originals stay as they are: `<slug>.mp4`, `<slug>.srt`, `transcript.md` and
 `<slug>.editmap.json`. You can always start over. Every new file is named `<slug>-post…`.
 
-Use it for a finished video: speed it up, cut dead time, brand it, add subtitles in other
-languages, or export a GIF. To change the script, the voice or what was clicked, re-run
+Use it for a finished video: speed it up, cut dead time, hide what must not ship, zoom
+into a detail, brand it, add subtitles in other languages, or export a GIF. To change the script, the voice or what was clicked, re-run
 `/product-demo:run` instead.
 
 ## Trigger it
@@ -107,8 +107,24 @@ cut is clipped, with a warning (the cut is mid-sentence; the agent offers to mov
 {"speed": 1.25}
 ```
 
-One factor for the whole video, 0.5 to 2. The voice keeps its pitch. Subtitles, callouts,
-chapters and click sounds move with it.
+One factor for the whole video, 0.5 to 2. The voice keeps its pitch. Subtitles,
+redactions, callouts, zooms, chapters and click sounds move with it.
+
+### Redact
+
+"Blur the email address in the settings scene." or "Black out the API key."
+
+```json
+{"redact": [{"box": [120, 80, 300, 40], "start": {"scene": "settings"}, "end": 14.0}]}
+```
+
+A recording often shows something that must not ship, and re-recording costs a take. A
+redaction hides a box of the picture for a window, or for the whole video without `start`
+and `end`. It errs on the side of hiding: no fade, never a frame late or early, and drawn
+before everything else so every export is made from the hidden picture. Blur is the
+default; `"style": "solid"` (black, or any `color`) is the certain choice for large text.
+It hides pixels only: what the narration says and the subtitle text stay as they are, so
+check both when the secret is spoken.
 
 ### Watermark
 
@@ -150,6 +166,20 @@ Positions are pixels of the original video, from the top-left; the agent picks t
 contact sheet or a full-size frame. The default colour is red (`#ff3b30`). The run warns
 when a callout reaches into the subtitle band (bottom 20%) of burned-in subtitles, or
 covers the presenter bubble.
+
+### Zoom
+
+"Zoom into the chart when I say 'revenue'."
+
+```json
+{"zoom": [{"box": [960, 120, 640, 360],
+           "start": {"scene": "report", "at": "revenue"}, "end": {"scene": "report", "at": "revenue", "offset_s": 3}}]}
+```
+
+When the interesting part of the page is small, a zoom eases into it, holds and eases back
+out. The box is widened to the frame's shape, so nothing is stretched. Redactions and
+callouts zoom with the page; the watermark and progress bar stay put. The run warns when a
+zoom crops burned-in subtitles or cuts into the presenter bubble.
 
 ### Progress bar
 
@@ -271,13 +301,17 @@ The operations always run in the same order, whatever order you ask for them in:
 
 1. trim and cuts
 2. speed
-3. watermark, callouts, progress bar
-4. title and closing cards
-5. subtitle tracks and chapters
-6. click sounds and music
-7. exports
+3. redact
+4. callouts
+5. zoom
+6. watermark, progress bar
+7. title and closing cards
+8. subtitle tracks and chapters
+9. click sounds and music
+10. exports
 
-So the watermark and the progress bar cover the demo but not the cards, and every export
+So nothing later sees a redacted box, a zoom carries the page and its callouts but not the
+watermark or the progress bar, those cover the demo but not the cards, and every export
 is made from the finished video.
 
 ## Change it later
@@ -305,6 +339,8 @@ Warnings do not stop the run (`postprocess: warning: ...`). The agent passes the
 
 - a cut splits a subtitle (mid-sentence)
 - a callout over the band of burned-in subtitles, or over the presenter bubble
+- a redaction entirely inside a cut (it is dropped)
+- a zoom while burned-in subtitles show, or over the presenter bubble
 - a click that gets no sound
 - no edit map, so no scene anchors
 - translated tracks over burned-in subtitles
@@ -327,4 +363,6 @@ Warnings do not stop the run (`postprocess: warning: ...`). The agent passes the
 - One speed for the whole video; no per-scene speed.
 - No new narration, re-recording or changes to what was clicked: use `/product-demo:run`.
 - Music is never downloaded or generated, and a URL is rejected.
-- Callout positions are fixed pixels; they do not follow anything moving on screen.
+- Callout positions and redact and zoom boxes are fixed pixels; they do not follow
+  anything moving on screen. One zoom at a time.
+- A redaction hides pixels only, never audio or subtitle text.

@@ -1,6 +1,6 @@
 ---
 name: postprocessing
-description: Edit a finished product-demo video (speed, trims, cards, watermark, music, subtitles, GIF and more) without touching the original.
+description: Edit a finished product-demo video (speed, trims, redact or zoom a region, cards, watermark, music, subtitles, GIF and more) without touching the original.
 argument-hint: "[demo slug] [what to change]"
 ---
 
@@ -40,14 +40,16 @@ let them answer in plain words ("2 and 5, closing card with our URL") and contin
 | | 5 | Watermark | "logo.png top-right" |
 | | 6 | Progress bar | "thin bar at the bottom" |
 | Overlays | 7 | Callouts | "arrow at Export when I say export" |
-| Sound | 8 | Music | "music.mp3 under the voice" |
-| | 9 | Click sounds | |
-| Subtitles | 10 | Translations | "Korean and German" |
-| | 11 | Chapters | "for YouTube" |
-| Exports | 12 | Under N MB | "under 10 MB for Slack" |
-| | 13 | GIF | "of the export scene" |
-| | 14 | Poster | |
-| | 15 | Contact sheet | |
+| | 8 | Redact | "blur the email in the settings scene" |
+| | 9 | Zoom | "zoom into the chart when I say revenue" |
+| Sound | 10 | Music | "music.mp3 under the voice" |
+| | 11 | Click sounds | |
+| Subtitles | 12 | Translations | "Korean and German" |
+| | 13 | Chapters | "for YouTube" |
+| Exports | 14 | Under N MB | "under 10 MB for Slack" |
+| | 15 | GIF | "of the export scene" |
+| | 16 | Poster | |
+| | 17 | Contact sheet | |
 
 Show it as written, not as a question with fixed choices: one answer can pick several.
 
@@ -86,7 +88,9 @@ Callout positions are source-video pixels. Pick them from a contact sheet of the
 most 480 px wide) by the video's width / the frame's width, or Read one full-size frame
 (`ffmpeg -v error -ss <t> -i demos/<slug>/<slug>.mp4 -frames:v 1 <scratch>/frame.png`).
 Keep callouts out of the bottom 20% (burned-in subtitles) and away from the presenter
-bubble; the run warns when they overlap.
+bubble; the run warns when they overlap. Redact and zoom boxes (`[x, y, w, h]`) are
+source-video pixels too, picked the same way. A redaction hides pixels only: if the secret
+is also spoken or in the subtitles, tell the user it is still there.
 
 Music: never download or generate it. Ask the user for an audio file they have the rights
 to, and put its name (next to the recipe) in `music.file`.
@@ -104,7 +108,9 @@ operation applied, then the totals:
 trim  removed <s>s in <n> ranges  kept <s>s
 speed  <x>x
 watermark  text "<text>" | image <file>  <corner>
+redact  <n>  <style> <start>s-<end>s | <style> whole video, ...
 callouts  <n>  <type> <start>s-<end>s, ...
+zoom  <n>  <factor>x <start>s-<end>s, ...
 progress_bar  <edge> <n>px  <start>s-<end>s
 cards  [title <s>s]  [closing <s>s]
 subtitle_tracks  original, <lang>, ...
@@ -121,7 +127,9 @@ subtitles  <n> cues  <.srt path>
 
 Warnings go to stderr (`postprocess: warning: ...`): a cut that splits a subtitle cue (a cut
 mid-sentence; offer to move it to a cue boundary), a callout over the subtitle band or the
-presenter bubble (offer to move it; the band only counts when the subtitles are burned in), a click that gets no sound (list them to the user
+presenter bubble (offer to move it; the band only counts when the subtitles are burned in), a
+redaction entirely inside a cut (dropped; nothing to hide there), a zoom while burned-in
+subtitles show or over the presenter bubble (offer to move or shorten it), a click that gets no sound (list them to the user
 with the reason), a missing edit map, translations over burned-in subtitles, chapters
 YouTube would ignore (fewer than 3, or one under 10 s; mention it, the mp4 chapters still
 work), or a GIF over 10 MB. A `postprocess: error: ...` from the recipe or input checks
@@ -138,6 +146,8 @@ overwrites them. A demo without
 - Frames: add `"exports": {"contact_sheet": {}}` (or keep it) and Read
   `<slug>-post-contact.png`; each frame is labelled with its output time. Check the moments
   that changed: the frames either side of each cut, that nothing important was cut, and that each watermark, callout (inside its window) and progress bar shows where expected.
+  For each redaction, check a frame just inside each edge of its window: the box must be
+  hidden, nothing readable in it. For each zoom, a frame mid-window shows the box.
 - Cards: the frames inside the title card (0 to its `seconds`) and the closing card (its
   last `seconds`) show the card's text, logo and colours, readable and not cut off. If the
   sheet has no frame inside a card, make a per-moment contact sheet at the card moments

@@ -84,8 +84,9 @@ part to hear about it, and answer a question before the voice does.
 
 ## More
 
-- **Edit a finished video** in plain words: speed, trims, title card, logo, music, translated subtitles,
-  chapters, GIF, a size limit for Slack. The original stays untouched. ([guide](docs/postprocessing.md))
+- **Edit a finished video** in plain words: speed, trims, blur a secret, zoom into a detail, title card,
+  logo, music, translated subtitles, chapters, GIF, a size limit for Slack. The original stays untouched.
+  ([guide](docs/postprocessing.md))
 
   ```
   /product-demo:postprocessing csv-export: make it 1.25x and add our logo logo.png top-right

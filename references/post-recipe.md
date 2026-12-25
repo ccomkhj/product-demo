@@ -3,8 +3,9 @@
 `demos/<slug>/post.json`, read by `${CLAUDE_PLUGIN_ROOT}/scripts/postprocess.py`. One
 optional key per operation; an absent key means the operation is off. Unknown keys and
 out-of-range values fail before any encoding. Whatever order the keys are written in, the
-operations run in this fixed order: trim and cuts, speed, watermark / callouts / progress
-bar, cards, subtitle tracks and chapters, click sounds and music, exports.
+operations run in this fixed order: trim and cuts, speed, redact, callouts, zoom,
+watermark / progress bar, cards, subtitle tracks and chapters, click sounds and music,
+exports.
 
 ```json
 {
@@ -46,20 +47,31 @@ warning.
 One factor for the whole video, `0.5` to `2`. Video is retimed by timestamps, audio by a
 tempo change that keeps the pitch; subtitles are retimed with it.
 
-## `watermark`
+## `redact`
 
-A logo image or a short text, in a corner for the whole video.
+A list of boxes to hide, each for a window: an email address, an API key, a customer name.
 
-- `image`: a PNG next to the recipe, or `text`: a short string (one of the two).
-- `corner`: `top-right` (default), `top-left`, `bottom-left`, `bottom-right`. The default
-  keeps clear of the overlay's keycaps (bottom-right), its Back badge (top-left) and the
-  presenter bubble (`bottom-left` by default; with the bubble at `top-right`, the default
-  is `bottom-left`).
-- `size`: the image's height or the text's font size, as a share of the video's height,
-  `0.02` to `0.3`, default `0.06`.
-- `opacity`: `0.1` to `1`, default `0.8`.
+```json
+{"redact": [{"box": [120, 80, 300, 40], "start": {"scene": "settings"}, "end": 14.0, "style": "solid"}]}
+```
 
-A `text` watermark needs `rsvg-convert`; an `image` one does not.
+- `box` (required): `[x, y, w, h]`, whole pixels of the source video from the top-left,
+  positive size, inside the frame.
+- `start`, `end`: recipe times, both optional: without `start` it holds from the
+  beginning, without `end` to the end. `end` must be after `start`.
+- `style`: `blur` (default) or `solid`. `color`: a hex colour for `solid` only, default
+  `#000000`.
+
+It fails closed on the picture, never on the edit. Full strength for the whole window, no
+fade, its edges snapped outward to whole frames (one frame more on each side at a speed
+other than 1). The blur reads only the box, so nothing outside it changes, and leaves no
+detail of 4 px; for large text `solid` is the certain choice, as a blur can leave big
+letters guessable. A window partly inside a cut covers what is left of it; one entirely
+inside a cut is dropped with a warning. It runs before every later step, so callouts, zoom
+and every export are made from the hidden picture.
+
+It hides pixels only: the narration audio, `<slug>-post.srt` and the subtitle tracks are
+not changed. Burned-in subtitles are pixels, so a box over them hides them.
 
 ## `callouts`
 
@@ -76,6 +88,44 @@ window edge inside a cut is an error. Warns when a callout reaches into the burn
 subtitle band (the bottom 20%) while a cue is showing (only when the subtitles are burned
 in: the edit map's `subtitles_burned`, missing counts as burned), or covers the presenter
 bubble (from `demo.json`'s `avatar`). Needs `rsvg-convert`.
+
+## `zoom`
+
+A list of windows that zoom into a rectangle of the page and back out.
+
+```json
+{"zoom": [{"box": [960, 120, 640, 360], "start": {"scene": "export", "at": "click Export"}, "end": 21.0}]}
+```
+
+- `box` (required): as for `redact`, and at least a quarter of the frame's width and of its
+  height (at most 4x). The view is the smallest rectangle with the frame's shape that holds
+  the box, centred on it and shifted to stay inside the frame. The output keeps the
+  source's size.
+- `start`, `end` (required): recipe times. The picture eases from the full frame into the
+  view over 0.4 s from `start`, holds, and eases back to the full frame at `end`. The ease
+  and the minimum window (1 s) are output seconds, so at speed 2 a window needs 2 s of
+  source. Windows may touch but not overlap. A window edge inside a cut is an error.
+
+What belongs to the page zooms with it: redactions and callouts (their positions stay
+source pixels). What belongs to the video does not: the watermark and the progress bar keep
+their place and size, and cards are untouched. Warns when a cue of burned-in subtitles
+shows during a window (the zoom crops or enlarges it; re-compose with `--no-burn-subs`), or
+when the view overlaps the presenter bubble.
+
+## `watermark`
+
+A logo image or a short text, in a corner for the whole video.
+
+- `image`: a PNG next to the recipe, or `text`: a short string (one of the two).
+- `corner`: `top-right` (default), `top-left`, `bottom-left`, `bottom-right`. The default
+  keeps clear of the overlay's keycaps (bottom-right), its Back badge (top-left) and the
+  presenter bubble (`bottom-left` by default; with the bubble at `top-right`, the default
+  is `bottom-left`).
+- `size`: the image's height or the text's font size, as a share of the video's height,
+  `0.02` to `0.3`, default `0.06`.
+- `opacity`: `0.1` to `1`, default `0.8`.
+
+A `text` watermark needs `rsvg-convert`; an `image` one does not.
 
 ## `progress_bar`
 
