@@ -263,7 +263,9 @@ def person_in(drawing, points):
     half = len(drawing) // 2
     face = face_in(drawing, points) > 0
     off = np.bincount(parts.ravel(), np.abs(drawing - paper).max(-1).ravel()) / sizes[:, -1]
-    islands = np.flatnonzero((sizes[:, -1] > 40) & (off < 5))  # not a pale ear
+    # Pale ears and white hair look like paper too, but no ear is above the eyes and hair is larger.
+    above = sizes[:, cv2.CC_STAT_TOP] + sizes[:, cv2.CC_STAT_HEIGHT] < points[EYES[0][0]][1]
+    islands = np.flatnonzero((sizes[:, -1] > 40) & (sizes[:, -1] < 400) & (above | (off < 5)))
     between = np.setdiff1d(islands, parts[face])
     gone = np.unique(np.r_[parts[0], parts[:half, 0], parts[:half, -1], between])
     return ~np.isin(parts, gone[gone > 0])
@@ -310,14 +312,24 @@ def framed(drawing):
     return drawing
 
 
+def throat_in(drawing, points):
+    """The model forgets to paint some necks: bare skin past the line of the jaw or of a beard."""
+    bare = np.abs(drawing - skin_of(drawing, points)).max(-1) < 40
+    bare[: int(points[LIPS_BELOW][1])] = False
+    face = face_in(drawing, points)
+    _, parts, sizes, _ = cv2.connectedComponentsWithStats((bare & (face == 0)).astype(np.uint8))
+    far = (parts > 0) & (cv2.dilate(face, np.ones((25, 25), np.uint8)) == 0)
+    solid = cv2.morphologyEx(far.astype(np.uint8), cv2.MORPH_OPEN, np.ones((4, 4))) > 0
+    beyond = np.bincount(parts[solid], minlength=len(sizes)) > 0.3 * sizes[:, cv2.CC_STAT_AREA]
+    beyond[0] = False
+    return beyond[parts]
+
+
 def head_and_body(painter, drawing, points, seed):
     """Two masks and where the head ends under the chin: at the neck, or at the end of a beard."""
     person, (x, y), top = person_in(drawing, points), points[CHIN].astype(int), points[FOREHEAD][1]
     beside = (y - int(top)) // 12
-    throat = person & (np.abs(drawing - skin_of(drawing, points)).max(-1) < 40)
-    throat[: int(points[LIPS_BELOW][1])] = False  # the model forgets the neck below a beard
-    throat &= cv2.dilate(face_in(drawing, points), np.ones((25, 25), np.uint8)) == 0
-    throat = cv2.morphologyEx(throat.astype(np.uint8), cv2.MORPH_OPEN, np.ones((4, 4))) > 0
+    throat = person & throat_in(drawing, points)
     for n in range(TRIES):
         painted = painter.paint(CUT + SAME, drawing[-DRAWN_PX:], seed + n)
         body = throat | (person & green(np.vstack([drawing[:-DRAWN_PX], painted])))
