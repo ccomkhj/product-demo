@@ -29,8 +29,8 @@ exactly. Otherwise start from `{}`.
 
 When the user names no edit, or wants to add themselves (camera, voice, an explanation in the
 middle), open the studio. Ask nothing first. Run it in the background (`run_in_background`)
-with `timeout: 7200000`, because it ends only when the user is done and a background command is
-otherwise stopped after 10 minutes:
+with `timeout: 7200000`, because it ends only when the user is done and some setups stop a background
+command after 10 minutes:
 
 ```
 uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/studio.py demos/<slug>
