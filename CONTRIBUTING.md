@@ -28,6 +28,10 @@ library, so there is nothing else to install.
 - **A change to what the video shows** (overlay, compose, a recipe): record a short demo with it and look at every
   sheet `scripts/check_video.py` writes. Tests don't see a ripple that is stuck on screen.
 - **A change to scene checks, sign-in or phone scenes**: walk through [`tests/manual-acceptance.md`](tests/manual-acceptance.md).
+- **A change to how reports are written** (`skills/report*/SKILL.md`, `references/stage-page.md`,
+  `references/pr-report.md`): make one report from the same source, such as a merged pull request, once with `main` and once
+  with your change, up to the cold read. Check that the new one still says what speaks against its claims. Tests don't
+  read a script.
 - **A design decision** gets a short record in [`docs/adr/`](docs/adr/).
 - **Words** have one meaning here: [`GLOSSARY.md`](GLOSSARY.md). The [guide](docs/guide.md#layout) says what each file is for.
 - Coding rules are in [`AGENTS.md`](AGENTS.md), for people and agents alike.
