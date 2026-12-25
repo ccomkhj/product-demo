@@ -2,7 +2,8 @@
  * The 3D presenter of a stage page: a small stylised person at the right edge who talks, looks at the viewer and
  * points at what the voice names. It is built here from a look (scripts/character.py), so there is no model to
  * load or license. scripts/stage_page.py puts it and its look (#character) in front of every 3D figure, unless
- * the user switched it off.
+ * the user switched it off. A look with a head gets that one, an anime portrait (head-anime.js) or a realistic one
+ * fitted to a photo (head.js); any other gets the sculpted one below.
  *
  * It knows nothing of the figure. It listens on the document to what a tour (tour-player.js) and a film (film.js) say:
  *   tour:speaking  true or false   it moves only while the voice speaks: a page at rest must be still
@@ -84,7 +85,8 @@
     m.castShadow = m.receiveShadow = true;
     return m;
   }
-  const matte = (color, more = {}) => new T.MeshStandardMaterial({ color, roughness: 0.9, ...more });
+  const anime = Boolean(look.head?.drawn), HEAD = anime ? 1.62 : 0.93; // the head's size on the shoulders
+  const matte = (color, more = {}) => (anime ? toon(color, more) : new T.MeshStandardMaterial({ color, roughness: 0.9, ...more }));
   const sided = { side: T.DoubleSide };
   /** A thin surface through rows of points. */
   function sheet(rows, material) {
@@ -94,7 +96,11 @@
     return mesh(g, material);
   }
 
-  const skin = new T.MeshStandardMaterial({ color: look.skin, roughness: 0.55 });
+  const skin = anime ? toon(look.skin) : new T.MeshStandardMaterial({ color: look.skin, roughness: 0.55 });
+  const real = look.head && !anime ? buildHead(look, JSON.parse(document.getElementById("head-mesh").textContent)) : null;
+
+  /** The sculpted head: { group, pose }, as head.js gives it. */
+  function sculptHead() {
 
   // --- the head, about 1.1 tall around its own middle, face towards +z
   const { width: W, length: L, jaw: J } = look.face, N = look.nose.width;
@@ -385,37 +391,51 @@
     picture.needsUpdate = true;
   }
 
+    return { group: head, pose: drawFace };
+  }
+
   // --- the body; the pit of the neck is the origin
   const person = new T.Group(), torso = new T.Group(), neck = new T.Group();
   person.add(torso);
   torso.add(neck);
+  const face = anime ? animeHead(look) : real || sculptHead(), head = new T.Group();
   neck.position.set(0, 0.02, -0.02);
   neck.add(head);
-  head.position.set(0, 0.62, 0.05);
-  head.scale.setScalar(0.93);
-  const top = look.top, cloth = matte(top.color, sided), trim = matte(tone(top.color, 0.12), sided);
-  const SHOULDER = 0.6 * look.body.shoulders, NECK = look.body.neck;
-  const neckShape = (p) => stick(p, [0, 0.5, 0], [0, -0.12, -0.03], 0.165 * NECK, 0.185 * NECK);
+  if (real) { // a realistic head brings its own neck, which stands in the collar
+    const place = new T.Group(), scale = 0.045;
+    place.scale.setScalar(scale);
+    place.position.set(0, 13.2 * scale, -0.06);
+    place.add(real.group);
+    torso.add(place);
+  } else {
+    head.add(face.group);
+    head.position.set(0, anime ? -0.03 : 0.62, anime ? 0.06 : 0.05);
+    head.scale.setScalar(HEAD);
+  }
+  const top = look.top, cloth = matte(top.color, sided), trim = matte(tone(top.color, anime ? 0.35 : 0.12), sided);
+  const SHOULDER = (anime ? 0.52 : 0.6) * look.body.shoulders, NECK = look.body.neck;
+  const neckShape = (p) => (real ? stick(p, [0, 0.5, -0.1], [0, -0.12, -0.1], 0.19, 0.19) : stick(p, [0, 0.5, 0], [0, -0.12, -0.03], 0.165 * NECK, 0.185 * NECK));
   function trunk(p) {
-    const q = mirrored(p), wide = look.body.shoulders;
+    const q = [Math.hypot(p[0], 0.05), p[1], p[2]], wide = (anime ? 0.88 : 1) * look.body.shoulders; // both halves, without a crease between them
     let s = stick(q, [0.12, -0.13, -0.03], [SHOULDER - 0.05, -0.25, -0.03], 0.13, 0.15);
     s = melt(s, egg(q, [0, -0.1, -0.1], [0.24, 0.13, 0.14]), 0.12); // up to the nape
     s = melt(s, egg(q, [0.12, -0.62, 0], [0.4 * wide, 0.52, 0.25]), 0.2);
     return melt(s, stick(q, [0.13 * wide, -1.1, 0], [0.13 * wide, -3, 0], 0.27, 0.28), 0.3);
   }
   const front = (shape, x, y) => reach(shape, [x, y, -0.05], [0, 0, 1], 1) - 0.05;
-  torso.add(mesh(sculpt((p) => melt(neckShape(p), egg(p, [0, -0.2, 0.03], [0.3, 0.1, 0.1]), 0.2), [0, 0.1, 0], 48, 40), skin), mesh(sculpt(trunk, [0, -0.9, 0], 128, 128), cloth));
+  torso.add(mesh(sculpt(trunk, [0, -0.9, 0], 128, 128), cloth));
+  if (!real) torso.add(mesh(sculpt((p) => melt(neckShape(p), egg(p, [0, -0.2, 0.03], [0.3, 0.1, 0.1]), 0.2), [0, 0.1, 0], 48, 40), skin));
 
   const collared = top.kind === "shirt";
   torso.add(sheet(Array.from({ length: 17 }, (_, i) => { // skin in the open collar, or in the round neckline
     const t = i / 16, y = mix(0.04, collared ? -0.4 : -0.17, t), half = collared ? 0.17 * (1 - t) ** 0.8 : Math.min(0.14 + 0.2 * t, 0.2 * Math.sqrt(1 - t * t));
-    return Array.from({ length: 13 }, (_, k) => { const x = half * (k / 6 - 1); return [x, y, front((p) => Math.min(trunk(p), neckShape(p)), x, y) + 0.012]; });
-  }), new T.MeshStandardMaterial({ color: look.skin, roughness: 0.55, ...sided })));
+    return Array.from({ length: 13 }, (_, k) => { const x = half * (k / 6 - 1); return [x, y, front((p) => Math.min(trunk(p), neckShape(p)), x, y) + (real ? 0.005 : 0.012)]; });
+  }), anime ? toon(look.skin, sided) : new T.MeshStandardMaterial({ color: look.skin, roughness: 0.55, ...sided })));
   if (collared) {
     for (const s of [-1, 1]) { // stands round the neck, folds over and ends in a point on the chest
       const rows = [[], [], [], []];
       for (let i = 0; i <= 16; i++) {
-        const t = i / 16, a = Math.PI * (1 - t * 0.86), r = 0.2 * NECK, x = s * Math.sin(a), z = Math.cos(a), ahead = 0.07 * smooth(0.4, 1, t);
+        const t = i / 16, a = Math.PI * (1 - t * 0.86), r = real ? 0.262 : 0.2 * NECK, x = s * Math.sin(a), z = Math.cos(a), ahead = 0.07 * smooth(0.4, 1, t);
         const y = mix(0.13, -0.05, smooth(0.35, 1, t)), fall = mix(0.1, 0.23, smooth(0.45, 1, t)), out = mix(0.05, 0.075, t);
         rows[0].push([x * r * mix(0.86, 0.96, t), y - 0.13 * (1 - t), z * r * mix(0.86, 1, t) + ahead - 0.02]);
         rows[1].push([x * r * 1.02, y, z * r + ahead - 0.02]);
@@ -494,8 +514,10 @@
     arm.thumb.joint.rotation.x = -0.7 * point;
   }
 
+  if (anime) for (const part of torso.children) if (part !== neck) inked(part, 0.008);
+
   // --- its place on the page
-  const TALL = 3.2, TOP = 1.38; // the height the canvas shows, in the person's units, and where its upper edge is
+  const TALL = 3.2, TOP = anime ? 1.66 : 1.38; // the height the canvas shows, in the person's units, and where its upper edge is
   const STANDS = 0.27; // where the person stands in the canvas, from its right edge: the rest is room for the arm
   const box = Object.assign(document.createElement("div"), { className: "demo-character" });
   const canvas = document.createElement("canvas");
@@ -514,15 +536,20 @@
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(20, 1, 1, 40);
-  scene.add(person, new T.HemisphereLight("#ffffff", "#e6c4a8", 1.7));
+  const sky = new T.HemisphereLight("#ffffff", "#e6c4a8", 1.7);
+  scene.add(person, sky);
   const sun = new T.DirectionalLight("#fff1e0", 2.3), rim = new T.DirectionalLight("#dfe8ff", 1.6);
-  sun.position.set(-2.2, 3, 3.6);
+  sun.position.set(...(anime ? [-1.5, 2.2, 5] : [-2.2, 3, 3.6])); // a drawn face is lit from nearer the viewer
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow, { bias: -0.0015, normalBias: 0.01, radius: 5 });
+  Object.assign(sun.shadow, { bias: -0.0015, normalBias: anime ? 0.05 : 0.01, radius: 5 });
   Object.assign(sun.shadow.camera, { left: -2.2, right: 2.2, top: 2, bottom: -3 });
   rim.position.set(2.5, 2, -3);
   scene.add(sun, rim);
+  if (real) {
+    reflectRoom(renderer, scene);
+    sky.intensity = 0.25; // the room lights it instead
+  }
 
   function measure() {
     const r = canvas.getBoundingClientRect();
@@ -530,7 +557,8 @@
     renderer.setSize(r.width, r.height, false);
     camera.aspect = r.width / r.height;
     camera.updateProjectionMatrix();
-    const x = -(0.5 - STANDS) * TALL * camera.aspect;
+    const across = TALL * camera.aspect, hair = anime ? HEAD * face.right + 0.06 : 0; // long hair stays on the page
+    const x = Math.max((STANDS - 0.5) * across, hair - across / 2);
     camera.position.set(x, TOP - TALL / 2, TALL / 2 / Math.tan((10 * Math.PI) / 180));
     camera.lookAt(x, camera.position.y, 0);
   }
@@ -542,7 +570,7 @@
 
   // Everything that moves is one number or vector here, chasing where it should be; the pose is drawn from these.
   const rest = (s) => ({ at: V(s * 0.7, -1.29, 0.1), along: V(s * -0.05, -1, 0.12), facing: V(-s, 0, 0.35), point: 0, curl: 0.28 });
-  const now = { mouth: 0, round: 0, teeth: 1, lift: 0, turn: -0.12, yaw: 0, pitch: 0, roll: 0, gaze: [0, 0], right: rest(-1), left: rest(1) };
+  const now = { sway: 0, mouth: 0, round: 0, teeth: 1, lift: 0, turn: -0.12, yaw: 0, pitch: 0, roll: 0, gaze: [0, 0], right: rest(-1), left: rest(1) };
   const wave = (rate, phase = 0) => Math.sin(clock * rate + phase);
 
   /** Where the target is seen from the shoulder, in the person's units; x to the viewer's right, y up. */
@@ -570,7 +598,7 @@
   }
 
   function wanted() {
-    const w = { mouth: loud, round: speaking ? 0.5 + 0.5 * wave(7.3) : 0, teeth: speaking ? 0 : 1, lift: 0, turn: -0.12, yaw: 0, pitch: 0, roll: 0, gaze: [0, 0], right: rest(-1), left: rest(1) };
+    const w = { sway: speaking ? 1 : 0, mouth: loud, round: speaking ? 0.5 + 0.5 * wave(7.3) : 0, teeth: speaking ? 0 : 1, lift: 0, turn: -0.12, yaw: 0, pitch: 0, roll: 0, gaze: [0, 0], right: rest(-1), left: rest(1) };
     if (!speaking) return w;
     w.lift = smooth(0.55, 1, loud);
     w.yaw = 0.07 * wave(0.9);
@@ -620,12 +648,13 @@
   function draw({ stiff = false } = {}) {
     const back = stiff ? 0 : now.turn * 0.5; // the body turns to the figure, the face stays with the viewer
     person.rotation.y = now.turn;
-    torso.rotation.set(0.012 * wave(1.9), 0, 0);
+    torso.rotation.set(0.012 * now.sway * wave(1.9), 0, 0);
     neck.rotation.set(now.pitch * 0.4, now.yaw * 0.4 - back, now.roll * 0.4);
     head.rotation.set(now.pitch * 0.6, now.yaw * 0.6 - back, now.roll * 0.6);
+    real?.turn(now.pitch, now.yaw - 2 * back, now.roll);
     bend(right, now.right);
     bend(left, now.left);
-    drawFace({ open: now.mouth, round: now.round, smile: mix(0.75, 1, now.teeth), teeth: now.teeth, blink: blinkNow(), lift: now.lift, gaze: now.gaze });
+    face.pose({ open: now.mouth, round: now.round, smile: mix(0.75, 1, now.teeth), teeth: now.teeth, blink: blinkNow(), lift: now.lift, gaze: now.gaze });
     renderer.render(scene, camera);
   }
 
@@ -661,16 +690,18 @@
 
   /** Its picture as a data URL, turned by degrees: how setup compares it with photos. */
   window.__character = {
+    ready: face.ready,
     portrait(turn, whole = false) {
       Object.assign(now, { turn: (turn * Math.PI) / 180, teeth: 1 });
-      const look = V(0, whole ? -0.25 : 0.62, 0);
-      camera.position.set(0, look.y, whole ? 9.6 : 4.7);
+      const look = V(0, whole ? (anime ? -0.05 : -0.25) : real ? 0.66 : anime ? 0.84 : 0.62, 0);
+      camera.position.set(0, look.y, whole ? (anime ? 10.2 : 9.6) : anime ? 5.6 : 4.7);
       camera.lookAt(look);
       draw({ stiff: true });
       return canvas.toDataURL();
     },
   };
 
+  face.ready?.then(() => draw());
   new ResizeObserver(() => { measure(); draw(); }).observe(canvas);
   canvas.addEventListener("webglcontextrestored", draw);
   measure();

@@ -11,10 +11,10 @@ npm init -y >/dev/null
 npm install --silent "three@$version" esbuild
 cat > entry.js <<'JS'
 export {
-  AmbientLight, BoxGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide,
+  AdditiveBlending, AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide,
   Euler, ExtrudeGeometry, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, Object3D, PCFShadowMap, Path, PerspectiveCamera, PlaneGeometry, Quaternion, Raycaster,
-  SRGBColorSpace, Scene, ShadowMaterial, Shape, ShapeGeometry, SphereGeometry, Spherical, TorusGeometry, TubeGeometry, Vector2, Vector3,
+  MeshStandardMaterial, Object3D, PCFShadowMap, PMREMGenerator, Path, PerspectiveCamera, PlaneGeometry, Quaternion, Raycaster,
+  RepeatWrapping, SRGBColorSpace, Scene, ShaderChunk, ShadowMaterial, Shape, ShapeGeometry, SphereGeometry, Spherical, TorusGeometry, TubeGeometry, Vector2, Vector3,
   WebGLRenderer,
 } from "three";
 JS

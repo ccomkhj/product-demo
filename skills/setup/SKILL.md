@@ -79,7 +79,7 @@ Then ask the follow-ups that apply, again in one call:
 | Languages to record (multiSelect) | own voice | English · German · Keep what I have (only with `ready: true`); any other via Other |
 | Which free voice | free voice | Warm woman, American (`af_heart`) · Man, American (`am_michael`) · Woman, British (`bf_emma`) · Man, British (`bm_george`) |
 | Which paid voice | OpenAI or ElevenLabs | OpenAI `alloy` · OpenAI `nova` · ElevenLabs (voice ID via Other) |
-| 3D character, who presents 3D reports in place of the photo | Presenter | Looks like me, made from my photos (one is enough, more angles come closer; paths via Other) · A neutral person · Nobody |
+| 3D character, who presents 3D reports in place of the photo | Presenter | Looks like me, made from a photo from the front (path via Other) · A neutral person · Nobody |
 | Photo corner | a photo | Wherever it covers the least · Bottom left · Bottom right · Top right |
 
 When a language already has a voice, say so in its label ("German (already recorded)"): picking it
@@ -110,7 +110,9 @@ Save a new photo with `own_voice.py --photo <path>`.
 ## 5. Make the 3D character
 
 For "Looks like me", follow `${CLAUDE_PLUGIN_ROOT}/references/character.md`. The saved presenter photo counts as a front
-photo; ask once whether there are others from the side. It saves the look itself.
+photo; use it unless the user names a better one. An image model on this computer draws them as an anime character and the user picks
+one of four; tell them about the 5 GB download first. Offer the realistic head when they prefer it or have less than 16 GB of memory, and
+the cartoon only when both fail or they ask for it. It saves the look itself.
 
 For "A neutral person" when the status table says `on, with its own look`: tell the user this replaces that look, then save
 an empty one, `{}` in a temporary `look.json`, with `character.py save look.json` (short for the same command as in `character.md`).
