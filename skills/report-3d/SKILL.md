@@ -48,8 +48,24 @@ What works on screen:
   their names: look from the side, or shift each one a little.
 - Stand things on the `floor`: the shadow is what makes them objects.
 
+## The character
+
+Folding adds a 3D person at the right who presents the page: they talk, look at the viewer and point (ADR-0021).
+`stage_page.py` prints `character on`, or nothing when the user switched it off; `--no-character` leaves it out of this page.
+Nothing on the page has to be written for it. What it needs is in the spec:
+
+- Every `click` and `point` has an `at`, and a `state` or `part`. The arm goes to the pin on show with that part or that state;
+  its name lights up when the voice says it.
+- When several pins lead to the same state, `target` decides: name the pin as it is written on the page ("the Voice pin").
+- Point at what the voice names. Between two moves the character talks with its hands, so don't add moves to keep it busy.
+
+The scene steps back to leave it room. When a figure then looks small, move the `eye` nearer and check again.
+A page made before the character can fail `readable` or `presenter` once it is folded again, because its pins stand closer together:
+spread the parts or turn the camera in the states the check names, or fold it with `--no-character`.
+
 ## Checking it
 
 The stage check also catches what 3D gets wrong: a scene that never stops drawing (`settles`),
-a pin behind the panel or another pin (`reachable`) and pin names that collide or leave the window (`readable`).
+a pin behind the panel or another pin (`reachable`), one under the character (`presenter`) and pin names that collide, are
+covered or leave the window (`readable`).
 It does not notice a pin whose part is off camera: the pin stays at the edge, so look for one there.

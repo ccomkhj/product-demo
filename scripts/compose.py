@@ -23,6 +23,9 @@ their frozen frames are dropped with mpdecimate, each segment is held back until
 the narration reaches its action's `at` phrase, and the scene is fitted to its
 narration (see edit_plan). The scenes are joined in spec order and muxed with
 the narration as 30 fps H.264 + AAC.
+A 3D page with the character (character.py) is not recorded: compose films it (film.py) from the
+page, the spec and the narration, so it needs no RAW or TIMELINE, and the character stands where the
+bubble would. --raw composes a recording of it instead.
 Every ffmpeg command is built as an argument list by a ``*_cmd`` function and
 run separately by ``run``; ``RawVideo`` is how the edit plan measures the raw video.
 """
@@ -39,12 +42,15 @@ from xml.sax.saxutils import escape as xml_escape
 
 import demo_paths
 import edit_map
+import film
 import phone_frame
 import proc
 from avatar import Avatar, burn_avatar, even, geometry
+from character import presents
 from demo_spec import SpecError, load_spec, read_json_object
-from edit_plan import FPS, PlanError, build_plan, load_timeline
+from edit_plan import FPS, PlanError, build_plan, film_plan, load_timeline
 from subtitles import srt_text
+from tour import TourError
 from tts import SAMPLE_RATE
 from voice_config import saved_photo
 
@@ -365,12 +371,12 @@ def transcript_text(title, plan):
 def cue_svg(text, width, height, reserve=0):
     """Render one cue as a transparent ``width``-wide SVG strip of centred text on a dark band.
 
-    Lines wrap to keep ``reserve`` pixels clear at both sides. Returns (svg, strip_height).
+    Lines wrap so that their band keeps ``reserve`` pixels clear at both sides. Returns (svg, strip_height).
     Used to burn subtitles when ffmpeg lacks libass.
     """
     font = max(14, round(height * 0.045))
     line_h = round(font * 1.3)
-    per_line = max(10, int(min(width * 0.85, width - 2 * reserve) / (font * 0.55)))
+    per_line = max(10, int(min(width * 0.85, width - 2 * reserve - font) / (font * 0.55)))
     lines = textwrap.wrap(text, per_line) or [""]
     strip_h = line_h * len(lines) + font
     tspans = "".join(
@@ -529,7 +535,7 @@ def _overlay_band(text, width, height, reserve):
 
 
 def _libass_side_margin(reserve, width):
-    return max(LIBASS_MARGIN, math.ceil(reserve * LIBASS_WIDTH / width))
+    return max(LIBASS_MARGIN, math.ceil(reserve * LIBASS_WIDTH / width) + LIBASS_BOX)
 
 
 def compose(spec, timeline, durations, raw, audio_dir, out, work_dir, method=None, avatar=None):
@@ -541,14 +547,11 @@ def compose(spec, timeline, durations, raw, audio_dir, out, work_dir, method=Non
     audio_dir, work_dir = Path(audio_dir), Path(work_dir)
     raw_video = RawVideo(raw, work_dir)
     plan = build_plan(spec, timeline, durations, raw_video)
-    wavs = {scene.id: audio_dir / f"{scene.id}.wav" for scene in plan.scenes}
-    for scene_id, wav in wavs.items():
-        if not wav.is_file():
-            raise ComposeError(f"narration audio for scene '{scene_id}' not found: {wav}")
+    audio_parts = narration_parts(plan, audio_dir)
     reserve = geometry(avatar, *_frame(spec["viewport"])).reserve if avatar else 0
     layouts = phone_layouts(plan, spec, reserve, raw_video)
 
-    list_lines, audio_parts = [], []
+    clips = []
     for index, scene in enumerate(plan.scenes):
         parts = [
             (raw_video.decimated(segment.trim_start, segment.trim_end), segment.lead_frames)
@@ -569,25 +572,48 @@ def compose(spec, timeline, durations, raw, audio_dir, out, work_dir, method=Non
         else:
             placement = viewport_filters(spec["viewport"])
             run(fit_cmd(synced, scene.fit, scene.frames, placement, fitted))
-        list_lines.append(f"file '{fitted.as_posix()}'")
-        audio_parts.append((wavs[scene.id], scene.scene_s))
-    list_file = work_dir / "scenes.txt"
-    list_file.write_text("\n".join(list_lines) + "\n")
-
-    video, audio = work_dir / "video.mp4", work_dir / "audio.wav"
-    run(concat_video_cmd(list_file, video))
+        clips.append(fitted)
+    audio = work_dir / "audio.wav"
     run(concat_audio_cmd(audio_parts, audio))
+    finish(plan, clips, audio, spec["viewport"], out, work_dir, method, reserve, avatar)
+    return plan
+
+
+def compose_film(spec, page, durations, audio_dir, out, work_dir, method=None):
+    """The same video for a page the 3D character presents, which is filmed instead of recorded."""
+    work_dir = Path(work_dir)
+    plan = film_plan(spec, durations)
+    audio = work_dir / "audio.wav"
+    run(concat_audio_cmd(narration_parts(plan, audio_dir), audio))
+    clips, reserve = film.film(page, spec, plan, audio, _frame(spec["viewport"]), work_dir)
+    finish(plan, clips, audio, spec["viewport"], out, work_dir, method, reserve)
+    return plan
+
+
+def narration_parts(plan, audio_dir):
+    """[(WAV, scene length)] in plan order, checked before anything slow starts."""
+    parts = [(Path(audio_dir) / f"{scene.id}.wav", scene.scene_s) for scene in plan.scenes]
+    for wav, _ in parts:
+        if not wav.is_file():
+            raise ComposeError(f"narration audio for scene '{wav.stem}' not found: {wav}")
+    return parts
+
+
+def finish(plan, clips, audio, viewport, out, work_dir, method, reserve, avatar=None):
+    """Join the clips and add what every video gets, however its pictures were made."""
+    list_file, video = work_dir / "scenes.txt", work_dir / "video.mp4"
+    list_file.write_text("".join(f"file '{clip.as_posix()}'\n" for clip in clips))
+    run(concat_video_cmd(list_file, video))
     if method is not None:
         burned = work_dir / "burned.mp4"
-        burn_subtitles(video, plan.cues, spec["viewport"], method, burned, work_dir, reserve)
+        burn_subtitles(video, plan.cues, viewport, method, burned, work_dir, reserve)
         video = burned
     if avatar is not None:
         bubbled = work_dir / "bubbled.mp4"
-        burn_avatar(video, audio, avatar, spec["viewport"], FPS, bubbled, work_dir, run)
+        burn_avatar(video, audio, avatar, viewport, FPS, bubbled, work_dir, run)
         video = bubbled
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     run(mux_cmd(video, audio, out))
-    return plan
 
 
 def main(argv=None):
@@ -615,7 +641,8 @@ def main(argv=None):
     srt_path, transcript_path = demo_paths.srt(out), out.parent / "transcript.md"
     try:
         spec = load_spec(args.spec)
-        timeline = load_timeline(args.timeline or demo_paths.timeline(demo_dir))
+        page = None if args.raw else presented_page(demo_dir)
+        timeline = None if page else load_timeline(args.timeline or demo_paths.timeline(demo_dir))
         durations = read_json_object(
             args.durations or demo_paths.durations(audio_dir),
             "durations",
@@ -624,7 +651,7 @@ def main(argv=None):
             shape="a JSON object of scene id -> seconds",
         )
         raw = args.raw or demo_paths.raw(demo_dir)
-        avatar = spec_avatar(spec, demo_dir)
+        avatar = None if page else spec_avatar(spec, demo_dir)
         method = burn_method() if args.burn_subs is not False else None
         if method is None and args.burn_subs:
             raise ComposeError(
@@ -639,23 +666,34 @@ def main(argv=None):
                 file=sys.stderr,
             )
         with tempfile.TemporaryDirectory(prefix="compose-") as work_dir:
-            plan = compose(
-                spec,
-                timeline,
-                durations,
-                raw,
-                audio_dir,
-                out,
-                work_dir,
-                method=method,
-                avatar=avatar,
-            )
+            if page:
+                plan = compose_film(spec, page, durations, audio_dir, out, work_dir, method)
+            else:
+                plan = compose(
+                    spec,
+                    timeline,
+                    durations,
+                    raw,
+                    audio_dir,
+                    out,
+                    work_dir,
+                    method=method,
+                    avatar=avatar,
+                )
         srt_path.write_text(srt_text(plan.cues), encoding="utf-8")
-        edit_map.write(edit_map.build(spec, plan, method is not None), out)
+        glide_s = 0 if page else edit_map.GLIDE_S
+        edit_map.write(edit_map.build(spec, plan, method is not None, glide_s), out)
         transcript_path.write_text(
             transcript_text(spec.get("title") or demo_dir.name, plan), encoding="utf-8"
         )
-    except (SpecError, PlanError, phone_frame.PhoneFrameError, ComposeError) as exc:
+    except (
+        SpecError,
+        PlanError,
+        TourError,
+        film.FilmError,
+        phone_frame.PhoneFrameError,
+        ComposeError,
+    ) as exc:
         print(f"compose: error: {exc}", file=sys.stderr)
         return 1
 
@@ -678,9 +716,19 @@ def main(argv=None):
         f"{f'burned in ({method})' if method else 'not burned in'}"
     )
     print(f"transcript\t{transcript_path}")
+    if page:
+        bubble = ", in place of the photo bubble" if "avatar" in spec else ""
+        print(f"character\tfilmed{bubble}")
     if avatar:
         print(f"avatar\t{avatar.corner}\t{avatar.image}")
     return 0
+
+
+def presented_page(demo_dir):
+    """The demo's stage page when the 3D character presents it, else None."""
+    page = demo_paths.page(demo_dir)
+    text = page.read_text(encoding="utf-8") if page.is_file() else ""
+    return text if presents(text) else None
 
 
 def spec_avatar(spec, demo_dir):

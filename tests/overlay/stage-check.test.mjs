@@ -26,6 +26,11 @@ const BROKEN = {
   "/cut-name": page(`<button style="position:absolute;right:4px;top:80px;width:40px;height:40px"><span style="position:absolute;left:0;white-space:nowrap">A name too long to fit</span></button>`),
   "/names-collide": page(`<button style="position:absolute;left:40px;top:80px;width:40px;height:40px"><span style="position:absolute;left:40px;white-space:nowrap">The cursor</span></button>
     <button style="position:absolute;left:120px;top:84px;width:40px;height:40px"><span>Page</span></button>`),
+  "/on-a-card": page(`<div role="button" aria-label="Card" style="position:absolute;left:40px;top:80px;width:400px;height:200px"></div>
+    <button style="position:absolute;left:80px;top:120px;width:120px;height:40px"><span>Details</span></button>`),
+  "/name-covered": page(`<button style="position:absolute;left:40px;top:80px;width:40px;height:40px"><span style="position:absolute;left:40px;white-space:nowrap">The cursor</span></button>
+    <button aria-label="Page" style="position:absolute;left:100px;top:80px;width:40px;height:40px"></button>`),
+  "/own-presenter": page(`<div class="presenter"><button style="width:80px;height:40px">Slides</button></div>`),
   "/spills": page(`<div style="width:120px;height:40px;background:#fff"><p style="margin:0">Far more words than this card has room for</p></div>`),
   "/folded": page(`<div style="width:300px;height:40px;background:#fff;overflow:hidden"><p style="margin:0;height:40px">In view</p><p>Folded away</p></div>`),
   "/targets": page(`<button style="width:12px;height:12px;padding:0;border:0"></button>
@@ -85,6 +90,17 @@ describe("stage check", { skip: !chromePath && "Chrome not found" }, () => {
 
     assert.deepEqual(rules(result), ["settles"]);
     assert.match(result.problems[0].detail, /still draws/);
+  });
+
+  test("a button on a clickable card is fine, a target over another one's name is not", async () => {
+    const covered = await check("/name-covered");
+
+    assert.deepEqual((await check("/on-a-card")).problems.filter((p) => p.rule === "readable"), []);
+    assert.deepEqual(covered.problems.map((p) => p.detail), ['<button> "Page" covers the name on <button> "The cursor"']);
+  });
+
+  test("a page may call something of its own a presenter", async () => {
+    assert.deepEqual((await check("/own-presenter")).problems, []);
   });
 
   test("text that runs out of its card breaks fits, text folded away on purpose does not", async () => {

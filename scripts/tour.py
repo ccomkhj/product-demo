@@ -14,6 +14,7 @@ Stdlib only; needs ffmpeg on PATH.
 import argparse
 import base64
 import json
+import math
 import re
 import sys
 import tempfile
@@ -22,11 +23,14 @@ from pathlib import Path
 
 import demo_paths
 import proc
+from avatar import mouth_levels, read_wav
 from demo_spec import SpecError, load_spec, spoken_parts
 from narration import Narration
 from stage_page import ASSETS, script_text
 from tts import SAMPLE_RATE
 
+LEAD_S = 0.55  # the character's arm needs this long, so it points when the word is said
+VOICE_FPS = 30  # how often a page hears how loud the voice is
 GAP_S = 0.45  # a breath between scenes, which run on without one in the voice files
 DEFAULT_MISS = "Not that one. Try another."
 
@@ -46,6 +50,27 @@ def plan(spec, seconds):
         starts[part["id"]] = clock
         clock += seconds[part["id"]] + GAP_S
 
+    scenes = plan_scenes(spec, starts, seconds)
+    for scene in scenes:
+        # An arm that is already on its way would give the answer away. (A film asks nothing.)
+        asked = scene.get("ask", {}).get("t", math.inf)
+        for move in scene["moves"]:
+            if move["t"] >= asked:
+                move["aim"] = max(move["aim"], asked)
+    asides = {}
+    for aside in spec.get("asides", []):
+        start, length = starts[aside["id"]], seconds[aside["id"]]
+        asides[aside["part"]] = {
+            "start": round(start, 3),
+            "end": round(start + length, 3),
+            "state": aside["state"],
+            "cues": _cues(aside, start, length),
+        }
+    return {"title": spec.get("title", ""), "scenes": scenes, "asides": asides}
+
+
+def plan_scenes(spec, starts, seconds):
+    """What the page does in each scene; a tour and a film differ only in where the scenes start."""
     scenes, view = [], None
     for scene in spec["scenes"]:
         start, length = starts[scene["id"]], seconds[scene["id"]]
@@ -74,17 +99,7 @@ def plan(spec, seconds):
                 "miss": ask.get("miss", DEFAULT_MISS),
             }
         scenes.append(planned)
-
-    asides = {}
-    for aside in spec.get("asides", []):
-        start, length = starts[aside["id"]], seconds[aside["id"]]
-        asides[aside["part"]] = {
-            "start": round(start, 3),
-            "end": round(start + length, 3),
-            "state": aside["state"],
-            "cues": _cues(aside, start, length),
-        }
-    return {"title": spec.get("title", ""), "scenes": scenes, "asides": asides}
+    return scenes
 
 
 def _hash(scene):
@@ -124,7 +139,13 @@ def _moves(scene, start, length):
                 f"scene '{scene['id']}': the click on {action.get('target')!r} needs a 'state', "
                 "the hash it leads to"
             )
-        moves += [{"t": when, key: action[key]} for key in ("state", "part") if key in action]
+        aim = round(max(start, when - LEAD_S), 3)
+        words = action.get("target", "")
+        moves += [
+            {"t": when, "aim": aim, key: action[key], "target": words}
+            for key in ("state", "part")
+            if key in action
+        ]
     return moves
 
 
@@ -155,7 +176,8 @@ def check_views(tour, page):
 
 
 def join_audio(ids, audio_dir, out):
-    """Write the parts end to end with a gap after each; return each one's length in seconds."""
+    """Write the parts end to end with a gap after each; return each one's length in seconds,
+    and how far a mouth opens on each frame of the whole."""
     seconds = {}
     with tempfile.TemporaryDirectory(prefix="tour-") as tmp:
         joined = Path(tmp) / "joined.wav"
@@ -178,7 +200,8 @@ def join_audio(ids, audio_dir, out):
             + ["-movflags", "+faststart", str(out)],
             error=TourError,
         )
-    return seconds
+        voice = mouth_levels(*read_wav(joined), VOICE_FPS)
+    return seconds, voice
 
 
 def assemble(page, tour, audio):
@@ -210,7 +233,8 @@ def build(demo_dir, out=None):
     ids = [part["id"] for part in spoken_parts(spec)]
     with tempfile.TemporaryDirectory(prefix="tour-") as tmp:
         sound = Path(tmp) / "tour.m4a"
-        tour = plan(spec, join_audio(ids, demo_paths.audio_dir(demo_dir), sound))
+        seconds, voice = join_audio(ids, demo_paths.audio_dir(demo_dir), sound)
+        tour = {**plan(spec, seconds), "fps": VOICE_FPS, "voice": voice}
         check_views(tour, page)
         html = assemble(page, tour, sound.read_bytes())
     out = out or demo_paths.tour(demo_dir)

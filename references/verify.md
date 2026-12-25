@@ -14,6 +14,7 @@ sync  flash at <s>s in the raw video
 total  <s>s  <video path>
 subtitles  <n> cues  <.srt path>  <burned in (subtitles|overlay)|not burned in>
 transcript  <transcript.md path>
+character  filmed
 ```
 
 - `video`: the scene's length after frozen frames are dropped and the holds before its
@@ -55,6 +56,14 @@ desktop layout squeezed narrow). There is no arrow cursor anywhere. Taps show a 
 fingertip with the ripple, and a `point` shows a fingertip hovering on its target. An
 arrow cursor, or the desktop layout, in a phone scene means the switch or the
 `__demo.device('phone')` call after injection was missed.
+
+**A page the 3D character presents** is filmed, so its sheet differs. There is no cursor and no ripple. In each row:
+
+- column 1: the arm is up and points towards the pin the voice names, and that pin's name is filled with its colour;
+- the character covers no name, no lit part and no subtitle;
+- column 4: the arm is down again, or already on its way to the next pin.
+
+Then look at one pause between two scenes: the mouth is shut while nothing is said.
 
 ## Frames: dense tile around one moment
 

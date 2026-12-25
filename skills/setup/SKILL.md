@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up product-demo on this computer. Checks and installs the tools it needs, shows the current settings, and interviews the user about voice, presenter photo, subtitles and video format. Use when the user wants to set up or configure product-demo, see its settings, change a saved one (voice, photo, subtitles, size), or when a product-demo command is missing.
+description: Set up product-demo on this computer. Checks and installs the tools it needs, shows the current settings, and interviews the user about voice, presenter (photo and 3D character), subtitles and video format. Use when the user wants to set up or configure product-demo, see its settings, change a saved one (voice, photo, 3D character, subtitles, size), turn photos into a 3D character, or when a product-demo command is missing.
 argument-hint: "[what to change]"
 ---
 
@@ -66,7 +66,7 @@ in its label.
 | Topic | Options |
 |-------|---------|
 | Voice | My own voice (you read a short text once; it stays on this computer; only with `can_clone: true`) · A free ready-made voice · OpenAI or ElevenLabs (paid; only when `OPENAI_API_KEY` or `ELEVENLABS_API_KEY` is set) |
-| Presenter photo | No photo · My saved photo (only with `photo: true`) · A new photo (path via Other) |
+| Presenter | No photo · My saved photo (only with `photo: true`) · A new photo (path via Other) |
 | Subtitles | Always visible in the video · In a separate file, so viewers can switch them on |
 | Video format | Widescreen, 1920×1080 · Smaller widescreen, 1280×720 · Vertical, 1080×1920 · Show my app on a phone |
 
@@ -79,6 +79,7 @@ Then ask the follow-ups that apply, again in one call:
 | Languages to record (multiSelect) | own voice | English · German · Keep what I have (only with `ready: true`); any other via Other |
 | Which free voice | free voice | Warm woman, American (`af_heart`) · Man, American (`am_michael`) · Woman, British (`bf_emma`) · Man, British (`bm_george`) |
 | Which paid voice | OpenAI or ElevenLabs | OpenAI `alloy` · OpenAI `nova` · ElevenLabs (voice ID via Other) |
+| 3D character, who presents 3D reports in place of the photo | Presenter | Looks like me, made from my photos (one is enough, more angles come closer; paths via Other) · A neutral person · Nobody |
 | Photo corner | a photo | Wherever it covers the least · Bottom left · Bottom right · Top right |
 
 When a language already has a voice, say so in its label ("German (already recorded)"): picking it
@@ -106,7 +107,15 @@ paid voice has no preview.
 
 Save a new photo with `own_voice.py --photo <path>`.
 
-## 5. Save and confirm
+## 5. Make the 3D character
+
+For "Looks like me", follow `${CLAUDE_PLUGIN_ROOT}/references/character.md`. The saved presenter photo counts as a front
+photo; ask once whether there are others from the side. It saves the look itself.
+
+For "A neutral person" when the status table says `on, with its own look`: tell the user this replaces that look, then save
+an empty one, `{}` in a temporary `look.json`, with `character.py save look.json` (short for the same command as in `character.md`).
+
+## 6. Save and confirm
 
 ```bash
 own_voice.py --save-defaults '<json>'
@@ -121,11 +130,13 @@ whole, so repeat the parts of it that stay the same:
   "avatar": {"profile": "own_photo", "corner": "top-right"},
   "viewport": {"width": 1920, "height": 1080},
   "device": "desktop",
-  "burn_subs": true
+  "burn_subs": true,
+  "character": true
 }
 ```
 
 A free voice is `{"backend": "kokoro", "voice": "am_michael"}`. No photo is `"avatar": false`.
+"Nobody" is `"character": false`, which keeps a saved look for later; a neutral person is `true` without a saved look (step 5).
 Add `size` (0.05 to 0.5, normally 0.2) to `avatar` only when the user wants a smaller or larger photo.
 Leave out `corner` for "Wherever it covers the least". "Show my app on a phone" is
 `"device": "phone"`; every other format is `"device": "desktop"`. An own voice needs no
@@ -133,7 +144,7 @@ Leave out `corner` for "Wherever it covers the least". "Show my app on a phone" 
 
 Run the status table again and paste it. Done when it shows every answer.
 
-## 6. Continue
+## 7. Continue
 
 When you added the chrome-devtools tools or changed Node, stop here: tell the user to restart Claude
 Code, and give them the exact `/product-demo:run` line to paste afterward.

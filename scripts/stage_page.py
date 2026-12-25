@@ -2,11 +2,14 @@
 """Fold a stage page's source into the one file that is recorded and shared.
 
 Usage:
-    uv run python scripts/stage_page.py demos/<slug>
+    uv run python scripts/stage_page.py demos/<slug> [--no-character]
 
 Reads demos/<slug>/page/src/index.html and writes demos/<slug>/page/index.html with every
 script, stylesheet and image inside it. A name in the source is looked up next to it, then in
 the plugin's assets/, so a page refers to shared code instead of copying it.
+
+A page with a 3D figure also gets the 3D character that presents it (character.py), unless the
+user switched it off in setup; ``--no-character`` leaves it out of this page only.
 
 Stdlib only.
 """
@@ -18,9 +21,11 @@ import re
 import sys
 from pathlib import Path
 
+import character
 import demo_paths
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
+FIGURE_3D = "stage-3d.js"
 
 _COMMENT = re.compile(r"(<!--.*?-->)", re.DOTALL)
 _SCRIPT = re.compile(r"""<script\s+src=["']([^"']+)["']\s*>\s*</script>""")
@@ -37,11 +42,17 @@ class PageError(RuntimeError):
     """Raised when a page can't be made self-contained."""
 
 
-def inline(html, folder):
-    """A page opened from disk may not read its neighbours, so it has to carry them."""
+def inline(html, folder, look=None):
+    """A page opened from disk may not read its neighbours, so it has to carry them.
+
+    With a ``look``, a 3D figure also brings its presenter, so no page can forget it."""
 
     def script(match):
-        return f"<script>\n{script_text(_read(match[1], folder))}\n</script>"
+        tag = f"<script>\n{script_text(_read(match[1], folder))}\n</script>"
+        if match[1] != FIGURE_3D or look is None:
+            return tag
+        presenter = script_text(_read("character.js", folder))
+        return f"{character.markup(look)}\n<script>\n{presenter}\n</script>\n{tag}"
 
     def style(match):
         return f"<style>\n{_CSS_URL.sub(picture, _read(match[1], folder))}\n</style>"
@@ -88,25 +99,31 @@ def _read(name, folder):
     return _find(name, folder).read_text(encoding="utf-8")
 
 
-def build(demo_dir):
+def build(demo_dir, look=None):
     source = demo_paths.page_source(demo_dir)
     if not source.is_file():
         raise PageError(f"no page source {source}")
     page = demo_paths.page(demo_dir)
-    page.write_text(inline(source.read_text(encoding="utf-8"), source.parent), encoding="utf-8")
+    html = inline(source.read_text(encoding="utf-8"), source.parent, look)
+    page.write_text(html, encoding="utf-8")
     return page
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("demo_dir", type=Path, help="the demo folder, demos/<slug>")
+    parser.add_argument(
+        "--no-character", action="store_true", help="leave the 3D character out of this page"
+    )
     args = parser.parse_args(argv)
     try:
-        page = build(args.demo_dir)
-    except PageError as exc:
+        page = build(args.demo_dir, None if args.no_character else character.presenter())
+    except (PageError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     print(f"page\t{page}\t{page.stat().st_size / 1e6:.1f} MB")
+    if character.presents(page.read_text(encoding="utf-8")):
+        print("character\ton")
     return 0
 
 

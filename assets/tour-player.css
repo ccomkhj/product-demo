@@ -3,6 +3,8 @@
   position: fixed; inset: auto 0 0 0; height: 20vh; z-index: 10; padding: 0 3.2vw 2.4vh;
   display: flex; flex-direction: column; justify-content: flex-end; gap: 1.6vh; color: var(--text);
 }
+body:has(.tour) .demo-character { bottom: 20vh; }
+body:has(.tour) .demo-character canvas { mask-image: linear-gradient(#000 86%, transparent); } /* not cut off in mid-air */
 .tour button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; }
 .tour button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: .4rem; }
 .tour [hidden] { display: none; }
@@ -27,6 +29,7 @@
 body:has(.tour[data-mode="ask"]) [data-part] { box-shadow: 0 0 0 .3rem color-mix(in srgb, var(--accent) 35%, transparent); }
 [data-part].picked { box-shadow: 0 0 0 .45rem var(--accent) !important; }
 @media (max-aspect-ratio: 1/1) {
+  body:has(.tour) { --person: 0px; } /* the listening bar needs the whole band, so no character (stage-3d.css) */
   .tour-say { flex-direction: column; gap: .5rem; }
   .tour-caption, .tour[data-mode="idle"] .tour-caption, .tour[data-mode="done"] .tour-caption { font-size: 1.02rem; order: 0; }
   .tour .tour-main { font-size: 1.05rem; }

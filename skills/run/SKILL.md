@@ -169,6 +169,8 @@ differences per scene; it exits 1 on any `check`. On `check`:
 
 ## 5. Record
 
+A 3D stage page with the character is not recorded. `stage_page.py` printed `character on` for it: skip this step, step 6 films it.
+
 Follow `${CLAUDE_PLUGIN_ROOT}/references/mcp-recipes.md` literally: its "Recording start and stop" section, then
 one action recipe per spec action. With phone scenes, also run readiness step 6 (phone
 size and `(pointer: coarse)`) before recording, and switch device in the gap before each
@@ -207,7 +209,8 @@ line per synced action with its start time, then a `total` line, and writes `<sl
 `${CLAUDE_PLUGIN_ROOT}/references/verify.md`). The subtitles are burned into the video too, so the words show
 wherever it plays; pass `--no-burn-subs` when **Settings** resolved to a clean video with
 the `.srt` alongside. If the spec has an `avatar`, compose also draws the presenter bubble
-in its corner and prints an `avatar` line.
+in its corner and prints an `avatar` line. A page with the 3D character is filmed here instead, which takes about a
+minute for each minute of video, and prints a `character` line; the character stands in for the bubble.
 
 ## 7. Verify
 
@@ -232,6 +235,7 @@ the actions keep pace with the voice.
 
 - **Compose only** (different subtitle or fitting options): run step 6 again. It reads the
   existing recording, timeline and audio.
+- **3D page with the character:** after any change to page, spec or voice, run step 6. There is no take to repeat.
 - **Narration edit:** edit `narration` in `demo.json`, then run step 4 (including its
   pace and audio check) and step 6. This works as long as the visuals still show what the new
   words describe and every `at` phrase is still in the narration; otherwise repeat
@@ -261,6 +265,7 @@ request wins, then `defaults`, then the fallback:
 | Presenter | `avatar` (`false` = none; else copy into the spec) | `photo: true` → `{"profile": "own_photo"}`; otherwise none |
 | Video size | `viewport` (copy into the spec) | 1920×1080 |
 | Device | `device` (copy into the spec as the top-level `device`) | desktop |
+| 3D character | `character`; folding a 3D page applies it. A request without one: `stage_page.py --no-character` | on |
 | Subtitles | `burn_subs` → `--burn-subs` / `--no-burn-subs` on preflight and compose | burned in |
 
 Place a presenter without a saved `corner` in the corner the scenes' actions don't use

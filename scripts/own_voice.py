@@ -64,7 +64,8 @@ SAMPLES = {
 }
 MAX_UPLOAD = 16 * 1024 * 1024
 SPEC_FIELDS = ("voice", "avatar", "viewport", "device")
-DEFAULT_FIELDS = SPEC_FIELDS + ("burn_subs",)
+SWITCHES = ("burn_subs", "character")
+DEFAULT_FIELDS = SPEC_FIELDS + SWITCHES
 
 
 def run(command):
@@ -130,6 +131,7 @@ def status(language=None):
         "voices": voices,
         "can_clone": can_clone(),
         "photo": photo,
+        "look": bool(registry.get("character")),
         "defaults": defaults,
         **problem,
     }
@@ -174,11 +176,12 @@ def save_defaults(settings):
     """Merge ``settings`` into the saved defaults after checking them as a demo spec would.
 
     ``avatar: false`` means no presenter even when own_photo exists; ``burn_subs`` is compose's
-    subtitle policy. Pronunciations belong to a product's demo, not to every demo."""
+    subtitle policy, ``character`` whether 3D pages have theirs (character.py). Pronunciations belong to a product's demo, not to every demo."""
     if not isinstance(settings, dict) or set(settings) - set(DEFAULT_FIELDS):
         raise ValueError(f"defaults must be a JSON object with only {', '.join(DEFAULT_FIELDS)}")
-    if "burn_subs" in settings and not isinstance(settings["burn_subs"], bool):
-        raise ValueError("burn_subs must be true or false")
+    for switch in SWITCHES:
+        if switch in settings and not isinstance(settings[switch], bool):
+            raise ValueError(f"{switch} must be true or false")
     voice = settings.get("voice") or {}
     if "pronounce" in voice:
         raise ValueError("voice.pronounce belongs in the demo spec, not the defaults")

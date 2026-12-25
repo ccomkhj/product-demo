@@ -13,11 +13,16 @@ export const OVERLAY_SOURCE = readFileSync(
 export const asset = (name) => readFileSync(new URL(`../../assets/${name}`, import.meta.url), "utf8");
 
 // A shipped skeleton as scripts/stage_page.py folds it, without needing Python here; test_stage_page.py covers the script.
-export const foldedSkeleton = (name) =>
+// With a look, a 3D figure gets its presenter.
+export const foldedSkeleton = (name, look = null) =>
   asset(name)
     .replace(/<!--.*?-->/gs, "")
     .replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, css) => `<style>${asset(css)}</style>`)
-    .replace(/<script src="([^"]+)"><\/script>/g, (_, js) => `<script>${asset(js)}</script>`);
+    .replace(/<script src="([^"]+)"><\/script>/g, (_, js) =>
+      (look && js === "stage-3d.js" ? `<script type="application/json" id="character">${JSON.stringify(look)}</script><script>${asset("character.js")}</script>` : "")
+      + `<script>${asset(js)}</script>`);
+
+export const NEUTRAL_LOOK = JSON.parse(readFileSync(new URL("../fixtures/neutral-look.json", import.meta.url), "utf8"));
 
 const PAGES = {
   "/": `<!doctype html><html><body style="margin:0;font:16px sans-serif">

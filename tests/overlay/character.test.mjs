@@ -1,0 +1,164 @@
+// Run with: node --test tests/overlay/*.test.mjs
+// The 3D character on the shipped 3D skeleton: it never spoils a page, and it shows what the voice names.
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { asset, chromePath, foldedSkeleton, NEUTRAL_LOOK, startBrowser } from "./harness.mjs";
+
+const PAGE = foldedSkeleton("stage-3d.html", NEUTRAL_LOOK);
+const NO_WEBGL = PAGE.replace("<head>", "<head><script>HTMLCanvasElement.prototype.getContext = () => null;</script>");
+
+describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
+  let browser;
+  let tab;
+
+  before(async () => {
+    browser = await startBrowser({ pages: { "/3d": PAGE, "/alone": foldedSkeleton("stage-3d.html"), "/flat": NO_WEBGL } });
+    tab = browser.page;
+  });
+  after(() => browser?.close());
+
+  const drawn = () => tab.eval("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))"); // pins take their place with the first frame
+  const open = async (path) => { await tab.goto("/"); await tab.goto(path); await drawn(); };
+  const say = (what, detail) => tab.eval(`document.dispatchEvent(new CustomEvent("tour:${what}", { detail: ${JSON.stringify(detail)} }))`);
+  const lit = () => tab.eval('[...document.querySelectorAll(".aimed")].map((e) => e.getAttribute("aria-label"))');
+  const framesAsked = () => tab.eval(`new Promise((done) => { let n = 0; const raf = window.requestAnimationFrame;
+    window.requestAnimationFrame = (f) => (n++, raf(f)); setTimeout(() => { window.requestAnimationFrame = raf; done(n); }, 400); })`);
+  const atRest = async () => { // takes seconds without a graphics card, as in CI
+    for (let i = 0; i < 40; i++) if (!(await framesAsked())) return true;
+    return false;
+  };
+  /** The share of pixels that differ between two pictures of the page, where the character stands. */
+  const apart = (one, other) => tab.eval(`(async () => {
+    const { left, top } = document.querySelector(".demo-character").getBoundingClientRect(), w = Math.floor(innerWidth - left), h = Math.floor(innerHeight - top);
+    const pixels = await Promise.all(${JSON.stringify([one, other])}.map(async (data) => {
+      const image = new Image(), c = new OffscreenCanvas(w, h).getContext("2d");
+      image.src = "data:image/png;base64," + data;
+      await image.decode();
+      c.drawImage(image, -left, -top);
+      return c.getImageData(0, 0, w, h).data;
+    }));
+    let n = 0;
+    for (let i = 0; i < pixels[0].length; i += 4) if ([0, 1, 2].some((k) => Math.abs(pixels[0][i + k] - pixels[1][i + k]) > 40)) n++;
+    return n / (w * h);
+  })()`);
+
+  test("the skeleton passes the stage check with the character on it", async () => {
+    await open("/3d#step=0");
+    await tab.eval(asset("stage-check.js"));
+
+    assert.deepEqual((await tab.eval("__stageCheck()")).problems, []);
+  });
+
+  test("a target under the character is reported", async () => {
+    await open("/3d#step=0");
+    await tab.eval(asset("stage-check.js"));
+    await tab.eval('document.body.insertAdjacentHTML("beforeend", "<button style=\\"position:fixed;right:5vw;top:60vh;width:40px;height:40px\\">Under</button>")');
+
+    assert.ok((await tab.eval("__stageCheck()")).problems.some(({ rule }) => rule === "presenter"));
+  });
+
+  test("the scene makes room for it, and keeps its place beside the words", async () => {
+    const pins = () => tab.eval('[...document.querySelectorAll(".pin")].filter((p) => !p.hidden).map((p) => p.getBoundingClientRect().left)');
+    await open("/alone#step=0");
+    const alone = await pins();
+    await open("/3d#step=0");
+    const beside = await pins();
+    const room = await tab.eval('document.querySelector(".demo-character").getBoundingClientRect().left');
+
+    assert.ok(Math.max(...beside) < room, `${beside} left of ${room}`);
+    assert.ok(Math.max(...beside) < Math.max(...alone), `${beside} against ${alone}`);
+    assert.ok(Math.min(...beside) > Math.min(...alone) - 20, `${beside} against ${alone}`);
+  });
+
+  test("what it points at is lit, found by the words of the script before the step numbers", async () => {
+    await open("/3d#step=0");
+    await say("speaking", true);
+    await say("aim", { state: "step=1", target: "the Decider pin" });
+    await drawn();
+    assert.deepEqual(await lit(), ["Decider"]);
+
+    // The view changes in the same moment, and the pin now leads elsewhere.
+    await tab.eval(`document.dispatchEvent(new CustomEvent("tour:aim", { detail: { state: "step=2", target: "the Store pin" } }));
+      document.querySelector('[aria-label="Store"]').dataset.go = "step=0"`);
+    await drawn();
+    assert.deepEqual(await lit(), ["Store"]);
+
+    await say("aim", { part: "store", target: "" });
+    await drawn();
+    assert.deepEqual(await lit(), ["Store"]);
+
+    await say("speaking", false);
+    await drawn();
+    assert.deepEqual(await lit(), []);
+  });
+
+  test("a part named just before the voice starts is pointed at too", async () => {
+    await open("/3d#step=0");
+    await say("aim", { part: "store" });
+    await say("speaking", true);
+    await drawn();
+
+    assert.deepEqual(await lit(), ["Store"]);
+  });
+
+  test("the button that resets the view stands beside it", async () => {
+    await open("/3d#step=0");
+    const [button, person] = await tab.eval(`document.querySelector(".reset-view").hidden = false;
+      [document.querySelector(".reset-view").getBoundingClientRect().right, document.querySelector(".demo-character").getBoundingClientRect().left]`);
+
+    assert.ok(button < person, `${button} left of ${person}`);
+  });
+
+  test("on an upright page it stands in the subtitle band, and a tour's listening bar takes its place", async () => {
+    const { width, height } = await tab.eval("({ width: innerWidth, height: innerHeight })");
+    const person = () => tab.eval('(({ width, top }) => ({ width, top: top / innerHeight }))(document.querySelector(".demo-character").getBoundingClientRect())');
+    try {
+      await open("/3d#step=0");
+      await tab.resize(540, 960);
+      await drawn();
+      const upright = await person();
+      assert.ok(upright.width > 60 && upright.top > 0.75, JSON.stringify(upright));
+
+      await tab.eval(`document.head.insertAdjacentHTML("beforeend", ${JSON.stringify(`<style>${asset("tour-player.css")}</style>`)}); document.body.insertAdjacentHTML("beforeend", "<div class=tour></div>")`);
+      await say("speaking", true);
+      await say("aim", { part: "store" });
+      await drawn();
+      assert.equal((await person()).width, 0);
+
+      await tab.resize(width, height); // the phone is turned: its pose must have stayed a pose
+      await say("speaking", false);
+      await atRest();
+      await tab.eval('document.querySelector(".tour").remove()');
+      const turned = await tab.picture();
+      await open("/3d#step=0");
+      const off = await apart(turned, await tab.picture());
+      assert.ok(off < 0.01, `${off} of it is not where it should be`);
+    } finally {
+      await tab.resize(width, height);
+    }
+  });
+
+  test("it moves while the voice speaks and is still when it stops", async () => {
+    await open("/3d#step=0");
+    const before = await tab.picture();
+    await say("speaking", true);
+    let moved = 0;
+    for (let i = 0; i < 40 && moved < 0.02; i++) {
+      await framesAsked();
+      moved = await apart(before, await tab.picture());
+    }
+    assert.ok(moved >= 0.02, `${moved} of it moved`);
+
+    await say("speaking", false);
+    assert.ok(await atRest());
+    const after = await apart(before, await tab.picture());
+    assert.ok(after < 0.005, `${after} away from where it started`);
+  });
+
+  test("without WebGL it leaves, and the page still tells its story", async () => {
+    await open("/flat#step=1");
+
+    assert.equal(await tab.eval('document.querySelector(".demo-character")'), null);
+    assert.equal(await tab.eval("document.querySelector('#words h2').textContent"), "First claim");
+  });
+});

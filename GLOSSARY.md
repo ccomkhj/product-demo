@@ -76,6 +76,16 @@ _Avoid_: object, layer (unless the subject has layers)
 The button on a part of a 3D figure: what a click hits and a snapshot names.
 _Avoid_: marker, hotspot
 
+**Character**:
+The 3D person who presents a 3D stage page: talks, looks at the viewer and points at the pin the voice names.
+Drawn by `assets/character.js`, on or off in the defaults.
+_Avoid_: avatar, 3D avatar, mascot
+
+**Look**:
+The JSON the character is built from: colours, shapes, hairstyle. Read from photos of the user and kept in the
+registry; its fields are in `scripts/character.py`.
+_Avoid_: model, 3D scan, profile
+
 **Tour**:
 A stage page with its narration and a player inside, as one HTML file (`<slug>-tour.html`), made by
 `scripts/tour.py` for a viewer to listen to and interrupt.
@@ -114,6 +124,10 @@ Local preflight plus browser checks before recording, recorded in `readiness.md`
 Cutting each scene from the take, dropping frozen frames, fitting it to its narration and
 burning in subtitles.
 
+**Film**:
+Drawing a page the character presents frame by frame against its narration, inside compose. Such a page has no take.
+_Avoid_: render, record
+
 **Phone frame**:
 The generic rounded device outline compose draws around a phone scene's page, centred on
 the `phone.background` backdrop above the subtitle band, and where a phone scene's page
@@ -130,8 +144,8 @@ knows, and whether the subtitles are burned in (missing: burned). Post-processin
 link to the demo's structure; owned by `scripts/edit_map.py`.
 
 **Click sound**:
-The short sound post-processing plays one cursor glide after each click, double-click,
-field click (type) and upload whose start is in the edit map.
+The short sound post-processing plays when each click, double-click, field click (type) and upload
+lands: one cursor glide after its start in the edit map, or at once in a film, which has no cursor.
 
 **Post recipe**:
 The `post.json` in a demo folder: one optional key per post-processing operation (trim,
@@ -167,7 +181,7 @@ and the narration's language, or returns choices for the user.
 _Avoid_: voice detection
 
 **Presenter**:
-The round photo bubble in a corner whose halo glows with the voice (spec field `avatar`).
+On 2D pages and web apps, the round photo bubble in a corner whose halo glows with the voice (spec field `avatar`).
 _Avoid_: avatar (outside the field), talking head
 
 **Defaults**:

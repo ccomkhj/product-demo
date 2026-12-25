@@ -4,7 +4,8 @@
  *
  * It needs three things of the page: a view for each URL hash, data-go="<hash>" on what leads to
  * a step, and data-part="<name>" on what can be asked about. It announces "tour:part" (a part the
- * voice names) and "tour:speaking" (true or false) on the document, for a page that wants to react.
+ * voice names), "tour:speaking" (true or false), "tour:voice" (its loudness, 0 to 1) and "tour:aim" (the move
+ * the voice is about to make, or null) on the document, for a page that wants to react.
  */
 (() => {
   const tour = JSON.parse(document.getElementById("tour-data").textContent);
@@ -88,8 +89,10 @@
     dispatchEvent(new HashChangeEvent("hashchange"));
   }
   const partButtons = (name) => document.querySelectorAll(`[data-part="${CSS.escape(name)}"]`);
+  const announce = (what, detail) => document.dispatchEvent(new CustomEvent(`tour:${what}`, { detail }));
+  const loudAt = (t) => parseInt(tour.voice[Math.floor(t * tour.fps)] ?? "0", 36) / 35;
   function name(part) {
-    document.dispatchEvent(new CustomEvent("tour:part", { detail: part }));
+    announce("part", part);
     for (const b of partButtons(part)) {
       b.classList.add("spoken");
       setTimeout(() => b.classList.remove("spoken"), 1600);
@@ -111,6 +114,7 @@
     mode = "tour";
     aside = asking = null;
     view = null;
+    announce("aim", null);
     at = from;
     clearPicks();
     say("");
@@ -129,6 +133,7 @@
     mode = "aside";
     go(aside.state);
     name(part);
+    announce("aim", { part });
     say("");
     speak(aside.start);
   }
@@ -136,6 +141,7 @@
   function tick() {
     if (audio.paused) return;
     const t = audio.currentTime;
+    announce("voice", loudAt(t));
     if (mode === "aside") {
       if (t >= aside.end) {
         mode = at >= total ? "done" : "idle";
@@ -146,6 +152,8 @@
       const scene = scenes.findLast((s) => t >= s.start) ?? scenes[0];
       at = Math.min(t, total);
       if (scene.ask && !answered.has(scene.id) && last <= scene.ask.t && t >= scene.ask.t) return ask(scene);
+      // Before the view changes: afterwards the thing it is about may lead elsewhere.
+      for (const m of scene.moves) if (last < m.aim && t >= m.aim) announce("aim", m);
       const state = scene.moves.findLast((m) => m.state && t >= m.t)?.state ?? scene.state;
       if (state !== view) go(state);
       for (const m of scene.moves) if (m.part && last < m.t && t >= m.t) name(m.part);
@@ -164,7 +172,7 @@
   audio.addEventListener("timeupdate", tick);
   for (const type of ["play", "pause"]) {
     audio.addEventListener(type, () => {
-      document.dispatchEvent(new CustomEvent("tour:speaking", { detail: !audio.paused }));
+      announce("speaking", !audio.paused);
       paint();
       if (!audio.paused) requestAnimationFrame(frames);
     });
@@ -190,7 +198,7 @@
   function pick(part, button) {
     if (!asking.answer.includes(part)) return say(asking.miss, action("Show me", showMe));
     button.classList.add("picked");
-    document.dispatchEvent(new CustomEvent("tour:part", { detail: part }));
+    announce("part", part);
     asking.left.delete(part);
     if (asking.left.size) return say(`Right. ${asking.left.size} more.`, action("Show me", showMe));
     say("Right.");

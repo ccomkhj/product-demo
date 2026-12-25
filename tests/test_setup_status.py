@@ -92,3 +92,17 @@ def test_lost_photo_is_reported(table):
 )
 def test_node_support_matches_the_browser_tool(version, supported):
     assert setup_status.node_supported(version) is supported
+
+
+@pytest.mark.parametrize(
+    ("defaults", "look", "now"),
+    [
+        ({}, False, "on, a neutral person"),
+        ({"character": True}, True, "on, with its own look"),
+        ({"character": False}, True, "off"),
+    ],
+)
+def test_the_table_says_who_presents_a_3d_page(defaults, look, now):
+    state = {**own_voice.status(), "defaults": defaults, "look": look}
+
+    assert ("✓", "3D character", now) in setup_status.settings_rows(state)

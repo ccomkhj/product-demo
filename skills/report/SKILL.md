@@ -86,7 +86,8 @@ Resolve **Settings** (run skill) for the voice, presenter and viewport. Add the 
 `data-part` on the page): a `state` on every click, a `part` where the voice names
 one, an aside of about 25 words for each part a viewer would ask about (six at
 most: they are voiced too, and can take longer to make than the video), and at most one `ask`, where the answer
-surprises. The video leaves them out. Skip them if the user only wants the video.
+surprises. A recorded video leaves them out: skip them if the user only wants the video. A page the 3D character
+presents always needs `state` and `part`, because the film is made from them; there, skip only the asides and the `ask`.
 
 Run `preflight.py demos/<slug>/demo.json` (run skill, step 3) and settle its `stills` warning now: a new
 reveal is a new page state, so it goes back to step 2.
@@ -114,7 +115,7 @@ the user what is still unclear.
 Continue with `${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md` from its step 2, with this spec as
 the draft: show the scenes, the narration and the cold read's result, and
 get the script approval.
-Then its steps 3 to 7, with the take in one call (`references/mcp-recipes.md`, "A stage page is recorded in one call"). The script approval covers how the video says it; what it
+Then its steps 3 to 7, with the take in one call (`references/mcp-recipes.md`, "A stage page is recorded in one call"). A page the 3D character presents has no take: step 6 films it. The script approval covers how the video says it; what it
 argues was approved in step 1, so a claim that changes here goes back there.
 
 ## 7. Tour
@@ -131,4 +132,4 @@ changes. Open it in the browser, press play, click one part and answer the `ask`
 the tour to open in a meeting or explore alone (ADR-0017).
 
 When the user asks to change the page after a take, fix the page, rerun steps 3 and 5, and
-record again: a new page state is new visuals, so a compose-only re-run does not apply.
+record again (or compose again, when the character presents it): a new page state is new visuals, so a compose-only re-run does not apply.
