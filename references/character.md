@@ -79,7 +79,7 @@ wears:
 }
 ```
 
-Those fields and `body.shoulders` are all that a look with a head takes from the list that `character.py fields` prints. Then look at it:
+Those fields, `body.head` (its size, 0.9 for a smaller one) and `body.shoulders` are all that a look with a head takes from the list that `character.py fields` prints. Then look at it:
 
 ```
 character.py preview look.json --photo front.jpg --photo front.jpg@20

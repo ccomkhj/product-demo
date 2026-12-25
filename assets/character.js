@@ -85,7 +85,7 @@
     m.castShadow = m.receiveShadow = true;
     return m;
   }
-  const anime = Boolean(look.head?.drawn), HEAD = anime ? 1.62 : 0.93; // the head's size on the shoulders
+  const anime = Boolean(look.head?.drawn), HEAD = (anime ? 1.62 : 0.93) * look.body.head; // the head's size on the shoulders
   const matte = (color, more = {}) => (anime ? toon(color, more) : new T.MeshStandardMaterial({ color, roughness: 0.9, ...more }));
   const sided = { side: T.DoubleSide };
   /** A thin surface through rows of points. */
