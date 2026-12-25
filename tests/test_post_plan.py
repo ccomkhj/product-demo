@@ -1409,7 +1409,7 @@ def test_a_clip_inside_a_cut_is_kept_at_the_cuts_edge():
     ("window", "hidden"),
     [
         ({"start": 1.0, "end": 4.0}, True),  # ends with the held frame
-        ({"start": 1.0, "end": 3.99}, True),  # ends inside the held frame
+        ({"start": 1.0, "end": 3.975}, True),  # ends inside the held frame
         ({"start": 1.0, "end": 9.0}, True),
         ({"start": 0.5, "end": 3.0}, False),
     ],
