@@ -127,6 +127,7 @@ FIELDS = {
         "color": Field("#1d1d20", COLOUR, ""),
     },
     "body": {
+        "head": Field(1.0, (0.8, 1.2), "size of the head, on the same shoulders"),
         "shoulders": Field(1.0, (0.8, 1.2), "width"),
         "neck": Field(1.0, (0.75, 1.2), "width"),
     },

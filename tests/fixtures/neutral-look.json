@@ -55,6 +55,7 @@
     "color": "#1d1d20"
   },
   "body": {
+    "head": 1.0,
     "shoulders": 1.0,
     "neck": 1.0
   },

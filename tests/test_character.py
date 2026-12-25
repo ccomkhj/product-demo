@@ -204,6 +204,7 @@ def test_fitting_again_keeps_what_was_set_by_hand():
     [
         (["fit", "me.jpg", "--out", "look.json"], "face_fit.py", ["me.jpg", "--out", "look.json"]),
         (["draw", "me.jpg", "beach.jpg", "--traits", "round face"], "portrait.py", None),
+        (["draw", "me.jpg", "--funny", "0.6", "--angular", "1"], "portrait.py", None),
         (["animate", "portrait-2.png", "--seed", "5"], "portrait.py", None),
     ],
 )

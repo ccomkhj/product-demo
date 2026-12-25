@@ -34,19 +34,19 @@ Say this to the user before they choose:
 
 ## 2. Draw
 
-Look at the photo and write down what a friend would describe, in five to eight short phrases: face shape, chin and cheekbones,
-eyes, brows, hair (colour, length, where it parts, how it falls), skin tone, then beard, glasses, freckles. Be plain and specific,
-"narrow almond-shaped eyes that smile", not "beautiful eyes": general praise makes a general face. When the user says what is
-typical of them, use their words first. Then, in a temporary folder:
+Look at the photo and write down what a caricaturist would pick, in six to ten short phrases: the person and their age, face shape,
+jaw and chin, cheekbones, eyes, brows, smile, ears, hair (colour, length, texture, where it parts, how it falls), skin tone, then
+beard, glasses, freckles. Without the age the model adds years. Be plain and specific, "narrow almond-shaped eyes that smile", not
+"beautiful eyes": general praise makes a general face. When the user says what is typical of them, use their words first. Then, in a temporary folder:
 
 ```
 character.py draw front.jpg second.jpg --wears "black collared shirt" \
-  --traits "warm light tan skin, a broad square chin, high cheekbones, narrow almond-shaped eyes that smile, straight dark eyebrows, short dark brown hair parted off-centre with a fringe to both sides"
+  --traits "a young man in his twenties; a lean, squared face with strong jaw corners and a broad flat chin; high prominent cheekbones; narrow almond-shaped eyes that smile; straight dark eyebrows; ears that stand out; warm light tan skin; short, tousled dark brown hair with choppy strands, parted off-centre"
 ```
 
-It writes `portrait/portrait-1.png` to `portrait-4.png` and `portrait/choices.png`, the photo beside all four. A photo is bent a little
-before it is drawn, so that what is typical of the face is stronger and the head is bigger. Run it in the background and tell the
-user what they are waiting for.
+It writes `portrait/portrait-1.png` to `portrait-4.png` and `portrait/choices.png`, the photo beside all four. Each is a mild
+caricature: what is unusual about the face is measured and made stronger in the photo, and the drawing is bent back to it when the
+model rounds it off (ADR-0025). Run it in the background and tell the user what they are waiting for.
 
 Show them `choices.png` (`open` on macOS, `xdg-open` on Linux) and ask one AskUserQuestion: Which one is you? 1 · 2 · 3 · 4, and via
 Other what is wrong with all of them. Let them choose; you can't see it as well as they do. When none is right:
@@ -56,6 +56,11 @@ Other what is wrong with all of them. Let them choose; you can't see it as well 
 | It isn't me | Their own words for what is missing, first in `--traits`; then a photo with a more even light or a plainer pose |
 | Nearly, but the hair, the eyes, … | That trait earlier and more exactly, and `--seed 20` for other drawings |
 | Too young, too thin, too pale | Say the opposite as a trait: "a man of 50", "full cheeks", "dark brown skin" |
+| Too serious, not cute enough | "a cute, cheerful young man", "soft round eyes"; the shape of the face stays |
+| Funnier, more of a cartoon | `--funny 0.6`: a bigger grin, bigger eyes and ears, a smaller nose. 1 is the most |
+| My jaw is more angular | `--angular 1`: straight sides, clear corners, a flat chin. 0.5 for half of it |
+| Tidier hair | "short, smooth hair, neatly combed" in `--traits`, without "tousled" or "choppy" |
+| The head is too large | Nothing here: `body.head` in step 3 |
 
 Two rounds are normal. After three, offer the realistic head.
 
@@ -78,7 +83,7 @@ wears:
 }
 ```
 
-Those fields and `body.shoulders` are all that a look with a head takes from the list that `character.py fields` prints. Then look at it:
+Those fields, `body.head` (its size, 0.9 for a smaller one) and `body.shoulders` are all that a look with a head takes from the list that `character.py fields` prints. Then look at it:
 
 ```
 character.py preview look.json --photo front.jpg --photo front.jpg@20
@@ -150,17 +155,23 @@ little what is typical; an average face resembles nobody. Then compare with `pre
 
 ## What made the portrait look like the person
 
-For whoever changes `scripts/portrait.py` or `assets/head-anime.js`. About 25 drawings of one person, and some of three invented people,
+For whoever changes `scripts/likeness.py`, `scripts/portrait.py` or `assets/head-anime.js`. About 35 drawings of one person, and some of three invented people,
 showed what matters:
 
-1. **Give the model the proportions, not only words.** It keeps the proportions of the picture it gets. The same words with an unbent
-   photo gave an ordinary adult; "chibi" in the words gave a cute child who was somebody else.
-2. **Name the traits in the prompt.** Without them the skin came out pale and the open smile closed.
-3. **Take the room away first**, or it is drawn as well.
-4. **Several seeds, and the person chooses.** Two seeds of one prompt can be two people.
-5. **Change one thing at a time** in a drawing and tell it to keep the rest. It then moves hardly a line, so a patch fits without a seam.
-6. **The mouth's patch keeps off the line round the jaw**, or that line is stretched with the lips.
-7. **Let the model mark the neck and clothes in green.** Segmenters made for photos see nothing in a drawing.
+1. **Give the model the proportions, not only words.** It keeps the proportions of the picture it gets, roughly. "Chibi" in the words
+   or a shorter face in the photo gave a cute child who was somebody else.
+2. **Exaggerate the shape, not the size.** Bring the average face to the person's width and length before you compare. Otherwise a face
+   that is a little wide becomes a chubby one.
+3. **Look at the drawing again.** The model rounds a jaw off whatever the words say. Find its line in the drawing and bend it back.
+   Look for one unbroken line: ray by ray, a cheek's shadow passes for a jaw. And see that the cut at the neck leaves that line.
+   The more of a cartoon it is, the less of that: a real jaw on a funny face is a block.
+4. **Bones are shadows.** One tone of shadow gave cheekbones; lines gave wrinkles, and pastel with blush gave nothing.
+5. **Name the traits in the prompt**, and the age. Without them the skin came out pale and the open smile closed.
+6. **Take the room away first**, or it is drawn as well.
+7. **Several seeds, and the person chooses.** Two seeds of one prompt can be two people.
+8. **Change one thing at a time** in a drawing and tell it to keep the rest. It then moves hardly a line, so a patch fits without a seam.
+9. **The mouth's patch keeps off the line round the jaw**, or that line is stretched with the lips.
+10. **Let the model mark the neck and clothes in green.** Segmenters made for photos see nothing in a drawing.
 
 ## What made it look real
 

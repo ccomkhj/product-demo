@@ -1,6 +1,7 @@
 # 0023: The character's head is an anime portrait drawn by an image model
 
 Status: accepted (2026-12-25). Extends ADR-0021 and ADR-0022, whose realistic head stays for those who prefer it.
+ADR-0025 replaces how the photo is bent.
 
 ## Context
 
