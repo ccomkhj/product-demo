@@ -159,6 +159,7 @@ showed what matters:
 2. **Exaggerate the shape, not the size.** Bring the average face to the person's width and length before you compare. Otherwise a face
    that is a little wide becomes a chubby one.
 3. **Look at the drawing again.** The model rounds a jaw off whatever the words say. Find its line in the drawing and bend it back.
+   Look for one unbroken line: ray by ray, a cheek's shadow passes for a jaw. And see that the cut at the neck leaves that line.
 4. **Bones are shadows.** One tone of shadow gave cheekbones; lines gave wrinkles, and pastel with blush gave nothing.
 5. **Name the traits in the prompt**, and the age. Without them the skin came out pale and the open smile closed.
 6. **Take the room away first**, or it is drawn as well.

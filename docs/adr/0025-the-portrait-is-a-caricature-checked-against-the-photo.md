@@ -20,6 +20,9 @@ the first user's jaw corners lie about 10 px outside an average jaw in a picture
 **The drawing is checked and corrected.** The jaw's line and the eyes, brows, nose and mouth are found in the drawing, and it is
 bent until they are where the exaggerated photo has them. ADR-0022 fits its head by the same look in the mirror.
 
+**The cut keeps the jaw's line.** Cutting the head off its neck took the line between them along, so the character had no contour where
+the likeness needs it most. `portrait.py` draws it again.
+
 **Shadow draws the bones.** The prompt asks for one tone of shadow under the cheekbones, along the jaw and beside the nose. Asked for
 lines, the model drew wrinkles.
 

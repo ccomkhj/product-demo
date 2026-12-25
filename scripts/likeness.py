@@ -36,6 +36,7 @@ POINTS = 468  # without the irises
 ANGLES = np.radians(np.arange(180, 361, 4))  # from ear to ear below the nose
 WAYS = np.stack([np.cos(ANGLES), -np.sin(ANGLES)], 1)
 CORRECTIONS = 2
+JUMP = 0.3  # what a step to a nearer or further place costs the line of a jaw, in darkness
 
 
 class Likeness(NamedTuple):
@@ -155,28 +156,37 @@ def exaggerated(photo, detector):
 
 
 def _drawn_jaw(drawing, points, skin):
-    """The line a drawing has for a jaw: the first dark one near where the detector guesses it.
+    """The line a drawing has for a jaw: the darkest one without a jump, near where it is expected.
 
-    None is found when a beard hides it: a beard has outlines too, and they are no jaw."""
+    A cheek's shadow is dark too but ends somewhere. None is found when a beard hides the jaw."""
     grey = cv2.GaussianBlur(drawing, (0, 0), 1).astype(float).mean(-1)
     guess, reach = points[OVAL].astype(np.float32), 0.08 * face_height(points)
-    line, found, skinny = [], [], []
-    for way in WAYS:
-        places = _middle(points) + np.outer(np.arange(20, 0.45 * SIZE, 0.5), way)
-        places = places[((places >= 0) & (places <= SIZE - 1)).all(1)]
-        off = np.array([cv2.pointPolygonTest(guess, (float(x), float(y)), True) for x, y in places])
-        inside = places[(off > 0) & (off < 2 * reach)].astype(int)
-        colours = np.median(drawing[inside[:, 1], inside[:, 0]], 0)
-        skinny.append(np.abs(colours - skin).max() < 60)
-        places = places[np.abs(off) < reach]
-        column, row = places.round().astype(int).T
-        dark = skin.mean() - grey[row, column]
-        lines = np.flatnonzero(
-            (dark[1:-1] >= dark[:-2]) & (dark[1:-1] >= dark[2:]) & (dark[1:-1] > 0.7 * dark.max())
-        )
-        line.append(places[lines[0] + 1 if len(lines) else dark.argmax()])
-        found.append(dark.max() > 35)
-    return np.array(line), np.array(found) & (np.mean(skinny) > 0.7)
+    far = np.arange(20, 0.45 * SIZE)
+    places = np.clip(_middle(points) + far[:, None] * WAYS[:, None], 0, SIZE - 1)
+    column, row = np.moveaxis(places.round().astype(int), -1, 0)
+    off = np.array(
+        [[cv2.pointPolygonTest(guess, (float(x), float(y)), True) for x, y in r] for r in places]
+    )
+    dark = skin.mean() - grey[row, column]
+    dark[np.abs(off) > reach] = -1e6
+    darkest = dark.max(1)
+    # Past the line may be a black collar, so what is dark enough counts the less the further out.
+    worth = np.minimum(dark, 0.7 * np.median(darkest)) - far
+    jump = JUMP * (far[:, None] - far) ** 2
+    total, came = worth[0], []
+    for own in worth[1:]:
+        ways = total - jump
+        came.append(ways.argmax(1))
+        total = own + ways.max(1)
+    path = [total.argmax()]
+    for step in reversed(came):
+        path.append(step[path[-1]])
+    line = places[np.arange(len(WAYS)), path[::-1]]
+    skinny = [
+        np.abs(np.median(drawing[r[i], c[i]], 0) - skin).max() < 60
+        for r, c, i in zip(row, column, (off > 0) & (off < 2 * reach))
+    ]
+    return line, (darkest > 35) & (np.mean(skinny) > 0.7)
 
 
 def _evenly(line):

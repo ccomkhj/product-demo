@@ -46,6 +46,7 @@ from likeness import CHIN, FOREHEAD, corrected, exaggerated, face_height, patch_
 
 DRAWN_PX = 512
 PAPER = 245
+LINE_PX = 2  # how thick the model draws outlines
 STEPS = 4  # what the model was distilled for
 MODELS = {  # by whether this is Apple silicon
     True: ("mflux-community/flux2-klein-4b-mflux-q4", "794cd159538149ad9830848508c31f0ea7088e58"),
@@ -277,11 +278,28 @@ def without_scraps(person, body):
     return (parts == 1 + sizes[1:, cv2.CC_STAT_AREA].argmax()).astype(np.uint8)
 
 
+def with_jaw(head, body, drawing):
+    """The cut takes the line between jaw and neck with it, and that line is half the likeness."""
+    wide = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))
+    seam = cv2.dilate(body.astype(np.uint8), wide) > 0
+    near = cv2.dilate(head, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))) & seam
+    smooth = cv2.GaussianBlur((head | near).astype(np.float32), (0, 0), 4) > 0.5
+    head = np.where(seam, smooth, head).astype(np.uint8)
+    line = 1 - eased(cv2.distanceTransform(head, cv2.DIST_L2, 5), LINE_PX, LINE_PX + 1.5)
+    line = (line * cv2.GaussianBlur(seam.astype(np.float32), (0, 0), 1))[..., None]
+    drawn = drawing * (1 - line) + line_colour(head, drawing) * line
+    return head, np.where(head[..., None] > 0, drawn, drawing).astype(np.uint8)
+
+
+def line_colour(head, drawing):
+    return np.percentile(drawing[head > 0], 2, axis=0)
+
+
 def with_ends(head, drawing, high):
     """The hair that leaves the picture below ends in rounded locks, not in a straight cut."""
     head, drawing = head.copy(), drawing.copy()
     height, width = head.shape
-    line = np.percentile(drawing[head > 0], 2, axis=0)
+    line = line_colour(head, drawing)
     ends = np.flatnonzero(np.diff(np.r_[0, head[-1], 0]))
     for left, right in ends.reshape(-1, 2):
         across = (np.arange(left, right) + 0.5 - (left + right) / 2) / ((right - left) / 2)
@@ -348,7 +366,7 @@ def animated(drawing, painter, detector, seed):
         return ((np.asarray(xy, float) - corner) / size).round(4).tolist()
 
     area_shown = np.s_[corner[1] : corner[1] + size[1], corner[0] : corner[0] + size[0]]
-    shown, face = with_ends(head, drawing, 0.12 * tall)
+    shown, face = with_ends(*with_jaw(head, body, drawing), 0.12 * tall)
     soft = cv2.GaussianBlur(
         cv2.erode(shown, np.ones((3, 3), np.uint8)).astype(np.float32), (0, 0), 0.7
     )
