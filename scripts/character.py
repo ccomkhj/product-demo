@@ -3,22 +3,26 @@
 
 Usage:
     uv run python scripts/character.py fields
-    uv run python scripts/character.py fit PHOTO... [--out LOOK.json]
+    uv run python scripts/character.py draw PHOTO... [--traits TEXT] [--wears TEXT] [--out FOLDER]
+    uv run python scripts/character.py animate DRAWING [--out LOOK.json]
+    uv run python scripts/character.py fit PHOTO [--out LOOK.json]
     uv run python scripts/character.py preview LOOK.json [--photo FILE[@TURN]]... [--out SHEET.png]
     uv run python scripts/character.py save LOOK.json
     uv run python scripts/character.py show
 
 A look is a JSON object of groups, such as {"hair": {"top": "parted"}}; ``fields`` prints every
-field with its default and what it takes, and a look needs only those that differ. ``fit`` measures a
-face in front photos and writes a look with a head of the same proportions (face_fit.py), drawn as an
-anime caricature or, with "style": "real", realistically; without it the character is a cartoon. ``preview`` draws
-the character at each photo's angle: TURN is how far the head is turned, in degrees, from -180 to
-180, positive when the nose points to the right of the photo (0 when left out). Photos are only
-read for the sheet; nothing but the look is saved. ``show`` prints the saved look, to change it.
+field with its default and what it takes, and a look needs only those that differ. ``draw`` makes
+anime portraits of the person in the photos to choose from, and ``animate`` writes a look whose head
+is the chosen one, able to talk and blink (portrait.py). ``fit`` measures the face in a front photo
+and writes a look with a realistic head of the same proportions (face_fit.py). Without either the
+character is a cartoon. ``preview`` draws the character at each photo's angle: TURN is how far the
+head is turned, in degrees, from -180 to 180, positive when the nose points to the right of the
+photo (0 when left out). Photos are only read; nothing but the look is saved. ``show`` prints the
+saved look, to change it.
 Whether 3D pages have the character is the ``character`` default (own_voice.py --save-defaults).
 How to read a look from photos is in references/character.md.
 
-Stdlib only; ``preview`` needs Node and Chrome, and ``fit`` needs uv as well.
+Stdlib only; ``preview`` needs Node and Chrome, ``draw`` and ``animate`` need uv, and ``fit`` all three.
 """
 
 import argparse
@@ -36,9 +40,11 @@ from voice_config import read_registry, registry_path
 
 SCRIPTS = Path(__file__).resolve().parent
 COLOUR = "colour"
+# These need more than the stdlib: each runs in its own environment and reads its own arguments.
+WORKERS = {"draw": "portrait.py", "animate": "portrait.py", "fit": "face_fit.py"}
 TILE_PX = 460
 HEAD_FILE = "head.json"
-HEAD_VERSION = 2  # of what face_fit.py writes and assets/head.js and head-anime.js read
+HEAD_VERSION = 3  # of what face_fit.py and portrait.py write and assets/head*.js read
 
 
 class LookError(ValueError):
@@ -53,9 +59,6 @@ class Field(NamedTuple):
 
 # The one list of what can be set. assets/character.js draws exactly these and has no defaults.
 FIELDS = {
-    "style": Field(
-        "anime", ("anime", "real"), "how a fitted head is drawn; without one it is a cartoon"
-    ),
     "skin": Field(
         "#d9a47f", COLOUR, "the lit side of the forehead or cheek, not a highlight or a shadow"
     ),
@@ -171,22 +174,24 @@ def _checked(value, field, path):
 
 
 def _head(value):
-    """A fitted head is a file beside the look: too long to read, and nothing in it is set by hand."""
+    """A head is a file beside the look: too long to read, and nothing in it is set by hand."""
     if isinstance(value, dict):
         return value
     if not isinstance(value, (str, Path)):
-        raise LookError("head must be the path of a file that `character.py fit` wrote")
+        raise LookError(
+            "head must be the path of a file that `character.py animate` or `fit` wrote"
+        )
     try:
         head = json.loads(Path(value).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise LookError(f"head {value}: {exc}") from exc
     if not isinstance(head, dict) or head.get("version") != HEAD_VERSION:
-        raise LookError(f"head {value} is not one this version draws; run `character.py fit` again")
+        raise LookError(f"head {value} is not one this version draws; make it again")
     return head
 
 
 def merged(before, look):
-    """Fitting again must not undo what was set by hand, such as the clothes."""
+    """A new head must not undo what was set by hand, such as the clothes."""
     result = {**before, "head": HEAD_FILE}
     for name, value in look.items():
         result[name] = {**before.get(name, {}), **value} if isinstance(value, dict) else value
@@ -219,17 +224,11 @@ def markup(look):
 
     if "head" not in look:
         return carried("character", json.dumps(look))
-    drawn_by, parts = "head.js", []
-    if look["style"] == "anime":  # it needs few of the numbers, so the page stays small
-        needs = ("outline", "traits", "stand", "fringe", "parting")
-        look = {**look, "head": {key: look["head"][key] for key in needs}}
-        drawn_by = "head-anime.js"
-    else:
-        parts = [carried("head-mesh", (ASSETS / "head-mesh.json").read_text("utf-8").strip())]
-    drawing = script_text((ASSETS / drawn_by).read_text(encoding="utf-8"))
-    return "\n".join(
-        [carried("character", json.dumps(look)), *parts, f"<script>\n{drawing}\n</script>"]
-    )
+    anime, mesh = "drawn" in look["head"], (ASSETS / "head-mesh.json").read_text("utf-8").strip()
+    drawing = (ASSETS / ("head-anime.js" if anime else "head.js")).read_text(encoding="utf-8")
+    parts = [] if anime else [carried("head-mesh", mesh)]
+    parts += [f"<script>\n{script_text(drawing)}\n</script>"]
+    return "\n".join([carried("character", json.dumps(look)), *parts])
 
 
 def presents(page_html):
@@ -286,8 +285,10 @@ def preview(look, photos, out):
       .demo-character {{ position: fixed; left: -3000px; top: 0; }}
       .demo-character canvas {{ width: 800px; height: 800px; }}
     </style>{"".join(tiles)}{markup(complete(look))}{scripts}<script>
-      for (const img of document.querySelectorAll("[data-turn], [data-body]"))
-        img.src = __character.portrait(+img.dataset.turn || 0, Boolean(img.dataset.body));
+      window.ready = Promise.resolve(__character.ready).then(() => {{
+        for (const img of document.querySelectorAll("[data-turn], [data-body]"))
+          img.src = __character.portrait(+img.dataset.turn || 0, Boolean(img.dataset.body));
+      }});
     </script>"""
     columns = min(4, len(tiles))
     rows = -(-len(tiles) // columns)
@@ -325,14 +326,16 @@ def _read(path):
 
 
 def main(argv=None):
+    given = sys.argv[1:] if argv is None else argv
+    if given and given[0] in WORKERS:
+        worker = ["uv", "run", "--script", str(SCRIPTS / WORKERS[given[0]])]
+        return subprocess.run([*worker, *given[given[0] == "fit" :]]).returncode
     parser = argparse.ArgumentParser(prog="character", description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("fields", help="print every field of a look")
-    fit = commands.add_parser(
-        "fit", help="measure a face: a head like the person's from front photos"
-    )
-    fit.add_argument("photo", type=Path, nargs="+", help="the best one first")
-    fit.add_argument("--out", type=Path, default=Path("look.json"), help="default: look.json")
+    commands.add_parser("draw", help="draw anime portraits of a person to choose from")
+    commands.add_parser("animate", help="make the chosen portrait the character's head")
+    commands.add_parser("fit", help="measure a face: a realistic head from a front photo")
     show = commands.add_parser("preview", help="picture a look, beside photos if there are any")
     show.add_argument("look", type=Path)
     show.add_argument("--photo", type=photo_argument, action="append", metavar="FILE[@TURN]")
@@ -341,16 +344,11 @@ def main(argv=None):
         "look", type=Path
     )
     commands.add_parser("show", help="print the saved look")
-    args = parser.parse_args(argv)
+    args = parser.parse_args(given)
     try:
         if args.command == "fields":
             print("field\tdefault\ttakes\tmeans")
             print("\n".join(field_lines()))
-        elif args.command == "fit":
-            fitter = ["uv", "run", "--script", str(SCRIPTS / "face_fit.py")]
-            return subprocess.run(
-                [*fitter, *map(str, args.photo), "--out", str(args.out)]
-            ).returncode
         elif args.command == "preview":
             out = args.out or args.look.with_suffix(".png")
             print(f"look\t{preview(_read(args.look), args.photo, out)}")

@@ -2,7 +2,7 @@
 // The 3D character on the shipped 3D skeleton: it never spoils a page, and it shows what the voice names.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { asset, chromePath, FITTED_LOOK, foldedSkeleton, NEUTRAL_LOOK, startBrowser } from "./harness.mjs";
+import { asset, chromePath, DRAWN_LOOK, FITTED_LOOK, foldedSkeleton, NEUTRAL_LOOK, startBrowser } from "./harness.mjs";
 
 const PAGE = foldedSkeleton("stage-3d.html", NEUTRAL_LOOK);
 const fitted = (change = {}) => foldedSkeleton("stage-3d.html", { ...FITTED_LOOK, ...change });
@@ -12,12 +12,7 @@ const changes = { // two at a time: each page takes seconds to load without a gr
   "curls-beard": { hair: { ...hair, top: "curls" }, beard: { ...beard, style: "full" } },
   bald: { hair: { ...hair, top: "none" } },
 };
-const { traits } = FITTED_LOOK.head;
-const VARIANTS = {
-  ...Object.fromEntries(["anime", "real"].flatMap((style) => Object.entries(changes).map(([name, change]) => [`/${style}-${name}`, fitted({ style, ...change })]))),
-  "/swept": fitted({ hair: { ...hair, top: "swept" } }),
-  "/someone": fitted({ head: { ...FITTED_LOOK.head, traits: { ...traits, eyeGap: 3, jaw: 2, ears: 2 } } }),
-};
+const VARIANTS = Object.fromEntries(Object.entries(changes).map(([name, change]) => [`/${name}`, fitted(change)]));
 const NO_WEBGL = PAGE.replace("<head>", "<head><script>HTMLCanvasElement.prototype.getContext = () => null;</script>");
 
 describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
@@ -25,13 +20,13 @@ describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
   let tab;
 
   before(async () => {
-    browser = await startBrowser({ pages: { "/3d": PAGE, "/anime": fitted(), "/real": fitted({ style: "real" }), ...VARIANTS, "/alone": foldedSkeleton("stage-3d.html"), "/flat": NO_WEBGL } });
+    browser = await startBrowser({ pages: { "/3d": PAGE, "/anime": foldedSkeleton("stage-3d.html", DRAWN_LOOK), "/real": fitted(), ...VARIANTS, "/alone": foldedSkeleton("stage-3d.html"), "/flat": NO_WEBGL } });
     tab = browser.page;
   });
   after(() => browser?.close());
 
   const drawn = () => tab.eval("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))"); // pins take their place with the first frame
-  const open = async (path) => { await tab.goto("/"); await tab.goto(path); await drawn(); };
+  const open = async (path) => { await tab.goto("/"); await tab.goto(path); await tab.eval("window.__character?.ready"); await drawn(); };
   const say = (what, detail) => tab.eval(`document.dispatchEvent(new CustomEvent("tour:${what}", { detail: ${JSON.stringify(detail)} }))`);
   const lit = () => tab.eval('[...document.querySelectorAll(".aimed")].map((e) => e.getAttribute("aria-label"))');
   const framesAsked = () => tab.eval(`new Promise((done) => { let n = 0; const raf = window.requestAnimationFrame;
@@ -168,7 +163,7 @@ describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
     assert.ok(after < 0.005, `${after} away from where it started`);
   });
 
-  test("a fitted head takes the place of the sculpted one, in both styles, with any hair, beard, glasses and features", async () => {
+  test("a portrait or a fitted head takes the place of the sculpted one, the fitted one with any hair, beard and glasses", async () => {
     const pictures = [];
     for (const path of ["/3d", "/anime", "/real", ...Object.keys(VARIANTS)]) {
       await open(path);
@@ -176,6 +171,40 @@ describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
     }
 
     assert.equal(new Set(pictures).size, pictures.length, "two of them look the same");
+  });
+
+  test("a portrait's eyes and mouth change with the voice, and nothing round them does", async () => {
+    await open("/anime#step=0");
+    const { eyes, mouth } = DRAWN_LOOK.head.drawn;
+    const moved = await tab.eval(`(async () => {
+      const box = document.createElement("canvas"), pen = box.getContext("2d", { willReadFrequently: true });
+      const head = animeHead(JSON.parse(document.getElementById("character").textContent)), T = THREE;
+      await head.ready;
+      const canvas = Object.assign(document.createElement("canvas"), { width: 300, height: 300 }), renderer = new T.WebGLRenderer({ canvas, alpha: true });
+      const scene = new T.Scene(), camera = new T.PerspectiveCamera(1, 1, 1, 200);
+      camera.position.set(0, 0.5, 70);
+      scene.add(head.group);
+      box.width = box.height = 300;
+      const seen = (pose) => {
+        head.pose({ open: 0, round: 0, smile: 1, teeth: 1, blink: 0, lift: 0, gaze: [0, 0], ...pose });
+        renderer.render(scene, camera);
+        pen.clearRect(0, 0, 300, 300);
+        pen.drawImage(canvas, 0, 0);
+        return pen.getImageData(0, 0, 300, 300).data;
+      };
+      const still = seen({});
+      return [{ blink: 1 }, { gaze: [1, 0] }, { teeth: 0 }, { teeth: 0, open: 0.8 }, { teeth: 0, open: 0.8, round: 1 }].map((pose) => {
+        const now = seen(pose), rows = [];
+        for (let i = 0; i < now.length; i += 4) if ([0, 1, 2].some((k) => Math.abs(now[i + k] - still[i + k]) > 60)) rows.push(Math.floor(i / 1200));
+        return [rows.length, Math.min(...rows), Math.max(...rows)];
+      });
+    })()`);
+    const [blink, gaze, ...mouths] = moved;
+    // The head is 1 high and the camera sees 1.22 of it, so a share of the picture is 246 rows from the chin up.
+    const row = (share) => 150 + (0.5 - DRAWN_LOOK.head.drawn.chin[1] + share) * 246;
+
+    for (const [count, top, bottom] of [blink, gaze]) assert.ok(count > 15 && top > row(eyes[0][1]) - 45 && bottom < row(mouth[1]), JSON.stringify(moved));
+    for (const [count, top, bottom] of mouths) assert.ok(count > 30 && top > row(mouth[1]) - 8 && bottom < row(mouth[1] + mouth[3]) + 8, JSON.stringify(moved));
   });
 
   test("without WebGL it leaves, and the page still tells its story", async () => {

@@ -12,6 +12,7 @@ from character import LookError, complete, markup, merged, presenter, save
 
 FIXTURE = Path(__file__).parent / "fixtures" / "neutral-look.json"
 HEAD = FIXTURE.with_name("average-head.json")
+PORTRAIT = FIXTURE.with_name("drawn-head.json")
 
 
 @pytest.fixture(autouse=True)
@@ -162,7 +163,7 @@ def test_a_look_without_a_head_brings_the_cartoon_back(tmp_path):
     [
         ("missing.json", "head .*missing.json"),
         (5, "head must be the path"),
-        ("old.json", "run `character.py fit` again"),
+        ("old.json", "make it again"),
     ],
 )
 def test_a_head_that_cannot_be_drawn_is_refused(tmp_path, monkeypatch, head, message):
@@ -176,13 +177,13 @@ def test_a_head_that_cannot_be_drawn_is_refused(tmp_path, monkeypatch, head, mes
 def test_only_a_page_with_a_realistic_head_carries_its_weight():
     assert "<script>" not in markup(complete({}))
 
-    drawn = markup(complete({"head": str(HEAD)}))
-    real = markup(complete({"head": str(HEAD), "style": "real"}))
+    drawn = markup(complete({"head": str(PORTRAIT)}))
+    real = markup(complete({"head": str(HEAD)}))
 
     assert "function animeHead(" in drawn
     assert "function buildHead(" in real
     assert 'id="head-mesh"' in real
-    assert len(drawn) < 40_000 < len(real)
+    assert len(drawn) < 100_000 < len(real)
 
 
 def test_fitting_again_keeps_what_was_set_by_hand():
@@ -198,15 +199,21 @@ def test_fitting_again_keeps_what_was_set_by_hand():
     }
 
 
-def test_fit_measures_the_photo_in_its_own_environment(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("given", "script", "passed"),
+    [
+        (["fit", "me.jpg", "--out", "look.json"], "face_fit.py", ["me.jpg", "--out", "look.json"]),
+        (["draw", "me.jpg", "beach.jpg", "--traits", "round face"], "portrait.py", None),
+        (["animate", "portrait-2.png", "--seed", "5"], "portrait.py", None),
+    ],
+)
+def test_a_photo_is_read_in_an_environment_of_its_own(monkeypatch, given, script, passed):
     calls = []
     monkeypatch.setattr(
         character.subprocess, "run", lambda c: calls.append(c) or argparse.Namespace(returncode=3)
     )
 
-    assert character.main(["fit", "me.jpg", "--out", "look.json"]) == 3
+    assert character.main(given) == 3
     assert calls[0][:3] == ["uv", "run", "--script"]
-    assert calls[0][4:] == ["me.jpg", "--out", "look.json"]
-
-    character.main(["fit", "me.jpg", "beach.jpg", "--out", "look.json"])
-    assert calls[1][4:] == ["me.jpg", "beach.jpg", "--out", "look.json"]
+    assert Path(calls[0][3]).name == script
+    assert calls[0][4:] == (passed or given)

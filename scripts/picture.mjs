@@ -1,5 +1,5 @@
 // Usage: node scripts/picture.mjs PAGE.html OUT.png WIDTHxHEIGHT
-// Pictures one page in a headless Chrome of that size, and fails when the page throws.
+// Pictures one page in a headless Chrome of that size once its `ready` promise is kept, and fails when the page throws.
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromePath, launch } from "./headless.mjs";
@@ -22,7 +22,7 @@ cdp.listeners.push(({ method, params }) => {
 try {
   await page.resize(width, height);
   await page.goto(pathToFileURL(resolve(source)).href);
-  await page.eval("Promise.all([...document.images].map((i) => i.decode()))");
+  await page.eval("Promise.resolve(window.ready).then(() => Promise.all([...document.images].map((i) => i.decode())))");
   if (!thrown) page.save(out, await page.picture());
 } finally {
   await close();

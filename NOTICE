@@ -54,3 +54,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+scripts/portrait.py downloads and runs FLUX.2 [klein] 4B by Black Forest Labs
+(https://huggingface.co/black-forest-labs/FLUX.2-klein-4B), used under the Apache License 2.0. The model is not part
+of this repository. tests/fixtures/drawn-head.json was drawn with it and shows nobody.

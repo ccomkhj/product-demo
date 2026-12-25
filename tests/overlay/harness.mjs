@@ -23,13 +23,15 @@ export const foldedSkeleton = (name, look = null) =>
       + `<script>${asset(js)}</script>`);
 
 const presenter = (look) => `<script type="application/json" id="character">${JSON.stringify(look)}</script>`
-  + (look.head && look.style === "real" ? `<script type="application/json" id="head-mesh">${asset("head-mesh.json")}</script>` : "")
-  + (look.head ? `<script>${asset(look.style === "real" ? "head.js" : "head-anime.js")}</script>` : "")
+  + (look.head?.places ? `<script type="application/json" id="head-mesh">${asset("head-mesh.json")}</script>` : "")
+  + (look.head ? `<script>${asset(look.head.drawn ? "head-anime.js" : "head.js")}</script>` : "")
   + `<script>${asset("character.js")}</script>`;
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`../fixtures/${name}`, import.meta.url), "utf8"));
 /** The face model's average, so nobody's: tests/fixtures/average-head.json. */
 export const FITTED_LOOK = { ...fixture("neutral-look.json"), head: fixture("average-head.json") };
+/** A portrait of a person who doesn't exist. */
+export const DRAWN_LOOK = { ...fixture("neutral-look.json"), head: fixture("drawn-head.json") };
 export const NEUTRAL_LOOK = fixture("neutral-look.json");
 
 const PAGES = {

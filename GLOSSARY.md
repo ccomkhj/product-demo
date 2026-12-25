@@ -82,16 +82,18 @@ Drawn by `assets/character.js`, on or off in the defaults.
 _Avoid_: avatar, 3D avatar, mascot
 
 **Look**:
-The JSON the character is built from: colours, shapes, hairstyle, and a fitted head if there is one. Made from a photo of the
+The JSON the character is built from: colours, shapes, hairstyle, and a head if one was made. Made from a photo of the
 user and kept in the registry; its fields are in `scripts/character.py`.
 _Avoid_: model, 3D scan, profile
 
-**Fitted head**:
-The character's head with the user's proportions: a face model bent until it matches a photo (`scripts/face_fit.py`). Its **style**
-is `anime`, a caricature (`assets/head-anime.js`), or `real` (`assets/head.js`). Without one the character is a **cartoon**.
+**Portrait**:
+The character's head as an anime drawing that an image model made of the user's photo (`scripts/portrait.py`), with patches for
+shut eyes and a talking mouth (`assets/head-anime.js`).
+_Avoid_: avatar, sprite, filter
 
-**Trait**:
-How far one feature of the user is from the average face's. The anime style pushes it further.
+**Fitted head**:
+The character's head with the user's proportions, realistic: a face model bent until it matches a photo (`scripts/face_fit.py`,
+`assets/head.js`). With neither this nor a portrait the character is a **cartoon**.
 _Avoid_: scan, photo texture, face swap
 
 **Tour**:
