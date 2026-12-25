@@ -77,7 +77,8 @@ CHANGES = {
     "shut": "Close the eyes: two gently curved closed eyelids with lashes, happily blinking. ",
     "rest": "Close the mouth: lips together in a gentle smile, no teeth showing. ",
     "ah": "Open the mouth as if talking and saying 'ah': upper teeth, dark inside, tongue kept in. ",
-    "oh": "Make the mouth small and round as if saying 'oh'. ",
+    "oh": "Open the mouth in a small round 'o' as if talking: an open dark oval between thin lips, "
+    "cheerful. ",
 }
 MORE_UNUSUAL = 1.0  # how much further from the average face a caricature goes than the person
 TRIES = 3  # seeds for a change the model didn't make, or made to the whole face
