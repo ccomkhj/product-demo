@@ -109,12 +109,12 @@ class Studio:
 
     def _time(self, at_s):
         """A scene anchor where there is one, so the clip stays put when the demo is re-composed."""
-        at_s = round(min(max(at_s, 0.0), self.seconds), 3)
+        at_s = min(max(at_s, 0.0), self.seconds)
         scenes = self.edit_map.scenes if self.edit_map else ()
         scene = next((s for s in reversed(scenes) if s.start_s <= at_s), None)
         if scene is None:
-            return at_s
-        return {"scene": scene.id, "offset_s": round(at_s - scene.start_s, 3)}
+            return _whole_ms(at_s)
+        return {"scene": scene.id, "offset_s": _whole_ms(at_s - scene.start_s)}
 
     # --- camera clips -----------------------------------------------------------------
 
@@ -221,6 +221,8 @@ class Studio:
             self.render = {"state": "running", "done": done, "total": total}
 
         try:
+            if not self.recipe_path.is_file():  # Finish without a single edit
+                self._save({})
             self.lines = postprocess.render(self.recipe_path, warnings.append, progress)
             self.render = {"state": "done", "warnings": warnings, "at": time.time()}
         except Exception as exc:  # whatever it is, the page must not wait forever
@@ -393,6 +395,11 @@ def studio_server(studio):
     server.daemon_threads = True
     server.done, server.seen = False, None
     return server, f"http://127.0.0.1:{server.server_port}/{secret}/"
+
+
+def _whole_ms(seconds):
+    """Rounded down: a clip at the very end must not land past the end of the video."""
+    return math.floor(seconds * 1000 + 1e-6) / 1000
 
 
 def wait_for_user(server, studio):

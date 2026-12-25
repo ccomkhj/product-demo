@@ -28,8 +28,9 @@ exactly. Otherwise start from `{}`.
 ### No edit asked for, or "add my camera": open the studio
 
 When the user names no edit, or wants to add themselves (camera, voice, an explanation in the
-middle), open the studio. Ask nothing first. Run it in the background (`run_in_background`),
-because it ends only when the user is done:
+middle), open the studio. Ask nothing first. Run it in the background (`run_in_background`)
+with `timeout: 7200000`, because it ends only when the user is done and some setups stop a background
+command after 10 minutes:
 
 ```
 uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/studio.py demos/<slug>
@@ -46,6 +47,8 @@ It writes the recipe and renders by itself, so skip steps 2 and 3. Its last line
   step 4.
 - `studio  not rendered  <n> camera clips`: the page was closed before Finish. The clips are saved
   in the recipe. With at least one, ask whether to make the video now (step 3) or leave it.
+- No such line, because the time limit stopped it: run the same command again and tell the user to
+  use the new page. Saved clips are still there; a recording in progress is not.
 
 Each clip's words are in `demos/<slug>/camera/<id>.srt` (clip seconds). Read them after it ends
 and fix a product name that was misheard, then re-run step 3; change nothing else in what the
@@ -190,7 +193,7 @@ overwrites them. A demo without
   `exports.contact_sheet`: with no other operation its frame times are source times.
 - Subtitle tracks and chapters: `ffprobe -v error -show_entries stream=codec_type:stream_tags=language -show_chapters demos/<slug>/<slug>-post.mp4`
   lists one subtitle track per language and the chapters; each `<slug>-post.<lang>.srt`
-  has as many cues as `<slug>-post.srt`.
+  has as many cues as `<slug>-post.srt`, unless a camera clip's translation has more or fewer.
 - Exports: each printed export file exists; the size-capped mp4 is under its cap
   (`ls -l`), the GIF and poster open (Read the poster).
 

@@ -30,6 +30,11 @@ def test_failing_tool_reports_exit_code_and_the_end_of_stderr():
     assert "line 0\n" not in message
 
 
+def test_a_tool_that_never_ends_is_stopped():
+    with pytest.raises(ToolFailed, match="did not finish within 1 s"):
+        run([sys.executable, "-c", "import time; time.sleep(60)"], error=ToolFailed, timeout_s=1)
+
+
 def test_run_uses_the_given_working_directory(tmp_path):
     out = run(
         [sys.executable, "-c", "import os; print(os.getcwd())"], cwd=tmp_path, error=ToolFailed

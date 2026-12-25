@@ -50,6 +50,11 @@ try {
   await until("mode === 'idle' && state.clips.length === 1 && state.clips[0].cues.length");
   assert.equal(await page.eval("document.querySelector('.card textarea').value"), "Look here.");
 
+  // a take that could not be saved is only given up when the user says so
+  await page.eval("window.asked = 0; window.confirm = () => { asked++; return false; }; unsaved = { chunks: [] }; void record()");
+  assert.deepEqual(await page.eval("[asked, mode, !!unsaved, $('say').querySelector('button').textContent]"), [1, "idle", true, "Save again"]);
+  await page.eval("unsaved = null; say('')");
+
   await page.eval("seek(2.5)");
   await click("play");
   await until("playing && !clip.paused && demo.paused");

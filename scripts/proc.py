@@ -15,13 +15,14 @@ def ffprobe_cmd(path, entries, stream=None, output="json", options=()):
     ]  # fmt: skip
 
 
-def run(cmd, *, error, cwd=None):
+def run(cmd, *, error, cwd=None, timeout_s=None):
     """Run ``cmd`` and return its stdout.
 
     Raises ``error`` (the calling CLI's exception class) when the tool is not on
-    PATH or exits non-zero, with the exit code and the end of its stderr.
+    PATH, exits non-zero (with the exit code and the end of its stderr) or is still
+    running after ``timeout_s``.
     """
-    return _run(cmd, error, cwd).stdout
+    return _run(cmd, error, cwd, timeout_s).stdout
 
 
 def run_logged(cmd, *, error):
@@ -29,11 +30,13 @@ def run_logged(cmd, *, error):
     return _run(cmd, error).stderr
 
 
-def _run(cmd, error, cwd=None):
+def _run(cmd, error, cwd=None, timeout_s=None):
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd)
+        result = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd, timeout=timeout_s)
     except FileNotFoundError as exc:
         raise error(f"{cmd[0]} not found on PATH") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise error(f"{cmd[0]} did not finish within {timeout_s:.0f} s, so it was stopped") from exc
     if result.returncode != 0:
         tail = "\n".join(result.stderr.strip().splitlines()[-STDERR_LINES:])
         raise error(f"{cmd[0]} failed (exit {result.returncode}): {tail}")

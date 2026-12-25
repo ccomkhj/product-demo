@@ -96,7 +96,8 @@ the export click"). Scene ids and `at` phrases come from `<slug>.editmap.json`, 
 compose writes. A demo composed before the edit map existed has none: anchors, chapters
 and click sounds need it, so re-compose the demo with `/product-demo:run` first.
 
-A time before 0, past the end, or inside a cut is an error.
+A time before 0, past the end, or inside a cut is an error. Only a camera clip may sit inside a cut:
+it plays at the cut's edge, with a warning.
 
 To find a moment in seconds ("the slow page load"), the agent makes a contact sheet of the
 original first: a recipe with only `exports.contact_sheet` labels its frames with
@@ -394,7 +395,8 @@ Warnings do not stop the run (`postprocess: warning: ...`). The agent passes the
   `/product-demo:run`.
 - `rsvg-convert` (`brew install librsvg`) for anything with drawn text: a text watermark,
   callouts, cards and the contact sheet (ADR-0010). An image watermark does not need it;
-  without it only a recipe that draws text fails, with the install hint.
+  without it only a recipe that draws text fails, with the install hint. The studio always
+  needs it, for your subtitles.
 - `<slug>.editmap.json` for scene anchors, chapters and click sounds.
 
 ## Limits

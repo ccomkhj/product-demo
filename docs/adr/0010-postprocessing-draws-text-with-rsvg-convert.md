@@ -21,7 +21,8 @@ what needs it and the install hint (`brew install librsvg`).
 
 - `rsvg-convert` is optional. Trim, cuts, speed, an image watermark, the progress bar,
   subtitle tracks, chapters, click sounds, music, size cap, GIF and poster work without it.
-  Cards, callouts, a text watermark and the contact sheet need it.
+  Cards, callouts, a text watermark and the contact sheet need it, and so does the studio, which
+  burns in the user's words (ADR-0025).
 - One rendering path gives the same look everywhere, and the SVGs can be tested as plain
   text without ffmpeg.
 - rsvg-convert only loads images next to the SVG, so a card's logo is copied into the work

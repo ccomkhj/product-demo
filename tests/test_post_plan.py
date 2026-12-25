@@ -1,3 +1,4 @@
+import re
 from dataclasses import replace
 from pathlib import Path
 
@@ -1440,6 +1441,56 @@ def test_a_redaction_that_starts_with_the_clip_covers_a_resampled_held_frame():
     [redaction] = step_of(result, "redact").params["redactions"]
 
     assert redaction.start_s < result.time_map.hold_spans[0][0]
+
+
+@pytest.mark.parametrize("speed", [1.0, 1.25])
+def test_a_redaction_that_starts_inside_the_held_frame_covers_the_clip(speed):
+    result = camera_plan(
+        {
+            "speed": speed,
+            "redact": [{"box": [0, 0, 100, 100], "start": 5.32, "end": 6.0}],
+            "camera": [{"at": 5.32}],
+        },
+        CLIP,
+    )
+    [(hold_start, hold_end)] = result.time_map.hold_spans
+    [redaction] = step_of(result, "redact").params["redactions"]
+
+    assert redaction.start_s < hold_start and redaction.end_s > hold_end
+
+
+@pytest.mark.parametrize(
+    "clip", [CLIP, Recording(5.0, False, CLIP.cues)], ids=["top corner", "voice only"]
+)
+def test_spoken_words_and_the_blur_stay_clear_of_the_presenters_photo(clip):
+    words = "Words that go on for long enough to fill more than one line of the video. " * 2
+    clip = replace(clip, cues=(Cue(1.0, 4.0, words),))
+    long_cues = (Cue(0.0, SOURCE_S, words),)
+    result = build_post_plan(
+        {"camera": [{"file": "a.mp4", "at": 4.0, "corner": "top-right"}]},
+        SOURCE_S, long_cues, EDIT_MAP, frame=(1920, 1080), recordings=[clip],
+        bubble=("bottom-left", 0.2),
+    )  # fmt: skip
+    photo = geometry(Avatar(None, "bottom-left", 0.2), 1920, 1080)
+    [layer] = step_of(result, "camera_bubble").params["layers"]
+
+    assert float(re.search(r'<rect x="(\d+)"', layer.svg)[1]) >= photo.reserve
+    assert result.camera[0].cover[0] >= photo.reserve
+
+
+def test_a_zoom_over_a_clip_warns_only_about_the_narrators_subtitles():
+    recipe = {"camera": [{"at": 4.0}], "zoom": [{"box": [0, 0, 960, 540], "start": 3, "end": 5}]}
+    entries = [{"file": "a.mp4", **recipe["camera"][0]}]
+
+    def zoom_warnings(cues):
+        plan = build_post_plan(
+            {**recipe, "camera": entries}, SOURCE_S, cues, EDIT_MAP,
+            frame=(1920, 1080), recordings=[CLIP],
+        )  # fmt: skip
+        return [w for w in plan.warnings if "burned-in" in w]
+
+    assert zoom_warnings((Cue(0.0, 1.0, "Early."),)) == []
+    assert len(zoom_warnings(CUES)) == 1
 
 
 def test_the_camera_takes_the_place_of_the_presenters_photo():

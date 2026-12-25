@@ -258,8 +258,11 @@ function setMode(next) {
   for (const id of ['play', 'finish', 'cam', 'mic']) $(id).disabled = next !== 'idle';
   document.querySelector('aside').inert = next !== 'idle';
 }
+const saveAgain = (text, take) => say(text, true, 'Save again', () => save(take));
 async function record(replaces) {
   if (mode !== 'idle' || !stream) return;
+  if (unsaved && !confirm('Your last recording is not saved. Record a new one and lose it?')) { saveAgain('Your last recording is not saved.', unsaved); return; }
+  unsaved = null;
   stopClip(); demo.pause(); const at = replaces ? replaces.at_s : demo.currentTime < .02 ? 0 : nearPause(demo.currentTime); seek(at); say('');
   const mine = session = {at, replaces: replaces?.id, chunks: []}; setMode('countdown');
   for (const n of [3, 2, 1]) { $('count').textContent = n; await wait(700); if (session !== mine) return; }
@@ -280,7 +283,7 @@ async function save(take) {
   try {
     show(await call(`record?${query}`, new Blob(take.chunks, {type: take.recorder.mimeType})));
     unsaved = session = null; setMode('idle'); seek(take.at); say(`Added at ${time(take.at)}. Go on to the next place, or finish the video.`);
-  } catch (e) { session = null; setMode('idle'); say(e.message, true, 'Save again', () => save(take)); }
+  } catch (e) { session = null; setMode('idle'); saveAgain(e.message, take); }
 }
 $('record').onclick = () => mode === 'recording' ? stopRecording() : record();
 $('cancel').onclick = drop;

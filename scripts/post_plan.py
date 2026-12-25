@@ -24,7 +24,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from avatar import CORNERS, DEFAULT_CORNER, Avatar, camera_geometry, geometry
-from compose import OVERLAY_BOTTOM, burned_cue_box, cue_svg
+from compose import AAC, OVERLAY_BOTTOM, burned_cue_box, cue_svg
 from edit_map import NEEDS_COMPOSE, EditMap, EditMapError, subtitles_burned
 from edit_plan import FPS
 from post_draw import callout_svg, watermark_svg
@@ -45,7 +45,6 @@ GIF_WARN_MB = 10
 SIZE_MARGIN, MIN_BPP, SIZE_AUDIO_KBPS = 0.95, 0.015, 64
 SIZE_HEIGHTS = (1080, 720, 540, 360)
 X264 = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p"]
-AAC = ["-c:a", "aac", "-b:a", "192k"]
 EDGES = ("bottom", "top")
 BAR_COLOR, BAR_THICKNESS, MAX_THICKNESS = "#4da3ff", 6, 40
 WATERMARK_SIZE, WATERMARK_OPACITY = 0.06, 0.8  # share of the video's height; 0-1
@@ -535,12 +534,12 @@ def _camera_bubble_step(recipe, plan):
         return None
     width, height = _frame_of(plan, "camera")
     lead = plan.time_map.lead_s
+    photo = geometry(Avatar(None, *plan.bubble), width, height).reserve if plan.bubble else 0
     strips = []
     for clip in clips if burned else ():
+        reserve = max(photo, clip.geometry.reserve if clip.geometry else 0)
         for cue in clip.cues:
-            svg, strip_h = cue_svg(
-                cue.text, width, height, clip.geometry.reserve if clip.geometry else 0
-            )
+            svg, strip_h = cue_svg(cue.text, width, height, reserve)
             y = max(0, height - strip_h - round(height * OVERLAY_BOTTOM))
             name = f"spoken-{len(strips)}.png"
             strips.append(
@@ -562,6 +561,8 @@ def camera_cmd(src, out, clips, holds, played_s, sigma):
     for at_s, seconds in holds:
         held[at_s] = held.get(at_s, 0.0) + seconds
     half = 0.5 / FPS
+    # Trim rounds to whole frames, so half a frame early could fall either way.
+    early = 0.25 / FPS
     bounds = sorted({0.0, *held} | {played_s})
     bounds = [b for b in bounds if b == played_s or b < played_s - half]
     chain, video, audio, joined_v, joined_a = [], 0, 0, "", ""
@@ -589,9 +590,9 @@ def camera_cmd(src, out, clips, holds, played_s, sigma):
             pads.append(f"start_mode=clone:start_duration={held[0.0]:.4f}")
         if at_end is not None and at_end in held:
             pads.append(f"stop_mode=clone:stop_duration={held[at_end]:.4f}")
-        stop = "" if last else f":end={end - half:.4f}"
+        stop = "" if last else f":end={end - early:.4f}"
         chain.append(
-            f"[0:v]fps={FPS},trim=start={max(start - half, 0):.4f}{stop},setpts=PTS-STARTPTS"
+            f"[0:v]fps={FPS},trim=start={max(start - early, 0):.4f}{stop},setpts=PTS-STARTPTS"
             f"{',tpad=' + ':'.join(pads) if pads else ''}[v{video}]"
         )
         fade = _fade(start, end)
@@ -1286,7 +1287,7 @@ def _over_holds(first_frame, end_frame, pad, time_map):
     """A hold repeats the frame before it, so what is hidden there stays hidden throughout."""
     for hold in time_map.hold_spans:
         start, end = (round((edge - time_map.lead_s) * FPS) for edge in hold)
-        if pad and start <= first_frame < end:
+        if start <= first_frame < end:
             first_frame = start - 1  # the held frame may show the redaction's first moment
         if first_frame < start <= end_frame:
             end_frame = max(end_frame, end + pad)
@@ -1353,8 +1354,9 @@ def _zoom_warnings(plan, where, view, start, end):
     """A zoom crops or enlarges burned-in subtitles, and can cut the presenter bubble in two."""
     width, height = plan.frame
     warnings = []
+    spoken = {cue for clip in plan.camera for cue in clip.cues}  # drawn after the zoom
     if subtitles_burned(plan.edit_map) and any(
-        cue.start_s < end and cue.end_s > start for cue in plan.cues
+        cue.start_s < end and cue.end_s > start for cue in plan.cues if cue not in spoken
     ):
         warnings.append(
             f"{where} zooms the burned-in subtitles at {start:.3f}s-{end:.3f}s, so they are "
