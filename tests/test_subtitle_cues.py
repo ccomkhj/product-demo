@@ -76,9 +76,8 @@ def test_padding_an_earlier_scene_pushes_later_cues_back_by_the_padded_amount():
     assert cues_for(padded, "intro") == cues_for(unpadded, "intro")
     later = [c for c in unpadded.cues if c.scene_id != "intro"]
     later_padded = [c for c in padded.cues if c.scene_id != "intro"]
-    assert [(c.start_s, c.end_s) for c in later_padded] == pytest.approx(
-        [(c.start_s + 2.0, c.end_s + 2.0) for c in later]
-    )
+    assert [c.start_s for c in later_padded] == pytest.approx([c.start_s + 2.0 for c in later])
+    assert [c.end_s for c in later_padded] == pytest.approx([c.end_s + 2.0 for c in later])
     assert [c.text for c in later_padded] == [c.text for c in later]
 
 
