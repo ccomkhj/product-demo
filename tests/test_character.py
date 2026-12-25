@@ -8,9 +8,10 @@ import pytest
 
 import character
 import own_voice
-from character import LookError, complete, presenter, save
+from character import LookError, complete, markup, merged, presenter, save
 
 FIXTURE = Path(__file__).parent / "fixtures" / "neutral-look.json"
+HEAD = FIXTURE.with_name("average-head.json")
 
 
 @pytest.fixture(autouse=True)
@@ -117,3 +118,89 @@ def test_every_field_is_listed_with_what_it_takes(capsys):
     out = capsys.readouterr().out
     assert "hair.top\tfringe\tparted | fringe" in out
     assert "nose.width\t1.0\t0.7 to 1.4" in out
+
+
+def fitted_look(folder):
+    folder.mkdir()
+    (folder / "head.json").write_text(HEAD.read_text())
+    look = folder / "look.json"
+    look.write_text('{"head": "head.json", "skin": "#112233"}')
+    return look
+
+
+def test_a_fitted_head_is_kept_with_the_settings_and_survives_its_folder(tmp_path):
+    look = fitted_look(tmp_path / "work")
+    assert character.main(["save", str(look)]) == 0
+
+    look.with_name("head.json").unlink()
+
+    assert presenter()["head"] == json.loads(HEAD.read_text())
+    assert presenter()["skin"] == "#112233"
+
+
+def test_the_shown_look_can_be_saved_again_from_anywhere(tmp_path, capsys):
+    character.main(["save", str(fitted_look(tmp_path / "work"))])
+    capsys.readouterr()
+    character.main(["show"])
+    shown = tmp_path / "shown.json"
+    shown.write_text(capsys.readouterr().out)
+
+    assert character.main(["save", str(shown)]) == 0
+    assert presenter()["head"] == json.loads(HEAD.read_text())
+
+
+def test_a_look_without_a_head_brings_the_cartoon_back(tmp_path):
+    character.main(["save", str(fitted_look(tmp_path / "work"))])
+
+    save({"skin": "#112233"})
+
+    assert "head" not in presenter()
+
+
+@pytest.mark.parametrize(
+    ("head", "message"),
+    [
+        ("missing.json", "head .*missing.json"),
+        (5, "head must be the path"),
+        ("old.json", "run `character.py fit` again"),
+    ],
+)
+def test_a_head_that_cannot_be_drawn_is_refused(tmp_path, monkeypatch, head, message):
+    monkeypatch.chdir(tmp_path)
+    Path("old.json").write_text('{"version": 0}')
+
+    with pytest.raises(LookError, match=message):
+        complete({"head": head})
+
+
+def test_only_a_page_with_a_fitted_head_carries_its_weight():
+    assert "head-mesh" not in markup(complete({}))
+
+    page = markup(complete({"head": str(HEAD)}))
+
+    assert 'id="head-mesh"' in page
+    assert "function buildHead(" in page
+
+
+def test_fitting_again_keeps_what_was_set_by_hand():
+    before = {"skin": "#112233", "hair": {"length": 0.5}, "top": {"kind": "shirt"}}
+
+    look = merged(before, {"skin": "#445566", "hair": {"top": "parted"}})
+
+    assert look == {
+        "head": "head.json",
+        "skin": "#445566",
+        "hair": {"length": 0.5, "top": "parted"},
+        "top": {"kind": "shirt"},
+    }
+
+
+def test_fit_measures_the_photo_in_its_own_environment(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        character.subprocess, "run", lambda c: calls.append(c) or argparse.Namespace(returncode=3)
+    )
+
+    assert character.main(["fit", "me.jpg", "--out", "look.json"]) == 3
+    assert calls[0][:3] == ["uv", "run", "--script"]
+    assert calls[0][4:] == ["me.jpg", "--out", "look.json"]

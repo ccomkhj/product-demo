@@ -3,25 +3,29 @@
 
 Usage:
     uv run python scripts/character.py fields
+    uv run python scripts/character.py fit PHOTO [--out LOOK.json]
     uv run python scripts/character.py preview LOOK.json [--photo FILE[@TURN]]... [--out SHEET.png]
     uv run python scripts/character.py save LOOK.json
     uv run python scripts/character.py show
 
 A look is a JSON object of groups, such as {"hair": {"top": "parted"}}; ``fields`` prints every
-field with its default and what it takes, and a look needs only those that differ. ``preview`` draws
+field with its default and what it takes, and a look needs only those that differ. ``fit`` measures a
+face in a front photo and writes a look with a realistic head (face_fit.py); without it the
+character is a cartoon. ``preview`` draws
 the character at each photo's angle: TURN is how far the head is turned, in degrees, from -180 to
 180, positive when the nose points to the right of the photo (0 when left out). Photos are only
 read for the sheet; nothing but the look is saved. ``show`` prints the saved look, to change it.
 Whether 3D pages have the character is the ``character`` default (own_voice.py --save-defaults).
 How to read a look from photos is in references/character.md.
 
-Stdlib only; ``preview`` needs Node and Chrome.
+Stdlib only; ``preview`` needs Node and Chrome, and ``fit`` needs uv as well.
 """
 
 import argparse
 import html
 import json
 import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -33,6 +37,8 @@ from voice_config import read_registry, registry_path
 SCRIPTS = Path(__file__).resolve().parent
 COLOUR = "colour"
 TILE_PX = 460
+HEAD_FILE = "head.json"
+HEAD_VERSION = 1  # of what face_fit.py writes and assets/head.js reads
 
 
 class LookError(ValueError):
@@ -128,6 +134,9 @@ FIELDS = {
 
 def complete(look, fields=FIELDS, where=""):
     """The look with every field set, so a typo fails here and not as a missing nose."""
+    if fields is FIELDS and isinstance(look, dict) and "head" in look:
+        rest = {name: value for name, value in look.items() if name != "head"}
+        return {**complete(rest), "head": _head(look["head"])}
     if not isinstance(look, dict):
         raise LookError(f"{where or 'a look'} must be a JSON object")
     if unknown := set(look) - set(fields):
@@ -158,18 +167,64 @@ def _checked(value, field, path):
     return value
 
 
+def _head(value):
+    """A fitted head is a file beside the look: too long to read, and nothing in it is set by hand."""
+    if isinstance(value, dict):
+        return value
+    if not isinstance(value, (str, Path)):
+        raise LookError("head must be the path of a file that `character.py fit` wrote")
+    try:
+        head = json.loads(Path(value).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise LookError(f"head {value}: {exc}") from exc
+    if not isinstance(head, dict) or head.get("version") != HEAD_VERSION:
+        raise LookError(f"head {value} is not one this version draws; run `character.py fit` again")
+    return head
+
+
+def merged(before, look):
+    """Fitting again must not undo what was set by hand, such as the clothes."""
+    result = {**before, "head": HEAD_FILE}
+    for name, value in look.items():
+        result[name] = {**before.get(name, {}), **value} if isinstance(value, dict) else value
+    return result
+
+
+def saved(registry):
+    """The saved look; its head lies beside the registry, wherever that is."""
+    look = dict(registry.get("character", {}))
+    if "head" in look:
+        look["head"] = str(registry_path().parent / look["head"])
+    return look
+
+
 def presenter():
     """The complete look a 3D page shows, or None when the user switched the character off."""
     registry = read_registry()
     if not registry.get("defaults", {}).get("character", True):
         return None
-    return complete(registry.get("character", {}))
+    return complete(saved(registry))
 
 
 def markup(look):
     """How a page carries its look; assets/character.js reads it from there."""
-    data = json.dumps(look).replace("</", "<\\/")
-    return f'<script type="application/json" id="character">{data}</script>'
+    from stage_page import ASSETS, script_text
+
+    def carried(name, data):
+        inert = data.replace("</", "<\\/")
+        return f'<script type="application/json" id="{name}">{inert}</script>'
+
+    if "head" not in look:
+        return carried("character", json.dumps(look))
+    mesh = (ASSETS / "head-mesh.json").read_text(encoding="utf-8")
+    drawing = (ASSETS / "head.js").read_text(encoding="utf-8")
+    return "\n".join(
+        [
+            carried("character", json.dumps(look)),
+            carried("head-mesh", mesh.strip()),
+            f"<script>\n{script_text(drawing)}\n</script>",
+        ]
+    )
 
 
 def presents(page_html):
@@ -181,11 +236,13 @@ def save(look):
     """Saving a look also switches the character on: nobody makes one to keep it hidden."""
     from own_voice import write_registry
 
-    complete(look)
+    head = complete(look).get("head")
     directory = registry_path().parent
     directory.mkdir(parents=True, exist_ok=True)
     data = read_registry()
-    data["character"] = look
+    data["character"] = {**look, "head": HEAD_FILE} if head else look
+    if head:
+        (directory / HEAD_FILE).write_text(json.dumps(head, separators=(",", ":")) + "\n")
     data["defaults"] = {**data.get("defaults", {}), "character": True}
     with tempfile.TemporaryDirectory(dir=directory) as temporary:
         write_registry(data, temporary)
@@ -256,13 +313,19 @@ def field_lines(fields=FIELDS, where=""):
 def _read(path):
     from demo_spec import read_json_object
 
-    return read_json_object(path, "look", LookError)
+    look = read_json_object(path, "look", LookError)
+    if isinstance(look.get("head"), str):
+        look["head"] = str(Path(path).resolve().parent / look["head"])
+    return look
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="character", description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("fields", help="print every field of a look")
+    fit = commands.add_parser("fit", help="measure a face: a realistic head from one front photo")
+    fit.add_argument("photo", type=Path)
+    fit.add_argument("--out", type=Path, default=Path("look.json"), help="default: look.json")
     show = commands.add_parser("preview", help="picture a look, beside photos if there are any")
     show.add_argument("look", type=Path)
     show.add_argument("--photo", type=photo_argument, action="append", metavar="FILE[@TURN]")
@@ -276,6 +339,9 @@ def main(argv=None):
         if args.command == "fields":
             print("field\tdefault\ttakes\tmeans")
             print("\n".join(field_lines()))
+        elif args.command == "fit":
+            fitter = ["uv", "run", "--script", str(SCRIPTS / "face_fit.py")]
+            return subprocess.run([*fitter, str(args.photo), "--out", str(args.out)]).returncode
         elif args.command == "preview":
             out = args.out or args.look.with_suffix(".png")
             print(f"look\t{preview(_read(args.look), args.photo, out)}")
@@ -283,7 +349,7 @@ def main(argv=None):
             save(_read(args.look))
             print(f"saved\t{registry_path()}")
         else:
-            print(json.dumps(read_registry().get("character", {}), indent=2))
+            print(json.dumps(saved(read_registry()), indent=2))
     except (LookError, ValueError, OSError) as exc:
         print(f"character: error: {exc}", file=sys.stderr)
         return 1

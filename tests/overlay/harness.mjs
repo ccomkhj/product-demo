@@ -19,10 +19,17 @@ export const foldedSkeleton = (name, look = null) =>
     .replace(/<!--.*?-->/gs, "")
     .replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, css) => `<style>${asset(css)}</style>`)
     .replace(/<script src="([^"]+)"><\/script>/g, (_, js) =>
-      (look && js === "stage-3d.js" ? `<script type="application/json" id="character">${JSON.stringify(look)}</script><script>${asset("character.js")}</script>` : "")
+      (look && js === "stage-3d.js" ? presenter(look) : "")
       + `<script>${asset(js)}</script>`);
 
-export const NEUTRAL_LOOK = JSON.parse(readFileSync(new URL("../fixtures/neutral-look.json", import.meta.url), "utf8"));
+const presenter = (look) => `<script type="application/json" id="character">${JSON.stringify(look)}</script>`
+  + (look.head ? `<script type="application/json" id="head-mesh">${asset("head-mesh.json")}</script><script>${asset("head.js")}</script>` : "")
+  + `<script>${asset("character.js")}</script>`;
+
+const fixture = (name) => JSON.parse(readFileSync(new URL(`../fixtures/${name}`, import.meta.url), "utf8"));
+/** The face model's average, so nobody's: tests/fixtures/average-head.json. */
+export const FITTED_LOOK = { ...fixture("neutral-look.json"), head: fixture("average-head.json") };
+export const NEUTRAL_LOOK = fixture("neutral-look.json");
 
 const PAGES = {
   "/": `<!doctype html><html><body style="margin:0;font:16px sans-serif">

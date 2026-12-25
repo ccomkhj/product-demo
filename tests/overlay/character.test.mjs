@@ -2,9 +2,16 @@
 // The 3D character on the shipped 3D skeleton: it never spoils a page, and it shows what the voice names.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { asset, chromePath, foldedSkeleton, NEUTRAL_LOOK, startBrowser } from "./harness.mjs";
+import { asset, chromePath, FITTED_LOOK, foldedSkeleton, NEUTRAL_LOOK, startBrowser } from "./harness.mjs";
 
 const PAGE = foldedSkeleton("stage-3d.html", NEUTRAL_LOOK);
+const fitted = (change = {}) => foldedSkeleton("stage-3d.html", { ...FITTED_LOOK, ...change });
+const { hair, beard, glasses } = FITTED_LOOK;
+const VARIANTS = { // two at a time: each page takes seconds to load without a graphics card
+  "/long-glasses": fitted({ hair: { ...hair, length: 0.7 }, glasses: { ...glasses, shape: "round" } }),
+  "/curls-beard": fitted({ hair: { ...hair, top: "curls" }, beard: { ...beard, style: "full" } }),
+  "/bald": fitted({ hair: { ...hair, top: "none" } }),
+};
 const NO_WEBGL = PAGE.replace("<head>", "<head><script>HTMLCanvasElement.prototype.getContext = () => null;</script>");
 
 describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
@@ -12,7 +19,7 @@ describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
   let tab;
 
   before(async () => {
-    browser = await startBrowser({ pages: { "/3d": PAGE, "/alone": foldedSkeleton("stage-3d.html"), "/flat": NO_WEBGL } });
+    browser = await startBrowser({ pages: { "/3d": PAGE, "/fitted": fitted(), ...VARIANTS, "/alone": foldedSkeleton("stage-3d.html"), "/flat": NO_WEBGL } });
     tab = browser.page;
   });
   after(() => browser?.close());
@@ -138,8 +145,8 @@ describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
     }
   });
 
-  test("it moves while the voice speaks and is still when it stops", async () => {
-    await open("/3d#step=0");
+  for (const [who, path] of [["it", "/3d"], ["one with a fitted head", "/fitted"]]) test(`${who} moves while the voice speaks and is still when it stops`, async () => {
+    await open(`${path}#step=0`);
     const before = await tab.picture();
     await say("speaking", true);
     let moved = 0;
@@ -153,6 +160,16 @@ describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
     assert.ok(await atRest());
     const after = await apart(before, await tab.picture());
     assert.ok(after < 0.005, `${after} away from where it started`);
+  });
+
+  test("a fitted head takes the place of the sculpted one, with any hair, beard and glasses", async () => {
+    const pictures = [];
+    for (const path of ["/3d", "/fitted", ...Object.keys(VARIANTS)]) {
+      await open(path);
+      pictures.push(await tab.eval("__character.portrait(0)"));
+    }
+
+    assert.equal(new Set(pictures).size, pictures.length, "two of them look the same");
   });
 
   test("without WebGL it leaves, and the page still tells its story", async () => {
