@@ -6,6 +6,7 @@ import pytest
 
 import own_voice
 import setup_status
+from character import HEAD_FILE, HEAD_VERSION
 
 
 @pytest.fixture
@@ -95,14 +96,26 @@ def test_node_support_matches_the_browser_tool(version, supported):
 
 
 @pytest.mark.parametrize(
-    ("defaults", "look", "now"),
+    ("look", "head", "on", "row"),
     [
-        ({}, False, "on, a neutral person"),
-        ({"character": True}, True, "on, with its own look"),
-        ({"character": False}, True, "off"),
+        ({}, None, True, ("✓", "on, a neutral person")),
+        ({"skin": "#112233"}, None, True, ("✓", "on, your own look: a cartoon")),
+        ({}, {"drawn": {}}, True, ("✓", "on, your own look: an anime portrait")),
+        ({}, {"mesh": {}}, True, ("✓", "on, your own look: realistic")),
+        ({}, {"drawn": {}, "version": 0}, True, ("✗", "the saved look can't be used")),
+        ({"skin": "#112233"}, None, False, ("✓", "off")),
     ],
 )
-def test_the_table_says_who_presents_a_3d_page(defaults, look, now):
-    state = {**own_voice.status(), "defaults": defaults, "look": look}
+def test_the_table_says_who_presents_a_3d_page(tmp_path, monkeypatch, look, head, on, row):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    folder = tmp_path / "product-demo"
+    folder.mkdir()
+    if head:
+        look = {**look, "head": HEAD_FILE}
+        (folder / HEAD_FILE).write_text(json.dumps({"version": HEAD_VERSION, **head}))
+    (folder / "config.json").write_text(
+        json.dumps({"character": look, "defaults": {"character": on}})
+    )
 
-    assert ("✓", "3D character", now) in setup_status.settings_rows(state)
+    mark, now = row
+    assert (mark, "3D character", now) in setup_status.settings_rows(own_voice.status())

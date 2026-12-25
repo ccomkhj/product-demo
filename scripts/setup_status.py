@@ -7,6 +7,7 @@ import shutil
 from pathlib import Path
 from typing import NamedTuple
 
+from character import LookError, presenter
 from compose import ComposeError, burn_method
 from demo_spec import DEFAULT_VIEWPORT
 from own_voice import status
@@ -107,8 +108,14 @@ def presenter_row(state):
 def character_row(state):
     if not state["defaults"].get("character", True):
         return Row(READY, "3D character", "off")
-    now = "on, with its own look" if state["look"] else "on, a neutral person"
-    return Row(READY, "3D character", now)
+    if not state["look"]:
+        return Row(READY, "3D character", "on, a neutral person")
+    try:
+        head = presenter().get("head")
+    except LookError:
+        return Row(MISSING, "3D character", "the saved look can't be used")
+    style = "a cartoon" if not head else "an anime portrait" if "drawn" in head else "realistic"
+    return Row(READY, "3D character", f"on, your own look: {style}")
 
 
 def settings_rows(state):
