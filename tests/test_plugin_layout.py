@@ -53,6 +53,7 @@ def test_postprocessing_skill_runs_the_post_processing_script_from_the_plugin_ro
         "uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/postprocess.py"
     ) in text
     assert "${CLAUDE_PLUGIN_ROOT}/references/post-recipe.md" in text
+    assert "${CLAUDE_PLUGIN_ROOT}/scripts/studio.py demos/<slug>" in text
 
 
 def test_configure_flag_and_setup_skill_share_one_set_of_instructions():

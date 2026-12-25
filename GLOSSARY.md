@@ -169,13 +169,27 @@ The `post.json` in a demo folder: one optional key per post-processing operation
 speed, exports, ...), times against the source video or a scene.
 _Avoid_: edit config, post config
 
+**Studio**:
+The page post-processing opens in the user's browser to add camera clips and finish the video
+(`scripts/studio.py`).
+_Avoid_: editor, recorder (that is for an own voice), Loom (that is the upload)
+
+**Camera clip**:
+The user's own explanation in a finished demo: their camera, voice and subtitles at one moment
+(recipe key `camera`, ADR-0025).
+_Avoid_: take, insert, talking head
+
+**Camera hold**:
+The stretch of the output in which the demo's picture stands still for a camera clip.
+_Avoid_: pause (that is the narrator's), freeze, hold alone (that is a fit)
+
 **Post plan**:
 What post-processing builds from the post recipe, the source's length, cues and edit map:
 the time map, retimed cues, warnings and the steps in their fixed order.
 
 **Time map**:
-Source time to output time: the kept ranges after trim and cuts, then the speed, then a
-title card's offset.
+Source time to output time: the kept ranges after trim and cuts, then the speed, then the holds
+of camera clips, then a title card's offset.
 
 **Subtitle band**:
 The bottom 20% of the frame, where burned-in subtitles sit. A callout there warns only

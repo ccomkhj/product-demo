@@ -84,6 +84,10 @@ part to hear about it, and answer a question before the voice does.
 
 ## More
 
+- **Explain something yourself**, like in Loom: `/product-demo:postprocessing csv-export` opens the demo in your
+  browser. Press Record where it needs a word from you and talk; the demo waits. Your camera, voice and
+  subtitles are in the video, and nothing leaves your computer.
+  ([guide](docs/postprocessing.md#the-studio-add-your-camera-and-voice))
 - **Edit a finished video** in plain words: speed, trims, blur a secret, zoom into a detail, title card,
   logo, music, translated subtitles, chapters, GIF, a size limit for Slack. The original stays untouched.
   ([guide](docs/postprocessing.md))

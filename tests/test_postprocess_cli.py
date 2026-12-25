@@ -703,3 +703,83 @@ def test_trim_keeps_exactly_the_planned_frames_so_a_redaction_never_starts_late(
     ).stdout  # fmt: skip
     shown = [sum(b > 128 for b in rows[i : i + 320]) - 1 for i in range(0, len(rows), 320)]
     assert shown == [*range(2, 32), *range(62, 94), *range(101, 180)]
+
+
+# --- camera clips ---------------------------------------------------------------------------
+
+
+def add_clip(demo, seconds=2.0, cues="1\n00:00:00,500 --> 00:00:01,500\nHello.\n"):
+    """A magenta camera picture with an 880 Hz voice (the demo's is 440 Hz)."""
+    clip = demo / "camera" / "c.mp4"
+    clip.parent.mkdir()
+    ffmpeg(
+        "-f", "lavfi", "-i", f"color=c=0xff00ff:s=320x180:r=30:d={seconds}",
+        "-f", "lavfi", "-i", f"sine=frequency=880:sample_rate=48000:duration={seconds}",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", clip,
+    )  # fmt: skip
+    clip.with_suffix(".srt").write_text(cues)
+
+
+def tone(video, start, hertz):
+    """Loudness (dB) of one frequency for half a second from ``start``."""
+    log = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-nostats", "-ss", str(start), "-t", "0.5", "-i", str(video),
+         "-af", f"bandpass=f={hertz}:width_type=h:w=40,volumedetect", "-f", "null", "-"],
+        capture_output=True, text=True, check=True,
+    ).stderr  # fmt: skip
+    return float(next(w for w in log.split("mean_volume: ")[1].split()))
+
+
+@needs_ffmpeg
+@needs_rsvg
+@pytest.mark.parametrize("speed", [1, 1.25])
+def test_the_demo_waits_while_the_camera_clip_plays(tmp_path, speed):
+    demo = make_demo(
+        tmp_path,
+        {"speed": speed, "camera": [{"file": "camera/c.mp4", "at": 3.0, "corner": "top-right"}]},
+        picture=QUADRANTS,
+    )
+    add_clip(demo)
+    before = digest(demo / "camera" / "c.mp4")
+
+    result = run_post(demo / "post.json")
+
+    assert result.returncode == 0, result.stderr
+    out, held_s = demo / "smoke-post.mp4", 3.0 / speed
+    assert printed_total(result.stdout) == pytest.approx(SOURCE_S / speed + 2.0, abs=1e-3)
+    for stream in probe(out)["streams"]:
+        assert float(stream["duration"]) == pytest.approx(SOURCE_S / speed + 2.0, abs=0.05)
+    assert "Hello." in (demo / "smoke-post.srt").read_text()
+    face = (285, 32)  # inside the top-right bubble, over the green quadrant
+    assert is_colour(pixel(out, held_s - 0.2, *face), GREEN)
+    assert is_colour(pixel(out, held_s + 1.0, *face), MAGENTA)
+    assert is_colour(pixel(out, held_s + 2.2, *face), GREEN)
+    assert tone(out, held_s + 0.7, 880) > tone(out, held_s + 0.7, 440) + 20
+    assert tone(out, held_s + 2.2, 440) > tone(out, held_s + 2.2, 880) + 20
+    assert digest(demo / "camera" / "c.mp4") == before
+
+
+@needs_ffmpeg
+@needs_rsvg
+@pytest.mark.parametrize("at", [0, SOURCE_S])
+def test_a_camera_clip_can_open_or_close_the_demo(tmp_path, at):
+    demo = make_demo(tmp_path, {"camera": [{"file": "camera/c.mp4", "at": at}]})
+    add_clip(demo)
+
+    result = run_post(demo / "post.json")
+
+    assert result.returncode == 0, result.stderr
+    for stream in probe(demo / "smoke-post.mp4")["streams"]:
+        assert float(stream["duration"]) == pytest.approx(SOURCE_S + 2.0, abs=0.05)
+    assert tone(demo / "smoke-post.mp4", at + 0.7, 880) > -40
+
+
+@needs_ffmpeg
+def test_a_missing_camera_file_fails_before_any_output(tmp_path):
+    demo = make_demo(tmp_path, {"camera": [{"file": "camera/c.mp4", "at": 3.0}]})
+
+    result = run_post(demo / "post.json")
+
+    assert result.returncode == 1
+    assert "camera[0] file not found" in result.stderr
+    assert not (demo / "smoke-post.mp4").exists()

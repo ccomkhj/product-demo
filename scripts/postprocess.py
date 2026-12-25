@@ -21,9 +21,10 @@ import tempfile
 from dataclasses import replace
 from pathlib import Path
 
+import camera
 import demo_paths
 import proc
-from avatar import DEFAULT_CORNER, DEFAULT_SIZE
+from avatar import DEFAULT_CORNER, DEFAULT_SIZE, bubble_cmd, mask_cmd
 from compose import svg_to_png_cmd
 from demo_spec import read_json_object
 from edit_map import EditMapError
@@ -31,6 +32,7 @@ from edit_map import read as read_edit_map
 from post_draw import card_svg, contact_sheet_svg
 from post_plan import (
     RecipeError,
+    Recording,
     build_post_plan,
     card_defaults,
     chapters_cmd,
@@ -93,7 +95,13 @@ def _run_contact_sheet(step, video, out_prefix, work_dir):
 
 
 def _run_overlay_step(step, video, out_prefix, work_dir):
-    """Overlay the step's layers: SVGs rendered to PNGs here, images from the demo folder."""
+    out = work_dir / f"{step.op}.mp4"
+    run(step.cmd(video, out, layers=_drawn_layers(step, out_prefix, work_dir)))
+    return out
+
+
+def _drawn_layers(step, out_prefix, work_dir):
+    """The step's layers as images: SVGs rendered to PNGs here, others from the demo folder."""
     layers = []
     for layer in step.params["layers"]:
         if layer.svg is None:
@@ -107,8 +115,22 @@ def _run_overlay_step(step, video, out_prefix, work_dir):
                 f"the {step.op} need rsvg-convert to draw text",
             )
         layers.append(replace(layer, image=image))
-    out = work_dir / f"{step.op}.mp4"
-    run(step.cmd(video, out, layers=tuple(layers)))
+    return tuple(layers)
+
+
+def _run_camera_bubble(step, video, out_prefix, work_dir):
+    """Draw each bubble's rim and mask once, the way compose draws the presenter's."""
+    blank, frames = work_dir / "blank.png", []
+    run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=64x64",
+         "-frames:v", "1", "-update", "1", str(blank)])  # fmt: skip
+    for index, clip in enumerate(step.params["clips"]):
+        rim, mask = work_dir / f"rim-{index}.png", work_dir / f"mask-{index}.png"
+        run(bubble_cmd(blank, clip.geometry, rim))
+        run(mask_cmd(clip.geometry, mask))
+        frames.append((rim, mask))
+    out = work_dir / "camera_bubble.mp4"
+    layers = _drawn_layers(step, out_prefix, work_dir)
+    run(step.cmd(video, out, layers=layers, frames=frames))
     return out
 
 
@@ -206,6 +228,7 @@ def _run_poster(step, video, out_prefix, work_dir):
 RUNNERS = {
     "watermark": _run_overlay_step,
     "callouts": _run_overlay_step,
+    "camera_bubble": _run_camera_bubble,
     "cards": _run_cards,
     "subtitle_tracks": _run_subtitle_tracks,
     "chapters": _run_chapters,
@@ -216,19 +239,21 @@ RUNNERS = {
 }
 
 
-def postprocess(plan, source, out_prefix, work_dir):
+def postprocess(plan, source, out_prefix, work_dir, on_step=lambda step: None):
     """Run the plan's steps on ``source``; write ``<out_prefix>.mp4``, ``.srt`` and exports.
 
-    Returns [(step, export file or None)] in step order.
+    Returns [(step, export file or None)] in step order. ``on_step`` hears of each before it runs.
     """
     video, done = Path(source), []
     for step in (s for s in plan.steps if not s.export):
+        on_step(step)
         video = RUNNERS.get(step.op, _run_video_step)(step, video, out_prefix, work_dir)
         done.append((step, None))
     final = Path(f"{out_prefix}.mp4")
     shutil.copyfile(video, final)
     Path(f"{out_prefix}.srt").write_text(srt_text(plan.cues), encoding="utf-8")
     for step in (s for s in plan.steps if s.export):
+        on_step(step)
         done.append(
             (step, RUNNERS.get(step.op, _run_video_step)(step, final, out_prefix, work_dir))
         )
@@ -240,24 +265,39 @@ def main(argv=None):
     parser.add_argument("recipe", type=Path, help="demos/<slug>/post.json")
     args = parser.parse_args(argv)
 
-    demo_dir = args.recipe.parent
-    out_prefix = demo_paths.post_prefix(demo_dir)
     try:
-        recipe = read_json_object(args.recipe, "post recipe", RecipeError)
-        plan, source, warnings = _plan(recipe, demo_dir)
-        for warning in warnings:
-            print(f"postprocess: warning: {warning}", file=sys.stderr)
-        with tempfile.TemporaryDirectory(prefix="postprocess-") as work_dir:
-            done = postprocess(plan, source, out_prefix, Path(work_dir))
+        lines = render(
+            args.recipe, lambda text: print(f"postprocess: warning: {text}", file=sys.stderr)
+        )
     except (RecipeError, PostError) as exc:
         print(f"postprocess: error: {exc}", file=sys.stderr)
         return 1
-
-    for step, path in done:
-        print(step.line + (f"\t{path}" if path else ""))
-    print(f"total\t{plan.total_s:.3f}s\t{out_prefix}.mp4")
-    print(f"subtitles\t{len(plan.cues)} cues\t{out_prefix}.srt")
+    print("\n".join(lines))
     return 0
+
+
+def render(recipe_path, warn, on_progress=lambda done, total: None):
+    """Everything the CLI does, for the studio too: returns the lines to print."""
+    demo_dir = recipe_path.parent
+    out_prefix = demo_paths.post_prefix(demo_dir)
+    recipe = read_json_object(recipe_path, "post recipe", RecipeError)
+    plan, source, warnings = _plan(recipe, demo_dir)
+    for warning in warnings:
+        warn(warning)
+    started = iter(range(len(plan.steps)))
+    with tempfile.TemporaryDirectory(prefix="postprocess-") as work_dir:
+        done = postprocess(
+            plan,
+            source,
+            out_prefix,
+            Path(work_dir),
+            lambda step: on_progress(next(started), len(plan.steps)),
+        )
+    return [
+        *(step.line + (f"\t{path}" if path else "") for step, path in done),
+        f"total\t{plan.total_s:.3f}s\t{out_prefix}.mp4",
+        f"subtitles\t{len(plan.cues)} cues\t{out_prefix}.srt",
+    ]
 
 
 def _with_audio_files(recipe, demo_dir):
@@ -276,6 +316,38 @@ def _with_audio_files(recipe, demo_dir):
     return recipe
 
 
+def _with_recordings(recipe, demo_dir):
+    """(the recipe with its camera clips as paths, the Recording of each)."""
+    clips, recordings = [], []
+    for index, entry in enumerate(recipe.get("camera", ())):
+        path = demo_dir / entry["file"]
+        if not path.is_file():
+            raise PostError(f"camera[{index}] file not found: {path}")
+        try:
+            seconds, picture = camera.probe(path)
+        except camera.CameraError as exc:
+            raise PostError(f"camera[{index}] {path.name}: {exc}") from None
+        translated = {lang: demo_paths.srt(path, lang) for lang in recipe.get("translations", ())}
+        clips.append({**entry, "file": str(path)})
+        recordings.append(
+            Recording(
+                seconds,
+                picture,
+                read_cues(demo_paths.srt(path)),
+                {lang: read_cues(srt) for lang, srt in translated.items() if srt.is_file()},
+            )
+        )
+    return ({**recipe, "camera": clips} if clips else recipe), tuple(recordings)
+
+
+def read_cues(srt):
+    return parse_srt(srt.read_text(encoding="utf-8")) if srt.is_file() else ()
+
+
+def source_video(recipe, demo_dir):
+    return demo_dir / recipe["source"] if "source" in recipe else demo_paths.video(demo_dir)
+
+
 def _plan(recipe, demo_dir):
     """Validate the recipe, read the source's length, cues and edit map; build the plan.
 
@@ -283,7 +355,8 @@ def _plan(recipe, demo_dir):
     """
     validate_recipe(recipe)
     recipe = _with_audio_files(recipe, demo_dir)
-    source = demo_dir / recipe["source"] if "source" in recipe else demo_paths.video(demo_dir)
+    recipe, recordings = _with_recordings(recipe, demo_dir)
+    source = source_video(recipe, demo_dir)
     if not source.is_file():
         raise PostError(f"source video not found: {source}; run compose first")
     if source.resolve() == Path(f"{demo_paths.post_prefix(demo_dir)}.mp4").resolve():
@@ -328,12 +401,13 @@ def _plan(recipe, demo_dir):
         card_defaults(spec, demo_paths.slug(demo_dir)),
         translations=translations,
         frame=(width, height),
-        bubble=_bubble(spec),
+        bubble=bubble_of(spec),
+        recordings=recordings,
     )
     return plan, source, [*warnings, *plan.warnings]
 
 
-def _bubble(spec):
+def bubble_of(spec):
     """(corner, size) of the presenter bubble in the demo spec, or None without one."""
     avatar = spec.get("avatar")
     if not isinstance(avatar, dict):

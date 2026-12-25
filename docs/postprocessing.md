@@ -13,7 +13,7 @@ You say what you want in plain words. The agent writes the edits as a **post rec
 The originals stay as they are: `<slug>.mp4`, `<slug>.srt`, `transcript.md` and
 `<slug>.editmap.json`. You can always start over. Every new file is named `<slug>-post…`.
 
-Use it for a finished video: speed it up, cut dead time, hide what must not ship, zoom
+Use it for a finished video: explain something yourself on camera, speed it up, cut dead time, hide what must not ship, zoom
 into a detail, brand it, add subtitles in other languages, or export a GIF. To change the script, the voice or what was clicked, re-run
 `/product-demo:run` instead.
 
@@ -23,9 +23,9 @@ into a detail, brand it, add subtitles in other languages, or export a GIF. To c
 /product-demo:postprocessing
 ```
 
-On its own, it finds your demos (asking which one if there are several), shows every option
-below with a one-line example, and you answer in plain words ("1.25x and a title card"). If
-you already know what you want, say it straight away:
+On its own, it finds your demos (asking which one if there are several) and opens the
+[studio](#the-studio-add-your-camera-and-voice). If you already know what you want, say it straight
+away, or ask "what can you do?" to see every option below with an example:
 
 ```
 /product-demo:postprocessing csv-export: make it 1.25x and cut the first two seconds
@@ -39,6 +39,31 @@ you already know what you want, say it straight away:
 The agent finds `demos/<slug>/` under the current folder. If several demos match, it asks
 which one. You never write JSON yourself; the examples below show what the agent writes.
 
+## The studio: add your camera and voice
+
+A page in your own browser, made for one thing: explaining something in the middle of the demo.
+
+1. **Play** the demo and stop where something needs a word from you.
+2. Press **Record here** (or `R`). After 3, 2, 1 you are on. The demo waits while you talk.
+3. Press **Stop**. The clip is in place, the silence around your words is gone, and your subtitles
+   write themselves. Correct a word in the list if one was misheard.
+4. **Finish video**. Your clips, bubble and subtitles are in `<slug>-post.mp4`.
+
+- Drag your picture to another corner. In the corner of the presenter photo, you take its place.
+- Record as many clips as you like. **Redo**, **Move here** and **Delete** (with Undo) are next to each.
+- Play shows the demo with your clips in it, before anything is rendered.
+- A clip starts in the nearest pause of the narrator, so nobody is cut off mid-word, and your
+  voice is brought to the narrator's loudness.
+- Speed, a title or closing card, a progress bar and click sounds are one click. For anything else,
+  tell the agent. The studio plays the original video, so cuts and zooms show only once it is finished.
+- Keys: `Space` play or stop, `R` record, `Esc` cancel, arrows one second back or forth.
+- No camera? Choose "No camera, voice only".
+
+Everything stays on your computer, the recognition of your words too. It runs on a Mac with Apple
+silicon and downloads its model (1.6 GB) the first time; elsewhere you type your words yourself.
+Close the page whenever you like: the clips are saved, and the next
+`/product-demo:postprocessing` opens where you left off.
+
 ## Outputs
 
 All next to the original, in `demos/<slug>/`:
@@ -48,6 +73,7 @@ All next to the original, in `demos/<slug>/`:
 | `post.json` | Always: the recipe. Kept for the next run. |
 | `<slug>-post.mp4` | Always: the edited video. |
 | `<slug>-post.srt` | Always: the subtitles, retimed to the edited video. |
+| `camera/<id>.mp4`, `.srt` | Your camera clips and their subtitles. Never deleted for you. |
 | `<slug>-post.<lang>.srt` | One per translation. |
 | `<slug>-post-chapters.txt` | With chapters: the list to paste into a YouTube description. |
 | `<slug>-post-<cap>mb.mp4` | With a size cap, e.g. `<slug>-post-10mb.mp4`. |
@@ -109,6 +135,18 @@ cut is clipped, with a warning (the cut is mid-sentence; the agent offers to mov
 
 One factor for the whole video, 0.5 to 2. The voice keeps its pitch. Subtitles,
 redactions, callouts, zooms, chapters and click sounds move with it.
+
+### Camera clips
+
+"Let me explain the export step myself."
+
+```json
+{"camera": [{"file": "camera/3f2a9c01.mp4", "at": {"scene": "export", "offset_s": 2.4}}]}
+```
+
+You with your camera and voice, while the demo waits. The studio records them and writes this for
+you. Your voice keeps its own pace at any `speed`, and a redaction that hides something on the
+waiting picture keeps hiding it.
 
 ### Redact
 
@@ -301,14 +339,16 @@ The operations always run in the same order, whatever order you ask for them in:
 
 1. trim and cuts
 2. speed
-3. redact
-4. callouts
-5. zoom
-6. watermark, progress bar
-7. title and closing cards
-8. subtitle tracks and chapters
-9. click sounds and music
-10. exports
+3. camera clips: the demo waits, your voice plays
+4. redact
+5. callouts
+6. zoom
+7. camera bubble and its subtitles
+8. watermark, progress bar
+9. title and closing cards
+10. subtitle tracks and chapters
+11. click sounds and music
+12. exports
 
 So nothing later sees a redacted box, a zoom carries the page and its callouts but not the
 watermark or the progress bar, those cover the demo but not the cards, and every export
@@ -337,6 +377,7 @@ paths.
 
 Warnings do not stop the run (`postprocess: warning: ...`). The agent passes them on:
 
+- a camera clip without subtitles or without a translation, or inside a cut
 - a cut splits a subtitle (mid-sentence)
 - a callout over the band of burned-in subtitles, or over the presenter bubble
 - a redaction entirely inside a cut (it is dropped)
@@ -361,6 +402,7 @@ Warnings do not stop the run (`postprocess: warning: ...`). The agent passes the
 - Burned-in subtitles are part of the picture. They are cut and sped up with it, but
   cannot be removed or restyled here. Re-compose with `--no-burn-subs` for clean video.
 - One speed for the whole video; no per-scene speed.
+- While you are on camera the demo's picture stands still; you can't talk over the moving demo.
 - No new narration, re-recording or changes to what was clicked: use `/product-demo:run`.
 - Music is never downloaded or generated, and a URL is rejected.
 - Callout positions and redact and zoom boxes are fixed pixels; they do not follow

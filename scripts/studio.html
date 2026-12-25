@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Studio</title>
+<style>
+:root {--bg:#14151a; --panel:#1e2027; --line:#31343e; --text:#f1f2f5; --soft:#a3a8b5; --hot:#ff4f4b; --blue:#5b9dff; color-scheme:dark}
+* {box-sizing:border-box}
+[hidden] {display:none !important}
+body {margin:0; min-height:100vh; font:15px/1.45 system-ui,sans-serif; color:var(--text); background:var(--bg)}
+button,select,input,textarea {font:inherit; color:inherit}
+button {cursor:pointer; border:1px solid var(--line); background:var(--panel); border-radius:9px; padding:8px 14px}
+button:hover:not(:disabled) {border-color:var(--soft)} button:disabled {opacity:.45; cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,#line:focus-visible {outline:2px solid var(--blue); outline-offset:2px}
+.main {background:var(--blue); border-color:var(--blue); color:#08142a; font-weight:650}
+header {display:flex; align-items:center; gap:16px; padding:12px 24px; border-bottom:1px solid var(--line)}
+header h1 {font-size:16px; margin:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+#work {display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:24px; padding:20px 24px; max-width:1560px; margin:auto}
+@media (max-width:980px) {#work {grid-template-columns:1fr}}
+#stage {position:relative; width:100%; max-width:calc((100vh - 265px) * var(--ratio)); min-width:min(100%,420px); margin:auto; background:#000; border-radius:12px; overflow:hidden}
+#demo {display:block; width:100%; height:100%}
+.bubble {position:absolute; aspect-ratio:1; border-radius:50%; border:3px solid #fff; overflow:hidden; transform:translate(-50%,-50%); box-shadow:0 4px 18px #0008; background:#2a2d36}
+.bubble video {width:100%; height:100%; object-fit:cover; display:block}
+#me {cursor:grab; touch-action:none; transition:left .18s,top .18s} #me.drag {cursor:grabbing; transition:none}
+#me video {transform:scaleX(-1)}
+#caption {position:absolute; bottom:4%; left:50%; transform:translateX(-50%); max-width:62%; padding:.35em .7em; border-radius:.3em; background:#000; text-align:center; font-weight:600; font-size:clamp(13px,1.7vw,24px)}
+#count {position:absolute; inset:0; display:grid; place-items:center; font-size:min(22vw,200px); font-weight:700; background:#0007; text-shadow:0 4px 30px #000}
+#rec {position:absolute; top:14px; left:50%; transform:translateX(-50%); padding:5px 14px; border-radius:99px; background:#000b; font-variant-numeric:tabular-nums}
+#rec::before {content:""; display:inline-block; width:10px; height:10px; margin-right:8px; border-radius:50%; background:var(--hot); animation:blink 1.2s infinite} @keyframes blink {50% {opacity:.25}}
+#line {position:relative; height:34px; margin:14px 0 8px; cursor:pointer; border-radius:8px; touch-action:none}
+#line .track {position:absolute; inset:13px 0; border-radius:4px; background:#3b3f4b; overflow:hidden}
+#played {height:100%; width:0; background:var(--soft)}
+#line .scene {position:absolute; top:11px; width:2px; height:12px; background:var(--bg)}
+#line .mark {position:absolute; top:4px; width:26px; height:26px; margin-left:-13px; padding:0; border-radius:50%; border:2px solid var(--bg); background:var(--hot); font-size:12px; font-weight:700; color:#fff; z-index:1}
+#head {position:absolute; top:3px; width:3px; height:28px; margin-left:-1.5px; border-radius:2px; background:#fff; pointer-events:none; z-index:2}
+.row {display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+#record {background:var(--hot); border-color:var(--hot); color:#fff; font-weight:650; padding:11px 22px; border-radius:99px; font-size:16px}
+#play {min-width:86px} #clock {color:var(--soft); font-variant-numeric:tabular-nums} .grow {flex:1}
+.devices {margin-top:12px; color:var(--soft)} select {background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:7px 8px; max-width:210px}
+#level {width:74px; height:6px; border-radius:3px; background:var(--line); overflow:hidden} #level i {display:block; height:100%; width:0; background:#4fce7f}
+#say {min-height:24px; margin:12px 0 0; color:var(--soft)} #say.bad {color:#ff9b93} #say button {margin-left:10px; padding:3px 10px}
+aside h2 {font-size:13px; font-weight:600; color:var(--soft); margin:0 0 10px} aside section {margin-bottom:26px}
+.card {padding:12px; margin-bottom:10px; border:1px solid var(--line); border-radius:12px; background:var(--panel)}
+.card .row {gap:6px; margin-top:8px} .card button {padding:4px 9px; font-size:13px}
+.card textarea {width:100%; margin-top:9px; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); resize:vertical; font-size:14px}
+.card small,.empty {color:var(--soft)}
+.edit {display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 0} .edit input[type=checkbox] {width:18px; height:18px; accent-color:var(--blue)}
+.text {width:100%; padding:7px 9px; margin-bottom:6px; border:1px solid var(--line); border-radius:8px; background:var(--panel)}
+#end {position:fixed; inset:0; z-index:5; display:grid; place-items:center; padding:24px; background:var(--bg); overflow:auto}
+#end > div {width:min(980px,100%); text-align:center} #end video {width:100%; max-height:66vh; border-radius:12px; background:#000} #end .row {justify-content:center; margin-top:16px}
+#bar {height:8px; margin:22px auto; max-width:420px; border-radius:4px; background:var(--line); overflow:hidden} #bar i {display:block; height:100%; width:0; background:var(--blue); transition:width .4s}
+#where {color:var(--soft); overflow-wrap:anywhere} #warn {text-align:left; color:var(--soft)}
+</style>
+<header><h1 id="name">Studio</h1><button id="finish" class="main">Finish video</button></header>
+<div id="work">
+  <main>
+    <div id="stage">
+      <video id="demo" preload="auto" playsinline></video>
+      <div id="me" class="bubble" title="Drag me to another corner" hidden><video id="live" muted autoplay playsinline></video></div>
+      <div id="past" class="bubble" hidden><video id="clip" playsinline preload="auto"></video></div>
+      <div id="caption" hidden></div><div id="count" hidden></div><div id="rec" hidden></div>
+    </div>
+    <div id="line" role="slider" tabindex="0" aria-label="Position in the demo" aria-valuemin="0"><div class="track"><div id="played"></div></div><div id="head"></div></div>
+    <div class="row">
+      <button id="play" title="Space">Play</button><span id="clock"></span><span class="grow"></span>
+      <button id="again" hidden>Start over</button><button id="cancel" title="Esc" hidden>Cancel</button>
+      <button id="record" title="R" disabled>Record here</button>
+    </div>
+    <div class="row devices">
+      <select id="cam" aria-label="Camera"></select><select id="mic" aria-label="Microphone"></select>
+      <div id="level" title="Microphone level"><i></i></div>
+    </div>
+    <p id="say" role="status" aria-live="polite"></p>
+  </main>
+  <aside>
+    <section><h2>Your clips</h2><div id="clips"></div></section>
+    <section id="edits"><h2>Whole video</h2>
+      <label class="edit">Speed <select id="speed"><option value="1">Normal</option><option value="1.1">1.1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option></select></label>
+      <label class="edit">Title card <input type="checkbox" id="title"></label><input class="text" id="title-text" aria-label="Text of the title card" hidden>
+      <label class="edit">Closing card <input type="checkbox" id="closing"></label><input class="text" id="closing-text" aria-label="Text of the closing card" hidden>
+      <label class="edit">Progress bar <input type="checkbox" id="progress_bar"></label>
+      <label class="edit" id="clicks">Click sounds <input type="checkbox" id="click_sounds"></label>
+      <p class="empty">For anything else (cuts, blur, zoom, music, translations, GIF), ask Claude.</p>
+    </section>
+  </aside>
+</div>
+<div id="end" hidden><div>
+  <h1 id="end-title"></h1><div id="bar"><i></i></div><video id="result" controls hidden></video>
+  <p id="where"></p><ul id="warn"></ul>
+  <div class="row"><button id="back" hidden>Keep editing</button><button id="done" class="main" hidden>Done</button></div>
+</div></div>
+<script>
+const $ = id => document.getElementById(id);
+const demo = $('demo'), clip = $('clip'), live = $('live'), me = $('me');
+const SNAP_S = 1.5; // Record lands in a pause of the voice at most this far away
+let state, stream, corner, mode = 'idle', cursor = 0, playing = null, queue = [], unsaved = null, session = null, heard = 0;
+
+const base = location.pathname;
+async function call(route, body) {
+  const raw = body instanceof Blob;
+  const response = await fetch(base + route, body === undefined ? {} : {method: 'POST', body: raw ? body : JSON.stringify(body)});
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'Something went wrong.');
+  return result;
+}
+const change = async (route, body) => { try { show(await call(route, body)); return true; } catch (e) { say(e.message, true); return false; } };
+function say(text, bad = false, label, action) {
+  $('say').textContent = text; $('say').className = bad ? 'bad' : '';
+  if (label) { const b = document.createElement('button'); b.textContent = label; b.onclick = action; $('say').append(b); }
+}
+const time = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+// --- what is on the page ---
+function show(next) {
+  const first = !state; state = next;
+  if (first) {
+    corner = localStorage.corner && !state.clips.length ? localStorage.corner : state.clips.at(-1)?.corner ?? state.corner;
+    document.title = `${state.title} – Studio`; $('name').textContent = state.title;
+    $('stage').style.aspectRatio = state.frame.join('/'); $('stage').style.setProperty('--ratio', state.frame[0] / state.frame[1]);
+    demo.src = base + 'video'; $('clicks').hidden = !state.can_click; $('line').setAttribute('aria-valuemax', state.seconds);
+    for (const s of state.scenes.slice(1)) $('line').append(make('i', {className: 'scene', title: s.title, style: `left:${s.start_s / state.seconds * 100}%`}));
+    $('title-text').placeholder = state.title; $('closing-text').placeholder = state.url || 'What should viewers do next?';
+  }
+  place(me, corner); showClips(); showEdits(); showRender(); tick();
+}
+function place(bubble, where) {
+  const spot = state.spots[where];
+  Object.assign(bubble.style, {left: spot.x * 100 + '%', top: spot.y * 100 + '%', width: spot.w * 100 + '%'});
+}
+function showClips() {
+  document.querySelectorAll('.mark').forEach(m => m.remove());
+  const typing = document.activeElement?.closest?.('.card')?.dataset.id;
+  const cards = new Map([...$('clips').querySelectorAll('.card')].map(c => [c.dataset.id, c]));
+  const list = state.clips.map((c, i) => {
+    $('line').append(make('button', {className: 'mark', textContent: i + 1, title: `Your clip at ${time(c.at_s)}`, style: `left:${c.at_s / state.seconds * 100}%`,
+      onclick: e => { e.stopPropagation(); playClip(c); }}));
+    if (c.id === typing) return cards.get(c.id); // never pull a text away from under the cursor
+    const words = make('textarea', {value: c.cues.map(q => q[2]).join('\n'), rows: Math.max(2, Math.min(7, c.cues.length + 1)), disabled: c.writing,
+      placeholder: c.writing ? 'Writing your subtitles…' : 'Type what you said, for the subtitles'});
+    words.setAttribute('aria-label', `Subtitles of clip ${i + 1}, one a line`);
+    words.onchange = () => change('clip', {id: c.id, text: words.value});
+    const card = make('div', {className: 'card'}, make('b', {textContent: `${i + 1}. At ${time(c.at_s)}, ${Math.round(c.to - c.from)} s`}), make('div', {className: 'row'},
+      make('button', {textContent: 'Play', onclick: () => playClip(c)}),
+      make('button', {textContent: 'Redo', title: 'Record it again at the same place', onclick: () => record(c)}),
+      make('button', {textContent: 'Move here', title: 'Move it to where the demo is now', onclick: () => change('clip', {id: c.id, at_s: nearPause(demo.currentTime)})}),
+      make('button', {textContent: 'Delete', onclick: async () => { if (await change('remove', {id: c.id})) say('Clip deleted.', false, 'Undo', async () => { if (await change('restore', {id: c.id})) say(''); }); }})), words);
+    if (c.writing) card.append(make('small', {textContent: 'The first time, this downloads the speech model (1.6 GB).'}));
+    else if (c.note && !c.cues.length) card.append(make('small', {textContent: 'Subtitles could not be written automatically on this computer. Type them above.'}));
+    card.dataset.id = c.id; return card;
+  });
+  $('clips').replaceChildren(...(list.length ? list : [make('p', {className: 'empty', textContent: 'None yet. Play the demo, and press Record where you want to add something. The demo waits while you talk.'})]));
+}
+function showEdits() {
+  const e = state.edits;
+  if (![...$('speed').options].some(o => +o.value === e.speed)) $('speed').append(make('option', {value: e.speed, textContent: e.speed + 'x'}));
+  $('speed').value = e.speed; demo.playbackRate = demo.defaultPlaybackRate = e.speed;
+  for (const key of ['progress_bar', 'click_sounds']) $(key).checked = e[key];
+  for (const key of ['title', 'closing']) {
+    $(key).checked = e[key] !== null; const text = $(key + '-text'); text.hidden = e[key] === null;
+    if (document.activeElement !== text) text.value = e[key] ?? '';
+  }
+}
+$('speed').onchange = () => change('edit', {speed: +$('speed').value});
+for (const key of ['progress_bar', 'click_sounds']) $(key).onchange = () => change('edit', {[key]: $(key).checked});
+for (const key of ['title', 'closing']) {
+  $(key).onchange = async () => { await change('edit', {[key]: $(key).checked ? '' : null}); if ($(key).checked) $(key + '-text').focus(); };
+  $(key + '-text').onchange = () => change('edit', {[key]: $(key + '-text').value});
+}
+
+// --- playing: the demo waits at each clip, as it will in the video ---
+function tick() {
+  const t = demo.currentTime, share = Math.min(1, t / state.seconds) * 100 + '%';
+  $('head').style.left = share; $('played').style.width = share; $('line').setAttribute('aria-valuenow', t.toFixed(1)); $('line').setAttribute('aria-valuetext', time(t));
+  $('clock').textContent = `${time(t)} / ${time(state.seconds)}` + (state.clips.length ? ` + ${time(state.clips.reduce((n, c) => n + c.to - c.from, 0))} you` : '');
+  $('play').textContent = isPlaying() ? 'Pause' : 'Play';
+  if (playing) {
+    const now = clip.currentTime, cue = playing.cues.find(q => q[0] <= now && now < q[1]);
+    $('caption').hidden = !cue; if (cue) $('caption').textContent = cue[2];
+    if (now >= playing.to || clip.ended) endClip();
+  } else if (!demo.paused) {
+    const due = state.clips.filter(c => c.at_s > cursor && c.at_s <= t); cursor = t;
+    if (due.length) { demo.pause(); demo.currentTime = due[0].at_s; queue = due; startClip(queue.shift(), true); }
+  }
+}
+setInterval(() => state && tick(), 40);
+const isPlaying = () => playing ? !clip.paused : !demo.paused;
+function startClip(c, resume) {
+  playing = {...c, resume}; clip.src = `${base}clip/${c.id}#t=${c.from}`; clip.currentTime = c.from;
+  $('past').hidden = !c.picture; place($('past'), c.corner); me.style.visibility = 'hidden';
+  clip.play().catch(e => { if (e.name !== 'AbortError') { say('This clip could not be played.', true); endClip(); } });
+}
+function endClip() {
+  const {resume} = playing ?? {}; playing = null; clip.pause(); $('past').hidden = $('caption').hidden = true; me.style.visibility = '';
+  if (queue.length) startClip(queue.shift(), resume); else if (resume) demo.play();
+}
+function stopClip() { queue = []; if (playing) { playing.resume = false; endClip(); } }
+function playClip(c) { if (mode !== 'idle') return; stopClip(); demo.pause(); seek(c.at_s); startClip(c, false); }
+function playPause() {
+  if (mode !== 'idle') return;
+  if (playing) { clip.paused ? clip.play() : clip.pause(); return; }
+  if (!demo.paused) { demo.pause(); return; }
+  if (demo.ended || demo.currentTime >= state.seconds - .05) demo.currentTime = 0;
+  cursor = demo.currentTime < .02 ? -1 : demo.currentTime; demo.play();
+}
+$('play').onclick = playPause; demo.onclick = playPause;
+function seek(t) { stopClip(); demo.currentTime = cursor = Math.min(Math.max(0, t), state.seconds); }
+const seekTo = e => { const r = $('line').getBoundingClientRect(); seek((e.clientX - r.left) / r.width * state.seconds); };
+$('line').onpointerdown = e => { if (mode !== 'idle' || e.target.className === 'mark') return; $('line').setPointerCapture(e.pointerId); $('line').onpointermove = seekTo; seekTo(e); };
+$('line').onpointerup = $('line').onpointercancel = () => { $('line').onpointermove = null; };
+
+// --- camera and microphone ---
+async function connect() {
+  stream?.getTracks().forEach(t => t.stop()); stream = null; $('record').disabled = true;
+  const cam = localStorage.cam ?? '', mic = localStorage.mic ?? '';
+  const audio = {echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(mic && {deviceId: {ideal: mic}})};
+  const video = cam !== 'off' && {width: {ideal: 1280}, height: {ideal: 720}, ...(cam && {deviceId: {ideal: cam}})};
+  try {
+    try { stream = await navigator.mediaDevices.getUserMedia({audio, video}); }
+    catch (e) { if (!video) throw e; stream = await navigator.mediaDevices.getUserMedia({audio}); say('No camera available, so clips have your voice only.', true, 'Try again', connect); }
+  } catch (e) { say('Allow the camera and the microphone for this page, then try again.', true, 'Try again', () => { say(''); connect(); }); return; }
+  const seen = stream.getVideoTracks()[0]; me.hidden = !seen; live.srcObject = seen ? new MediaStream([seen]) : null;
+  await listDevices(); listen(); $('record').disabled = false;
+}
+async function listDevices() {
+  const all = await navigator.mediaDevices.enumerateDevices();
+  for (const [id, kind, extra] of [['cam', 'videoinput', [make('option', {value: 'off', textContent: 'No camera, voice only'})]], ['mic', 'audioinput', []]]) {
+    const track = stream.getTracks().find(t => t.kind === kind.slice(0, 5));
+    $(id).replaceChildren(...all.filter(d => d.kind === kind).map(d => make('option', {value: d.deviceId, textContent: d.label || 'Default'})), ...extra);
+    $(id).value = track ? track.getSettings().deviceId : 'off';
+  }
+}
+for (const id of ['cam', 'mic']) $(id).onchange = () => { localStorage[id] = $(id).value; connect(); };
+let sound;
+function listen() {
+  sound?.close(); sound = new AudioContext(); const meter = sound.createAnalyser(), data = new Float32Array(meter.fftSize = 1024);
+  sound.createMediaStreamSource(stream).connect(meter); const mine = sound;
+  (function look() { if (sound !== mine) return; meter.getFloatTimeDomainData(data);
+    const loud = Math.max(...data.map(Math.abs)); $('level').firstChild.style.width = Math.min(100, loud * 160) + '%'; if (loud > .01) heard = performance.now(); setTimeout(look, 80); })();
+}
+me.onpointerdown = e => {
+  if (mode === 'saving') return; me.setPointerCapture(e.pointerId); me.classList.add('drag'); const r = $('stage').getBoundingClientRect();
+  me.onpointermove = m => { me.style.left = (m.clientX - r.left) / r.width * 100 + '%'; me.style.top = (m.clientY - r.top) / r.height * 100 + '%'; };
+  me.onpointerup = me.onpointercancel = m => {
+    me.onpointermove = me.onpointerup = me.onpointercancel = null; me.classList.remove('drag');
+    corner = `${m.clientY - r.top < r.height / 2 ? 'top' : 'bottom'}-${m.clientX - r.left < r.width / 2 ? 'left' : 'right'}`; localStorage.corner = corner; place(me, corner);
+  };
+};
+
+// --- recording ---
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function nearPause(t) { // so the voice of the demo is never cut off in the middle of a word
+  const near = state.pauses.reduce((best, p) => Math.abs(p - t) < Math.abs(best - t) ? p : best, Infinity);
+  return Math.abs(near - t) <= SNAP_S ? near : t;
+}
+function setMode(next) {
+  mode = next; const on = next === 'recording' || next === 'countdown';
+  $('record').textContent = on ? 'Stop' : next === 'saving' ? 'Saving…' : 'Record here'; $('record').disabled = next === 'saving' || !stream || next === 'countdown';
+  $('again').hidden = $('cancel').hidden = !on; $('rec').hidden = next !== 'recording'; $('count').hidden = next !== 'countdown';
+  for (const id of ['play', 'finish', 'cam', 'mic']) $(id).disabled = next !== 'idle';
+  document.querySelector('aside').inert = next !== 'idle';
+}
+async function record(replaces) {
+  if (mode !== 'idle' || !stream) return;
+  stopClip(); demo.pause(); const at = replaces ? replaces.at_s : demo.currentTime < .02 ? 0 : nearPause(demo.currentTime); seek(at); say('');
+  const mine = session = {at, replaces: replaces?.id, chunks: []}; setMode('countdown');
+  for (const n of [3, 2, 1]) { $('count').textContent = n; await wait(700); if (session !== mine) return; }
+  const type = ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find(t => MediaRecorder.isTypeSupported(t));
+  try { mine.recorder = new MediaRecorder(stream, stream.getVideoTracks().length ? {mimeType: type, videoBitsPerSecond: 5e6} : {}); }
+  catch (e) { session = null; setMode('idle'); say(`Recording did not start: ${e.message}`, true); return; }
+  mine.recorder.ondataavailable = e => { if (e.data.size) mine.chunks.push(e.data); };
+  mine.recorder.onstop = () => { if (session === mine) save(mine); };
+  mine.recorder.start(1000); mine.began = heard = performance.now(); setMode('recording');
+  mine.clock = setInterval(() => { $('rec').textContent = time((performance.now() - mine.began) / 1000); if (performance.now() - heard > 4000) say('I can’t hear you. Is this the right microphone?', true); else if ($('say').className) say(''); }, 200);
+  $('rec').textContent = '0:00';
+}
+function stopRecording() { if (mode === 'recording') { clearInterval(session.clock); setMode('saving'); say('Saving…'); session.recorder.stop(); } }
+function drop() { const old = session; session = null; clearInterval(old?.clock); if (old?.recorder?.state === 'recording') old.recorder.stop(); setMode('idle'); say(''); return old; }
+async function save(take) {
+  unsaved = take; setMode('saving');
+  const query = new URLSearchParams({at: take.at, corner, ...(take.replaces && {replaces: take.replaces})});
+  try {
+    show(await call(`record?${query}`, new Blob(take.chunks, {type: take.recorder.mimeType})));
+    unsaved = session = null; setMode('idle'); seek(take.at); say(`Added at ${time(take.at)}. Go on to the next place, or finish the video.`);
+  } catch (e) { session = null; setMode('idle'); say(e.message, true, 'Save again', () => save(take)); }
+}
+$('record').onclick = () => mode === 'recording' ? stopRecording() : record();
+$('cancel').onclick = drop;
+$('again').onclick = () => { const old = drop(); record(old.replaces && state.clips.find(c => c.id === old.replaces)); };
+window.addEventListener('beforeunload', e => { if (mode !== 'idle' || unsaved) e.preventDefault(); });
+window.addEventListener('keydown', e => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey || !$('end').hidden) return;
+  const step = {ArrowLeft: -1, ArrowRight: 1}[e.key];
+  if (e.key === ' ') { e.preventDefault(); if (!e.repeat) mode === 'recording' ? stopRecording() : playPause(); }
+  else if (e.key.toLowerCase() === 'r' && !e.repeat) mode === 'recording' ? stopRecording() : record();
+  else if (e.key === 'Escape' && (mode === 'recording' || mode === 'countdown')) drop();
+  else if (step && mode === 'idle') seek(demo.currentTime + step);
+});
+window.addEventListener('keyup', e => { if (e.key === ' ' && e.target.tagName === 'BUTTON') e.preventDefault(); }); // Space is Play, not the button last clicked
+
+// --- finish ---
+let ending = false;
+function release() { stream?.getTracks().forEach(t => t.stop()); stream = null; sound?.close(); sound = null; me.hidden = true; }
+$('finish').onclick = async () => { stopClip(); demo.pause(); document.activeElement?.blur(); await wait(150); ending = true; if (await change('finish', {})) release(); else ending = false; };
+function showRender() {
+  const r = state.render; if (!ending) return;
+  $('end').hidden = false; const over = r.state === 'done' || r.state === 'failed';
+  $('bar').hidden = over; $('back').hidden = !over; $('done').hidden = r.state !== 'done'; $('result').hidden = r.state !== 'done';
+  $('end-title').textContent = {writing: 'Writing the subtitles…', running: 'Making your video…', done: 'Your video is ready', failed: 'The video could not be made'}[r.state] ?? '';
+  $('bar').firstChild.style.width = (r.total ? (r.done + .5) / r.total * 100 : 5) + '%';
+  $('where').textContent = r.state === 'done' ? state.result : r.error ?? ''; $('warn').replaceChildren(...(r.warnings ?? []).map(w => make('li', {textContent: w})));
+  const src = `${base}result?${r.at}`; if (r.state === 'done' && !$('result').src.includes(src)) { $('result').src = src + '#t=1'; $('result').onplay = () => { $('result').onplay = null; $('result').currentTime = 0; }; } // a title card fades in from black
+}
+$('back').onclick = () => { ending = false; $('result').pause(); $('end').hidden = true; connect(); };
+$('done').onclick = async () => { await change('done', {}); closed = true; $('result').pause(); $('end-title').textContent = 'Done. You can close this tab.'; $('back').hidden = $('done').hidden = true; };
+
+let closed = false;
+(async () => {
+  try { show(await call('state')); } catch (e) { say(e.message, true); return; }
+  connect();
+  for (let quiet = 0; !closed;) { // also how the script knows that the page is still open
+    await wait(700);
+    const busy = ending && !['done', 'failed'].includes(state.render.state) || state.clips.some(c => c.writing);
+    if (!busy && ++quiet < 7) continue;
+    quiet = 0;
+    try { const next = await call('state'); if (mode === 'idle' && !closed) show(next); } catch { if (!closed) say('The studio has stopped. Ask Claude to open it again; your clips are saved.', true); }
+  }
+})();
+</script>
+</html>

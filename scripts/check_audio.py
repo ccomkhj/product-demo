@@ -24,10 +24,14 @@ from pathlib import Path
 import demo_paths
 from demo_spec import load_spec, spoken_parts
 from narration import spoken
-from voice_config import check_platform, pinned_snapshot, resolve_voice_config
+from voice_config import (
+    WHISPER_MODEL,
+    WHISPER_REVISION,
+    check_platform,
+    pinned_snapshot,
+    resolve_voice_config,
+)
 
-WHISPER_MODEL = "mlx-community/whisper-large-v3-turbo"
-WHISPER_REVISION = "a4aaeec0636e6fef84abdcbe3544cb2bf7e9f6fb"
 # Word-match ratio below which a scene needs a listen; leaves room for about one word in 20,
 # whisper's own error rate on clean speech.
 THRESHOLD = 0.95

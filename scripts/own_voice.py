@@ -10,17 +10,17 @@ import html
 import json
 import os
 import re
-import secrets
 import shutil
 import subprocess
 import tempfile
 import uuid
 import webbrowser
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import HTTPServer
 from pathlib import Path
 from typing import NamedTuple
 
 from demo_spec import SpecError, validate_spec
+from local_page import PageHandler, new_token
 from proc import ffprobe_cmd
 from tts import BACKENDS, TtsError, generate
 from voice_config import (
@@ -320,70 +320,39 @@ def recorder_page(token, name, language, passage):
 def recorder_server(name=DEFAULT_VOICE, language=DEFAULT_LANGUAGE, text=None, replace=False):
     check_voice_name(name)
     language = spoken_language(language)
-    token = secrets.token_urlsafe(32)
-    page = recorder_page(token, name, language, sample(language, "passage", text))
+    secret = new_token()
+    page = recorder_page(secret, name, language, sample(language, "passage", text))
 
-    class Handler(BaseHTTPRequestHandler):
-        def log_message(self, *_args):
-            pass
-
-        def respond(self, code, body, mime="application/json"):
-            data = body.encode()
-            self.send_response(code)
-            self.send_header("Content-Type", mime)
-            self.send_header("Content-Length", str(len(data)))
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header(
-                "Content-Security-Policy",
-                "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; connect-src 'self'; frame-ancestors 'none'",
-            )
-            self.end_headers()
-            self.wfile.write(data)
-
-        def discard_body(self):
-            # Closing with the body unread makes macOS reset the connection before the
-            # client reads the response.
-            length = self.headers.get("Content-Length", "0")
-            if length.isdigit() and 0 < int(length) <= MAX_UPLOAD:
-                self.connection.settimeout(15)
-                self.rfile.read(int(length))
-
-        def valid_host(self):
-            return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
+    class Handler(PageHandler):
+        token = secret
+        max_upload = MAX_UPLOAD
 
         def do_GET(self):
-            if not self.valid_host() or self.path != f"/{token}":
+            if self.route != "":
                 self.respond(404, "{}")
                 return
             self.respond(200, page, "text/html; charset=utf-8")
 
         def do_POST(self):
-            origin = f"http://127.0.0.1:{self.server.server_port}"
-            if (
-                not self.valid_host()
-                or self.path != f"/{token}/save"
-                or self.headers.get("Origin") != origin
-            ):
+            if self.route != "/save" or not self.from_page:
                 self.discard_body()
-                self.respond(403, json.dumps({"error": "Invalid recording request"}))
+                self.respond_json(403, {"error": "Invalid recording request"})
                 return
             try:
-                length = int(self.headers.get("Content-Length", "0"))
-                if not 0 < length <= MAX_UPLOAD:
+                if not 0 < self.length <= MAX_UPLOAD:
                     raise ValueError("Empty or oversized recording")
                 self.connection.settimeout(15)
-                register(json.loads(self.rfile.read(length)), name, language, replace)
+                register(json.loads(self.rfile.read(self.length)), name, language, replace)
             except (ValueError, OSError, subprocess.SubprocessError) as exc:
-                self.respond(400, json.dumps({"error": str(exc)}))
+                self.respond_json(400, {"error": str(exc)})
                 return
-            self.respond(200, json.dumps({"ready": True, "name": name}))
+            self.respond_json(200, {"ready": True, "name": name})
             self.server.saved = True
 
     server = HTTPServer(("127.0.0.1", 0), Handler)
     server.timeout = 1
     server.saved = False
-    return server, f"http://127.0.0.1:{server.server_port}/{token}"
+    return server, f"http://127.0.0.1:{server.server_port}/{secret}"
 
 
 def main(argv=None):

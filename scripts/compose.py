@@ -557,6 +557,19 @@ def subtitle_band(texts, viewport, reserve=0):
     )  # fmt: skip
 
 
+def burned_cue_box(text, width, height, reserve=0):
+    """(x, y, w, h) holding a burned-in cue whichever way it was burned, so it can be covered."""
+    font = round(height * 0.045)
+    top = subtitle_band([text], {"width": width, "height": height}, reserve)
+    bottom = round(height * OVERLAY_BOTTOM) // 2
+    lines = textwrap.wrap(
+        text, max(10, int(min(width * 0.85, width - 2 * reserve) / (font * 0.55)))
+    )
+    w = even(min(width, (max(map(len, lines), default=0) * 0.62 + 2) * font))
+    h = even(min(height, top + font // 2) - bottom)
+    return even((width - w) // 2), even(height - bottom - h), w, h
+
+
 def _libass_band(text, width, height, reserve):
     """libass wraps on its own, so assume wide glyphs (0.6 em) and tall lines (1.25 em)."""
     scale = height / LIBASS_HEIGHT

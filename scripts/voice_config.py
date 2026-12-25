@@ -83,6 +83,9 @@ QWEN_MODELS = {
         "a6eb4f68e4b056f1215157bb696209bc82a6db48", 2048
     ),
 }
+# What listens on this Mac: to the narration (check_audio.py) and to camera clips (whisper_stt.py).
+WHISPER_MODEL = "mlx-community/whisper-large-v3-turbo"
+WHISPER_REVISION = "a4aaeec0636e6fef84abdcbe3544cb2bf7e9f6fb"
 QWEN_HIDDEN_SIZES = {m.hidden_size for m in QWEN_MODELS.values()}
 # What qwen3 speaks, with the HTML lang code of each; "auto" leaves the choice to the model.
 LANGUAGES = {

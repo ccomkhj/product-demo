@@ -26,6 +26,11 @@ step 6 must pass; the phone scene must show "Phone layout" on green with full-wi
 buttons and fingertip taps, and both desktop scenes the blue desktop layout with the cursor.
 With emulation skipped, step 6 fails on `pointer: coarse` and blocks recording.
 
+For the studio, open a composed demo with `scripts/studio.py demos/<slug>` in Chrome and in Safari, with
+a real camera and microphone (the automated test uses Chrome's fake ones). Record two clips, one with
+"No camera", check the subtitles, finish, and watch the video: lips and voice together, both voices
+about as loud, the camera light off after Finish. Open it again: the browser must not ask for the camera again.
+
 Generate a short announcement from the successful fixture workflow, then verify its MP4,
 SRT and transcript with `references/verify.md`. Record actual observations and environment blockers;
 do not label the walkthrough passed solely because unit tests passed.
