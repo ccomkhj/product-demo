@@ -240,7 +240,9 @@ def framed(drawing):
 
 def throat_in(drawing, points):
     """The model forgets to paint some necks: bare skin past the line of the jaw or of a beard."""
-    bare = np.abs(drawing - skin_of(drawing, points)).max(-1) < 40
+    skin = skin_of(drawing, points)
+    lit = np.clip(drawing.mean(-1) / skin.mean(), 0.6, 1)[..., None]  # the chin throws a shadow
+    bare = np.abs(drawing - skin * lit).max(-1) < 40
     bare[: int(points[LIPS_BELOW][1])] = False
     face = face_in(drawing, points)
     _, parts, sizes, _ = cv2.connectedComponentsWithStats((bare & (face == 0)).astype(np.uint8))
