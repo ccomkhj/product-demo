@@ -1,0 +1,210 @@
+"""What makes a face that person's: exaggerated in the photo, and put back into the drawing.
+
+portrait.py uses this around the image model, which keeps a face roughly and rounds off what is
+unusual about it. A caricaturist does the opposite: they see how a face differs from the average one
+and draw more of that. The jaw is measured on its own, because half of a face's shape is its line
+from ear to ear, and the face model smooths its corners away.
+"""
+
+from typing import NamedTuple
+
+import cv2
+import numpy as np
+from scipy.interpolate import RBFInterpolator
+
+from face_fit import (
+    FACE_SKIN,
+    HAIR,
+    LEFT_BROW,
+    LEFT_EYE,
+    LIPS,
+    OVAL,
+    RIGHT_BROW,
+    RIGHT_EYE,
+    SIZE,
+    guessed,
+    spots_under,
+)
+
+MORE_JAW = 0.35  # how much further from the average the jaw goes; a drawn line shows it strongly
+MORE_FEATURES = 0.8  # and eyes, brows, nose and mouth
+LARGER_EYES = 0.12  # friendlier, and still theirs
+NOSE = [1, 2, 4, 98, 327, 168, 6]
+PARTS = (RIGHT_EYE, LEFT_EYE, RIGHT_BROW, LEFT_BROW, LIPS, NOSE)
+FOREHEAD, CHIN, NOSE_TIP, MOUTH = 10, 152, 1, (13, 14)
+POINTS = 468  # without the irises
+ANGLES = np.radians(np.arange(180, 361, 4))  # from ear to ear below the nose
+WAYS = np.stack([np.cos(ANGLES), -np.sin(ANGLES)], 1)
+CORRECTIONS = 2
+
+
+class Likeness(NamedTuple):
+    points: np.ndarray  # MediaPipe's, in the exaggerated photo
+    jaw: np.ndarray  # one place for each of ANGLES
+    bare: np.ndarray  # whether the jaw shows there, not hair or a beard
+
+
+def face_height(points):
+    return np.linalg.norm(points[FOREHEAD] - points[CHIN])
+
+
+def patch_of(drawing, at):
+    x, y = at.astype(int)
+    return drawing[y - 5 : y + 5, x - 5 : x + 5].reshape(-1, 3)
+
+
+def skin_of(drawing, points):
+    """From forehead, nose and chin, the places that hair and blush mostly leave free."""
+    return np.median(np.vstack([patch_of(drawing, points[i]) for i in (151, 9, 197, 199)]), 0)
+
+
+def _middle(points):
+    return 0.6 * points[list(MOUTH)].mean(0) + 0.4 * points[NOSE_TIP]
+
+
+def _along(line):
+    """Without the steps of single pixels, which a bend would show as a trembling hand."""
+    return cv2.GaussianBlur(line.astype(np.float32), (1, 9), 1.5, borderType=cv2.BORDER_REPLICATE)
+
+
+def _edge(shape, middle):
+    """Where rays from the middle leave a shape for good; an open mouth is no edge."""
+    far = np.arange(0, SIZE, 0.5)
+    edge = []
+    for way in WAYS:
+        places = middle + np.outer(far, way)
+        places = places[((places >= 0) & (places <= SIZE - 1)).all(1)]
+        column, row = places.astype(int).T
+        hits = np.flatnonzero(shape[row, column])
+        edge.append(places[hits[-1] if len(hits) else 0])
+    return np.array(edge)
+
+
+def _filled(outline):
+    shape = np.zeros((SIZE, SIZE), np.uint8)
+    return cv2.fillPoly(shape, [np.round(outline).astype(np.int32)], 1)
+
+
+def _fitted_to(line, other):
+    """The other line in this one's width and height, so only the shape is left to differ."""
+    return (other - other.min(0)) * np.ptp(line, 0) / np.ptp(other, 0) + line.min(0)
+
+
+def _jaw(photo, points, average, detector):
+    """The photo's jaw, how far it is outside an average one, and where it shows at all."""
+    mask, middle = detector.mask(photo), _middle(points)
+    skin = cv2.GaussianBlur((mask.argmax(-1) == FACE_SKIN).astype(np.float32), (0, 0), 2) > 0.5
+    jaw = _edge(skin, middle)
+    column, row = np.clip(jaw + 0.03 * face_height(points) * WAYS, 0, SIZE - 1).astype(int).T
+    bare = mask[row, column].argmax(-1) != HAIR
+    outside = ((jaw - _fitted_to(jaw, _edge(_filled(average), middle))) * WAYS).sum(1)
+    # Both sides together: what differs between them is mostly how the head was held.
+    sides, seen = np.stack([outside, outside[::-1]]), np.stack([bare, bare[::-1]])
+    outside = (sides * seen).sum(0) / np.maximum(seen.sum(0), 1)
+    return jaw, _along(outside[:, None]), bare
+
+
+def _bent(picture, places, moves):
+    """The picture with each place moved, and all between them moved along smoothly."""
+    ends = np.linspace(0, SIZE, 5)
+    rim = [(x, y) for x in ends for y in ends if x in (0, SIZE) or y in (0, SIZE)]
+    grid = np.linspace(0, SIZE - 1, 80)
+    back = RBFInterpolator(
+        np.vstack([places + moves, rim]), np.vstack([-moves, np.zeros((len(rim), 2))]), smoothing=25
+    )(np.stack(np.meshgrid(grid, grid), -1).reshape(-1, 2)).reshape(80, 80, 2)
+    back = cv2.resize(back.astype(np.float32), (SIZE, SIZE), interpolation=cv2.INTER_CUBIC)
+    down, across = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32)
+    return cv2.remap(picture, across + back[..., 0], down + back[..., 1], cv2.INTER_CUBIC,
+                     borderMode=cv2.BORDER_REPLICATE)  # fmt: skip
+
+
+def exaggerated(photo, detector):
+    """The photo with more of what is unusual about the face, and where all of it is now."""
+    points, scores = detector.look(photo)
+    model, _ = guessed(points, scores)
+    corners, shares, _ = spots_under(model, model.places(), points)
+
+    def seen():
+        return (model.project(model.places())[corners] * shares[..., None]).sum(1)[:POINTS]
+
+    own = seen()
+    model.shape[:] = 0
+    usual = seen()
+    average = model.project(model.places())[model.landmarks[:17]]
+    places, size = points[:POINTS], face_height(points)
+    # Its own length and width stay: a lean face made shorter is a child's.
+    straight = [np.polyval(np.polyfit(usual[:, k], own[:, k], 1), usual[:, k]) for k in (0, 1)]
+    moves = MORE_FEATURES * (own - np.stack(straight, 1))
+    for eye in (RIGHT_EYE, LEFT_EYE):
+        off = places - places[eye].mean(0)
+        moves += LARGER_EYES * off * np.exp(-((off / (0.17 * size)) ** 2).sum(-1))[:, None]
+
+    jaw, outside, bare = _jaw(photo, points, average, detector)
+    wanted = jaw + MORE_JAW * outside * WAYS
+    above = wanted[[0, -1]] - [0, 0.05 * size]
+    hull = cv2.convexHull(np.vstack([wanted, above]).astype(np.float32))[:, 0]
+    wanted = _along(_edge(_filled(hull), _middle(points)))  # a jaw has corners, but no dents
+
+    outline = jaw.astype(np.float32)
+    inner = [
+        y < jaw[0][1] or cv2.pointPolygonTest(outline, (float(x), float(y)), True) > 0.09 * size
+        for x, y in places
+    ]
+    bent = _bent(photo, np.vstack([places[inner], jaw]), np.vstack([moves[inner], wanted - jaw]))
+    return bent, Likeness(detector.look(bent)[0], wanted, bare)
+
+
+def _drawn_jaw(drawing, points, skin):
+    """The line a drawing has for a jaw: the first dark one near where the detector guesses it.
+
+    None is found when a beard hides it: a beard has outlines too, and they are no jaw."""
+    grey = cv2.GaussianBlur(drawing, (0, 0), 1).astype(float).mean(-1)
+    guess, reach = points[OVAL].astype(np.float32), 0.08 * face_height(points)
+    line, found, skinny = [], [], []
+    for way in WAYS:
+        places = _middle(points) + np.outer(np.arange(20, 0.45 * SIZE, 0.5), way)
+        places = places[((places >= 0) & (places <= SIZE - 1)).all(1)]
+        off = np.array([cv2.pointPolygonTest(guess, (float(x), float(y)), True) for x, y in places])
+        inside = places[(off > 0) & (off < 2 * reach)].astype(int)
+        colours = np.median(drawing[inside[:, 1], inside[:, 0]], 0)
+        skinny.append(np.abs(colours - skin).max() < 60)
+        places = places[np.abs(off) < reach]
+        column, row = places.round().astype(int).T
+        dark = skin.mean() - grey[row, column]
+        lines = np.flatnonzero(
+            (dark[1:-1] >= dark[:-2]) & (dark[1:-1] >= dark[2:]) & (dark[1:-1] > 0.7 * dark.max())
+        )
+        line.append(places[lines[0] + 1 if len(lines) else dark.argmax()])
+        found.append(dark.max() > 35)
+    return np.array(line), np.array(found) & (np.mean(skinny) > 0.7)
+
+
+def _evenly(line):
+    """As many places at equal steps, so that two lines are compared corner by corner."""
+    steps = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+    at = np.linspace(0, steps[-1], len(line))
+    return np.stack([np.interp(at, steps, line[:, k]) for k in (0, 1)], 1)
+
+
+def corrected(drawing, likeness, detector):
+    """The drawing with its jaw and features where they belong; the model only comes close."""
+    side = drawing.shape[0]
+    drawing = cv2.resize(drawing, (SIZE, SIZE), interpolation=cv2.INTER_CUBIC)
+    wanted = np.array([likeness.points[part].mean(0) for part in PARTS])
+    for _ in range(CORRECTIONS):
+        points, _ = detector.look(drawing)
+        drawn = np.array([points[part].mean(0) for part in PARTS])
+        middle = wanted.mean(0)
+        scale = np.linalg.norm(drawn - drawn.mean(0)) / np.linalg.norm(wanted - middle)
+
+        def placed(places, middle=middle, scale=scale, drawn=drawn):
+            return (places - middle) * scale + drawn.mean(0)
+
+        jaw, found = _drawn_jaw(drawing, points, skin_of(drawing, points))
+        right = found & likeness.bare
+        moves = _evenly(_along(placed(likeness.jaw))) - _evenly(_along(jaw))
+        places = [_evenly(_along(jaw))[right], *(points[part] for part in PARTS)]
+        shifts = [np.repeat(move[None], len(part), 0)
+                  for move, part in zip(placed(wanted) - drawn, PARTS)]  # fmt: skip
+        drawing = _bent(drawing, np.vstack(places), np.vstack([moves[right], *shifts]))
+    return cv2.resize(drawing, (side, side), interpolation=cv2.INTER_AREA)

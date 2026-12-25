@@ -192,7 +192,7 @@ A 3D report is presented by a 3D person instead of the bubble. They talk with th
 point at each part as it is named, in the video and in the tour. 2D reports and app demos keep the bubble.
 
 - **Make them look like you.** `/product-demo:setup turn my photo into a 3D character`. Give one or two photos from the front. An
-  image model on your computer draws you as a friendly anime character, four times; you pick the one that is you, and it learns to
+  image model on your computer draws you as a friendly anime character that makes a little more of what is typical of your face, four times; you pick the one that is you, and it learns to
   talk, blink and turn. The photo never leaves your computer and is never put into a page. The model is a 5 GB download and wants
   a computer with 16 GB of memory. What makes a good photo, and what to do when none looks like you:
   [`references/character.md`](../references/character.md).
@@ -240,6 +240,7 @@ are burned in with `rsvg-convert` (`brew install librsvg`).
 | `assets/stage-3d.js`, `stage-3d.css` | The 3D figure: parts, pins and camera moves |
 | `assets/character.js` | The 3D character: builds the person from their look, moves lips, eyes and arms |
 | `scripts/portrait.py`, `assets/head-anime.js` | Draws the user as an anime portrait with a local image model, and makes the drawing talk |
+| `scripts/likeness.py` | Finds what is unusual about a face, exaggerates it in the photo and corrects the drawing |
 | `assets/head.js`, `head-mesh.json` | The same head drawn realistically, for a look with `"style": "real"` |
 | `scripts/face_fit.py`, `assets/face-model.npz` | Measures a face in a photo and fits the head to it |
 | `scripts/character.py` | The character's look: its fields, making one from a photo, a preview beside photos, saving it |

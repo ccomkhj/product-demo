@@ -21,11 +21,11 @@ is done by FLUX.2 [klein] 4B (Apache-2.0), an image model that is downloaded onc
 the Hugging Face cache) and runs on this computer: with mflux on Apple silicon, else with OpenVINO,
 which needs about 11 GB of memory. A photo is read here and goes nowhere.
 
-How it works: the face model says what is unusual about the face. The photo is bent to have more
-of that, and childlike proportions, because the image model keeps the proportions it is given and
-only changes the style. ``animate`` lets it redraw the chosen drawing with shut eyes and three
-mouths, and keeps of those only the eyes and the mouths. It also lets it paint neck and clothes
-green: that is where the head is cut off, whatever the hair or the beard.
+How it works: likeness.py measures what is unusual about the face and bends the photo to have more
+of that. The image model draws the bent photo in another style and rounds the face off a little, so
+the drawing is bent back onto what was measured. ``animate`` lets it redraw the chosen drawing with
+shut eyes and three mouths, and keeps of those only the eyes and the mouths. It also lets it paint
+neck and clothes green: that is where the head is cut off, whatever the hair or the beard.
 """
 
 import argparse
@@ -39,22 +39,10 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from scipy.interpolate import RBFInterpolator
 
 from character import HEAD_FILE, HEAD_VERSION, merged
-from face_fit import (
-    SIZE,
-    START,
-    Detector,
-    FitError,
-    bend,
-    cut,
-    guessed,
-    jaw_in,
-    jaw_of,
-    read_photo,
-    spots_under,
-)
+from face_fit import Detector, FitError, cut, read_photo
+from likeness import CHIN, FOREHEAD, corrected, exaggerated, face_height, patch_of, skin_of
 
 DRAWN_PX = 512
 PAPER = 245
@@ -64,9 +52,10 @@ MODELS = {  # by whether this is Apple silicon
     False: ("OpenVINO/FLUX.2-klein-4B-int4-ov", "bbe14e71af1b35e23613fc50cefe669ba90bdb81"),
 }
 PORTRAIT = (
-    "Redraw this person as a cute, friendly Korean webtoon character with a big head on small "
-    "shoulders. Keep their likeness: {traits}. Small simple nose. Open smile with teeth, {wears}. "
-    "Delicate thin brown lines, soft pastel shading, soft blush, plain light background."
+    "A Korean webtoon portrait of this person that friends recognise at once: {traits}. Keep their "
+    "age and the exact outline and proportions of the face. Cel shaded with one soft warm shadow "
+    "tone that models the face: under the cheekbones, along the jaw corners, beside the nose. Open "
+    "friendly smile with teeth, {wears}. Delicate thin brown lines, plain light background."
 )
 SAME = (
     "Keep everything else exactly the same: same face, same hair, same position, same lines and "
@@ -80,10 +69,9 @@ CHANGES = {
     "oh": "Open the mouth in a small round 'o' as if talking: an open dark oval between thin lips, "
     "cheerful. ",
 }
-MORE_UNUSUAL = 1.0  # how much further from the average face a caricature goes than the person
 TRIES = 3  # seeds for a change the model didn't make, or made to the whole face
 EYES = ((33, 133), (362, 263))  # MediaPipe's corners of each eye
-CORNERS, UPPER_LIP, LIPS_BELOW, NOSE, UNDER_NOSE, FOREHEAD, CHIN = (61, 291), 13, 17, 4, 2, 10, 152
+CORNERS, UPPER_LIP, LIPS_BELOW, NOSE, UNDER_NOSE = (61, 291), 13, 17, 4, 2
 TEMPLES = (127, 356)
 
 
@@ -139,82 +127,19 @@ def on_paper(photo, detector):
     return (photo * person + PAPER * (1 - person)).astype(np.uint8)
 
 
-def caricature(photo, detector):
-    """The photo bent as a caricaturist would see it, for the model to keep."""
-    points, scores = detector.look(photo)
-    model, expected = guessed(points, scores)
-    jaw = jaw_in(detector.mask(photo), points)  # the points only guess it, and it is half the face
-    for _ in range(3):
-        rim, usable = jaw_of(model, model.places(), jaw)
-        spots = [model.landmarks[17:, None], rim[:, None]]
-        bend(
-            model,
-            np.vstack([np.repeat(s, 3, 1) for s in spots]),
-            np.tile([1.0, 0, 0], (sum(map(len, spots)), 1)),
-            np.vstack([points[START[17:]], jaw]),
-            np.r_[np.ones(len(spots[0])), usable * 2.0],
-            expected,
-        )
-    corners, shares, _ = spots_under(model, model.places(), points)
-
-    def seen():
-        return (model.project(model.places())[corners] * shares[..., None]).sum(1)[:468]
-
-    own, usual = seen(), model.own.copy()
-    model.own[6 : 6 + model.kinds] *= 1 + MORE_UNUSUAL
-    push = seen() - own
-    model.own = usual
-    places = points[:468]
-    tall = np.linalg.norm(places[FOREHEAD] - places[CHIN])
-
-    def around(at, reach):
-        return np.exp(-(((places - at) / (reach * tall)) ** 2).sum(-1))[:, None]
-
-    push -= push.mean(0)
-    for pair in EYES:  # childlike: larger and lower eyes, a small nose, a higher mouth
-        eye = places[list(pair)].mean(0)
-        push += 0.22 * (places - eye) * around(eye, 0.17) + [0, 0.02 * tall] * around(eye, 0.2)
-    nose, mouth = places[NOSE], places[[13, 14]].mean(0)
-    push -= 0.25 * (places - nose) * around(nose, 0.16) + [0, 0.025 * tall] * around(mouth, 0.2)
-
-    ends = np.linspace(0, SIZE, 5)
-    rim = [(x, y) for x in ends for y in ends if x in (0, SIZE) or y in (0, SIZE)]
-    grid = np.linspace(0, SIZE - 1, 80)
-    back = RBFInterpolator(
-        np.vstack([places + push, rim]), np.vstack([-push, np.zeros((len(rim), 2))]), smoothing=50
-    )(np.stack(np.meshgrid(grid, grid), -1).reshape(-1, 2)).reshape(80, 80, 2)
-    back = cv2.resize(back.astype(np.float32), (SIZE, SIZE), interpolation=cv2.INTER_CUBIC)
-    down, across = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32)
-    bent = cv2.remap(photo, across + back[..., 0], down + back[..., 1], cv2.INTER_CUBIC,
-                     borderValue=(PAPER,) * 3)  # fmt: skip
-
-    # A big head on small shoulders, with paper above the hair.
-    x, y = (places + push)[CHIN]
-    crown = np.where((np.abs(bent.astype(int) - PAPER).max(-1) > 40).any(1))[0].min()
-    line = 0.83 * SIZE
-    larger = min(1.22, (line - 0.07 * SIZE) / (y - crown))
-    below = eased(down, line, line + 0.15 * SIZE)
-    scale = (1 - below) / larger + below * 1.35
-    return cv2.remap(
-        bent,
-        (x + (across - SIZE / 2) * scale).astype(np.float32),
-        (y + (down - line) * scale).astype(np.float32),
-        cv2.INTER_CUBIC,
-        borderValue=(PAPER,) * 3,
-    )
-
-
 def draw(args):
     """Several drawings, because a person sees at once which one is them and no measure does."""
     detector = Detector()
     seen = [
-        caricature(on_paper(cut(read_photo(p), detector), detector), detector) for p in args.photo
+        exaggerated(on_paper(cut(read_photo(p), detector), detector), detector) for p in args.photo
     ]
     prompt = PORTRAIT.format(traits=args.traits.strip(" ."), wears=args.wears.strip(" ."))
     args.out.mkdir(parents=True, exist_ok=True)
     painter, drawings = Painter(), []
     for n in range(args.versions):
-        drawing = painter.paint(prompt, seen[n % len(seen)], args.seed + n)
+        photo, likeness = seen[n % len(seen)]
+        drawing = painter.paint(prompt, photo, args.seed + n)
+        drawing = corrected(drawing, likeness, detector)
         path = args.out / f"portrait-{n + 1}.png"
         write(path, drawing)
         drawings.append(cv2.putText(drawing.copy(), str(n + 1), (14, 44), 0, 1.4, (90, 90, 90), 3))
@@ -372,7 +297,7 @@ def animated(drawing, painter, detector, seed):
     drawing = framed(drawing)
     shape = drawing.shape[:2]
     points = detector.look(drawing)[0]
-    tall = np.linalg.norm(points[FOREHEAD] - points[CHIN])
+    tall = face_height(points)
     down, across = np.mgrid[0 : shape[0], 0 : shape[1]]
     below = down > points[UNDER_NOSE][1]
     head, body, chin = head_and_body(painter, drawing, points, seed)
@@ -444,16 +369,6 @@ def animated(drawing, painter, detector, seed):
         "nose": share(points[NOSE]),
         "sides": [share(points[k])[0] for k in TEMPLES],
     }, look
-
-
-def patch_of(drawing, at):
-    x, y = at.astype(int)
-    return drawing[y - 5 : y + 5, x - 5 : x + 5].reshape(-1, 3)
-
-
-def skin_of(drawing, points):
-    """From forehead, nose and chin, the places that hair and blush mostly leave free."""
-    return np.median(np.vstack([patch_of(drawing, points[i]) for i in (151, 9, 197, 199)]), 0)
 
 
 def colour(rgb):
