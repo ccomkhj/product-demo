@@ -6,7 +6,7 @@
 :root {
   --bg: #f3f0e9; --surface: #ffffff; --text: #1b1b1f; --muted: #6a665e; --border: #d9d4c8; --accent: #2456d6;
   /* For parts that need telling apart. Red is missing on purpose: it belongs to the click ripple. */
-  --slate: #46505f; --amber: #b7791f; --teal: #0f8a7e; --violet: #7a3ff2; --blue: #2456d6;
+  --slate: #46505f; --amber: #8f5a0f; --teal: #0b6b62; --violet: #7a3ff2; --blue: #2456d6;
 }
 * { box-sizing: border-box; }
 /* Sized by the shorter side: a recording window is often less tall than 16:9. */

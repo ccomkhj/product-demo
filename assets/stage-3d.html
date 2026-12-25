@@ -42,13 +42,13 @@ stage3d({
     return {
       sender: card("Sender", "#46505f"),
       decider: card("Decider", "#2456d6"),
-      store: kit.blocks(amounts.map((n, i) => ({ x: i * .36 - .9, y: n * .09, w: .26, h: n * .18, d: .5 })), { color: "#0f8a7e" }),
+      store: kit.blocks(amounts.map((n, i) => ({ x: i * .36 - .9, y: n * .09, w: .26, h: n * .18, d: .5 })), { color: "--teal" }),
     };
   },
   pin: {
     sender: { text: "Sender", at: [-.8, .7, 0], hue: "#46505f" },
     decider: { text: "Decider", at: [-.8, .7, 0], hue: "#2456d6" },
-    store: { text: "Store", at: [-.9, .6, 0], hue: "#0f8a7e" },
+    store: { text: "Store", at: [-.9, .6, 0], hue: "var(--teal)" },
   },
   states: (() => {
     const place = { sender: { at: [-2.4, -.3, 0] }, decider: { at: [0, -.3, -1] }, store: { at: [2.6, FLOOR, 0] } };
