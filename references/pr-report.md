@@ -32,7 +32,9 @@ read the code, so show what the change does before how it is written:
   themselves, such as a new message or limit. A line cut out of its function explains nothing.
 - **A real output**, or what a check found, in plain words. The part that differs is shown whole and highlighted; with
   it behind an "…", before and after look the same. When it
-  is longer than a sentence, show the sentence that matters large and say what the rest covers.
+  is longer than a sentence, show the sentence that matters large and say what the rest covers. For a screen: a real
+  screenshot of base and of branch with the same sample data (`redact` can't hide a name in the tour), cropped to what
+  changed and labelled as a screenshot.
 
 Use real names from the data the user may show this viewer. Label sample data as sample. A result from a small test
 is shown with its size ("14 questions, 3 tries each"), and what got worse stands beside what got better.

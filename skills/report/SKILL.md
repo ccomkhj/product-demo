@@ -95,8 +95,9 @@ reveal is a new page state, so it goes back to step 2.
 ## 5. Cold read
 
 Do this before any voice is made: it takes a minute, and most readers change the script. Start a fresh sub-agent in the
-viewer's role and give it only `states/sheet-*.png` and the narration, scene by scene with the states it moves
-through: no report, storyboard or source. Ask it:
+viewer's role and give it only the numbered sheets (`sheet-1.png` …) that the last `check_page.mjs` run listed under
+`look`, and the narration, scene by scene with the states it moves through: no report, storyboard or source. An older
+sheet in `states/` may show a state the page has lost. Ask it:
 
 - What changed, or what is the finding?
 - For each scene, what on screen proves the claim?
@@ -110,11 +111,17 @@ missing proof and guess, rerun step 3 if the page changed, and repeat with a new
 Done when a cold reader answers the first three and the memory questions as the storyboard does. After three rounds, show
 the user what is still unclear.
 
+Then check this yourself, since the cold reader has no report: every number a claim states, in digits or in words ("every ten
+seconds"), on the sheets and in the narration, against `report.md`. Leave out dates, the PR's own number and a chart's
+scale. A number `report.md` lacks is added there with its proof and shown at the script approval, or comes off (rerun step 3 if
+the page changed).
+
 ## 6. Hand over to run
 
 Continue with `${CLAUDE_PLUGIN_ROOT}/skills/run/SKILL.md` from its step 2, with this spec as
-the draft: show the scenes, the narration and the cold read's result, and
-get the script approval.
+the draft. Open the numbered sheets that the last `check_page.mjs` run listed (`open` on macOS, `xdg-open` on Linux), so
+the user sees the pages before they are voiced and recorded. Then show the scenes, the narration, the cold read's result and any number added to `report.md` in step 5, and
+get the script approval, as one question. A page they want changed goes back to step 2.
 Then its steps 3 to 7, with the take in one call (`references/mcp-recipes.md`, "A stage page is recorded in one call"). A page the 3D character presents has no take: step 6 films it. The script approval covers how the video says it; what it
 argues was approved in step 1, so a claim that changes here goes back there.
 
