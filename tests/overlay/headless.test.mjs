@@ -74,6 +74,18 @@ describe("a headless Chrome", { skip: !chromePath && "Chrome not found" }, () =>
     }
   });
 
+  test("goes to another state of the page it is on, which loads nothing", async () => {
+    const { page, close } = await launch();
+    try {
+      for (const state of ["step=0", "step=1", "step=1"]) {
+        assert.deepEqual(await end(page.goto(`data:text/html,tour#${state}`), 5000), { value: undefined });
+        assert.equal(await page.eval("location.hash"), `#${state}`);
+      }
+    } finally {
+      await close();
+    }
+  });
+
   test("does not outlive a script that ends without closing it", async () => {
     const script = `import { launch } from ${JSON.stringify(HELPER)};
       import { spawnSync } from "node:child_process";
