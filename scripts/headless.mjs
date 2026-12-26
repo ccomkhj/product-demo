@@ -158,7 +158,9 @@ export async function launch({ width = 1280, height = 800, args = [], silenceMs 
 
 const pageOf = (cdp) => ({
   async goto(url) {
-    await Promise.all([cdp.send("Page.navigate", { url }), cdp.once("Page.loadEventFired", url)]);
+    // Only a new document has a loader and a load event; another #state of the same page has neither.
+    const { loaderId } = await cdp.send("Page.navigate", { url });
+    if (loaderId) await cdp.once("Page.loadEventFired", url);
   },
   async eval(expression) {
     const r = await cdp.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
