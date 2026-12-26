@@ -30,9 +30,10 @@
 @keyframes aimed { from { box-shadow: 0 0 0 0 var(--hue, var(--accent)); } to { box-shadow: 0 0 0 1.6rem transparent; } }
 /* The person who presents the figure (character.js) stands at the right, on the frame's lower edge. The canvas is
    twice as wide as the box: the box is the body, which nothing may be under, and the rest is where the arm reaches. */
-body:has(.demo-character) { --person: 17vw; }
-.demo-character { position: absolute; right: 0; bottom: 0; width: var(--person); height: 57vh; pointer-events: none; z-index: 5; }
+body:has(.demo-character) { --person: 12vw; }
+.demo-character { position: absolute; right: 0; bottom: 0; width: var(--person); height: 40vh; pointer-events: none; z-index: 5; }
 .demo-character canvas { position: absolute; right: 0; bottom: 0; width: 200%; height: 100%; }
+.demo-character.reaching canvas { width: 300%; height: 150%; } /* REACH in character.js: the arms of a ready-made one are longer */
 .pin:focus-visible, .reset-view:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .reset-view {
   position: absolute; z-index: 9999; right: calc(var(--person, 0px) + 1.2rem); bottom: 1.2rem; font: inherit; font-weight: 600; cursor: pointer; color: var(--text);

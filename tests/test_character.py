@@ -1,6 +1,7 @@
 """The look of the 3D character: what it may hold, where it is kept and when a page gets it."""
 
 import argparse
+import base64
 import json
 from pathlib import Path
 
@@ -9,6 +10,7 @@ import pytest
 import character
 import own_voice
 from character import LookError, complete, markup, merged, presenter, save
+from fake_vrm import glb, ready_made_file
 
 FIXTURE = Path(__file__).parent / "fixtures" / "neutral-look.json"
 HEAD = FIXTURE.with_name("average-head.json")
@@ -218,3 +220,47 @@ def test_a_photo_is_read_in_an_environment_of_its_own(monkeypatch, given, script
     assert calls[0][:3] == ["uv", "run", "--script"]
     assert Path(calls[0][3]).name == script
     assert calls[0][4:] == (passed or given)
+
+
+def test_a_ready_made_character_is_kept_with_the_settings_and_survives_its_folder(tmp_path):
+    file = ready_made_file(tmp_path)
+    data = file.read_bytes()
+
+    assert character.main(["pick", str(file)]) == 0
+    file.unlink()
+
+    assert base64.b64decode(presenter()["model"]) == data
+    page = markup(presenter())
+    assert "function readyMade(" in page and 'id="character-model"' in page
+
+
+def test_trying_a_ready_made_character_loses_no_look(tmp_path, capsys):
+    character.main(["save", str(fitted_look(tmp_path / "work"))])
+    character.main(["pick", str(ready_made_file(tmp_path))])
+    capsys.readouterr()
+
+    character.main(["show"])
+    shown = tmp_path / "shown.json"
+    shown.write_text(capsys.readouterr().out)
+    character.main(["save", str(shown)])
+
+    assert presenter()["head"] == json.loads(HEAD.read_text())
+    assert "model" not in presenter()
+
+
+def test_a_ready_made_character_is_switched_on_and_off_like_a_look(tmp_path):
+    own_voice.save_defaults({"character": False, "burn_subs": False})
+    character.pick(str(ready_made_file(tmp_path)))
+    assert own_voice.status()["defaults"] == {"character": True, "burn_subs": False}
+
+    own_voice.save_defaults({"character": False})
+    assert presenter() is None
+
+
+@pytest.mark.parametrize("data", [b"", b"\x89PNG" + bytes(40), glb(nodes=[{"name": "Chair"}])])
+def test_a_file_without_a_character_is_refused_and_nothing_is_saved(tmp_path, capsys, data):
+    (tmp_path / "chair.vrm").write_bytes(data)
+
+    assert character.main(["pick", str(tmp_path / "chair.vrm")]) == 1
+    assert "is not a VRM character" in capsys.readouterr().err
+    assert own_voice.read_registry() == {}

@@ -6,7 +6,9 @@ Usage:
     uv run python scripts/character.py draw PHOTO... [--traits TEXT] [--wears TEXT] [--out FOLDER]
     uv run python scripts/character.py animate DRAWING [--out LOOK.json]
     uv run python scripts/character.py fit PHOTO [--out LOOK.json]
-    uv run python scripts/character.py preview LOOK.json [--photo FILE[@TURN]]... [--out SHEET.png]
+    uv run python scripts/character.py choices
+    uv run python scripts/character.py pick NUMBER|FILE.vrm
+    uv run python scripts/character.py preview LOOK.json|FILE.vrm [--photo FILE[@TURN]]... [--out SHEET.png]
     uv run python scripts/character.py save LOOK.json
     uv run python scripts/character.py show
 
@@ -15,9 +17,11 @@ field with its default and what it takes, and a look needs only those that diffe
 anime portraits of the person in the photos to choose from, and ``animate`` writes a look whose head
 is the chosen one, able to talk and blink (portrait.py). ``fit`` measures the face in a front photo
 and writes a look with a realistic head of the same proportions (face_fit.py). Without either the
-character is a cartoon. ``preview`` draws the character at each photo's angle: TURN is how far the
-head is turned, in degrees, from -180 to 180, positive when the nose points to the right of the
-photo (0 when left out). Photos are only read; nothing but the look is saved. ``show`` prints the
+character is a cartoon. ``choices`` lists the ready-made characters by number and the picture and film
+that show them (ready_made.py), and ``pick`` makes one of them the character, or one from the user's
+own .vrm file. A saved look stays saved: ``save`` brings it back. ``preview`` draws the character at
+each photo's angle: TURN is how far the head is turned, in degrees, from -180 to 180, positive when
+the nose points to the right of the photo (0 when left out). Photos are only read; nothing but the look is saved. ``show`` prints the
 saved look, to change it.
 Whether 3D pages have the character is the ``character`` default (own_voice.py --save-defaults).
 How to read a look from photos is in references/character.md.
@@ -26,9 +30,11 @@ Stdlib only; ``preview`` needs Node and Chrome, ``draw`` and ``animate`` need uv
 """
 
 import argparse
+import base64
 import html
 import json
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -36,6 +42,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import proc
+import ready_made
 from voice_config import read_registry, registry_path
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -44,6 +51,7 @@ COLOUR = "colour"
 WORKERS = {"draw": "portrait.py", "animate": "portrait.py", "fit": "face_fit.py"}
 TILE_PX = 460
 HEAD_FILE = "head.json"
+READY_MADE_FILE = "ready-made.vrm"
 HEAD_VERSION = 3  # of what face_fit.py and portrait.py write and assets/head*.js read
 
 
@@ -141,9 +149,11 @@ FIELDS = {
 
 def complete(look, fields=FIELDS, where=""):
     """The look with every field set, so a typo fails here and not as a missing nose."""
-    if fields is FIELDS and isinstance(look, dict) and "head" in look:
-        rest = {name: value for name, value in look.items() if name != "head"}
-        return {**complete(rest), "head": _head(look["head"])}
+    if fields is FIELDS and isinstance(look, dict):
+        for name, read in (("head", _head), ("model", _model)):
+            if name in look:
+                rest = {key: value for key, value in look.items() if key != name}
+                return {**complete(rest), name: read(look[name])}
     if not isinstance(look, dict):
         raise LookError(f"{where or 'a look'} must be a JSON object")
     if unknown := set(look) - set(fields):
@@ -191,6 +201,27 @@ def _head(value):
     return head
 
 
+def _model(value):
+    """A ready-made character is a file beside the look, which a page carries as text."""
+    try:
+        data = Path(value).read_bytes()
+    except OSError as exc:
+        raise LookError(f"model {value}: {exc}") from exc
+    _check_vrm(data, value)
+    return base64.b64encode(data).decode()
+
+
+def _check_vrm(data, name):
+    """So a file with a chair in it fails here and not as an empty place on the page."""
+    try:
+        magic, _, _, length, _ = struct.unpack_from("<4s4I", data)
+        used = json.loads(data[20 : 20 + length])["extensionsUsed"] if magic == b"glTF" else []
+    except (struct.error, ValueError, KeyError, TypeError):
+        used = []
+    if not {"VRM", "VRMC_vrm"} & set(used):
+        raise LookError(f"model {name} is not a VRM character")
+
+
 def merged(before, look):
     """A new head must not undo what was set by hand, such as the clothes."""
     result = {**before, "head": HEAD_FILE}
@@ -212,6 +243,8 @@ def presenter():
     registry = read_registry()
     if not registry.get("defaults", {}).get("character", True):
         return None
+    if file := registry.get("ready_made"):
+        return complete({"model": registry_path().parent / file})
     return complete(saved(registry))
 
 
@@ -223,6 +256,12 @@ def markup(look):
         inert = data.replace("</", "<\\/")
         return f'<script type="application/json" id="{name}">{inert}</script>'
 
+    if "model" in look:
+        seen = {name: value for name, value in look.items() if name != "model"}
+        code = [(ASSETS / name).read_text("utf-8") for name in ("vrm.min.js", "character-ready.js")]
+        parts = [f"<script>\n{script_text(part)}\n</script>" for part in code]
+        carry = [carried("character", json.dumps(seen)), carried("character-model", look["model"])]
+        return "\n".join([*carry, *parts])
     if "head" not in look:
         return carried("character", json.dumps(look))
     anime, mesh = "drawn" in look["head"], (ASSETS / "head-mesh.json").read_text("utf-8").strip()
@@ -239,16 +278,35 @@ def presents(page_html):
 
 def save(look):
     """Saving a look also switches the character on: nobody makes one to keep it hidden."""
+    if "model" in look:
+        raise LookError("a ready-made character is not a look; use `character.py pick`")
+    head = complete(look).get("head")
+    if head:
+        text = json.dumps(head, separators=(",", ":")) + "\n"
+        _keep(HEAD_FILE, text.encode(), {"character": {**look, "head": HEAD_FILE}})
+    else:
+        _keep(None, None, {"character": look})
+
+
+def pick(choice):
+    """A number of the catalogue or a file. The saved look stays, so nobody loses a portrait by trying this."""
+    file = Path(choice).expanduser()
+    data = file.read_bytes() if _is_vrm(file) else ready_made.download(choice)
+    _check_vrm(data, choice)
+    _keep(READY_MADE_FILE, data, {"ready_made": READY_MADE_FILE})
+    return registry_path().parent / READY_MADE_FILE
+
+
+def _keep(file, content, entry):
+    """Exactly one of a look and a ready-made character presents, so the entry that comes switches the other off."""
     from own_voice import write_registry
 
-    head = complete(look).get("head")
     directory = registry_path().parent
     directory.mkdir(parents=True, exist_ok=True)
-    data = read_registry()
-    data["character"] = {**look, "head": HEAD_FILE} if head else look
-    if head:
-        (directory / HEAD_FILE).write_text(json.dumps(head, separators=(",", ":")) + "\n")
-    data["defaults"] = {**data.get("defaults", {}), "character": True}
+    data = {name: value for name, value in read_registry().items() if name != "ready_made"}
+    data |= {**entry, "defaults": {**data.get("defaults", {}), "character": True}}
+    if file:
+        (directory / file).write_bytes(content)
     with tempfile.TemporaryDirectory(dir=directory) as temporary:
         write_registry(data, temporary)
 
@@ -317,9 +375,15 @@ def field_lines(fields=FIELDS, where=""):
         yield f"{where}{name}\t{field.default}\t{takes}\t{field.means}".rstrip()
 
 
+def _is_vrm(path):
+    return path.suffix.lower() == ".vrm"
+
+
 def _read(path):
     from demo_spec import read_json_object
 
+    if _is_vrm(path):
+        return {"model": path}
     look = read_json_object(path, "look", LookError)
     if isinstance(look.get("head"), str):
         look["head"] = str(Path(path).resolve().parent / look["head"])
@@ -337,6 +401,9 @@ def main(argv=None):
     commands.add_parser("draw", help="draw anime portraits of a person to choose from")
     commands.add_parser("animate", help="make the chosen portrait the character's head")
     commands.add_parser("fit", help="measure a face: a realistic head from a front photo")
+    commands.add_parser("choices", help="list the ready-made characters and what shows them")
+    take = commands.add_parser("pick", help="make a ready-made character present")
+    take.add_argument("choice", help="a number that `choices` lists, or a .vrm file")
     show = commands.add_parser("preview", help="picture a look, beside photos if there are any")
     show.add_argument("look", type=Path)
     show.add_argument("--photo", type=photo_argument, action="append", metavar="FILE[@TURN]")
@@ -350,6 +417,11 @@ def main(argv=None):
         if args.command == "fields":
             print("field\tdefault\ttakes\tmeans")
             print("\n".join(field_lines()))
+        elif args.command == "choices":
+            print("\n".join(ready_made.choice_lines()))
+            print(f"picture\t{ready_made.PICTURE}\nfilm\t{ready_made.FILM}")
+        elif args.command == "pick":
+            print(f"picked\t{pick(args.choice)}")
         elif args.command == "preview":
             out = args.out or args.look.with_suffix(".png")
             print(f"look\t{preview(_read(args.look), args.photo, out)}")

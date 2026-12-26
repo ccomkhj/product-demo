@@ -77,7 +77,7 @@ The button on a part of a 3D figure: what a click hits and a snapshot names.
 _Avoid_: marker, hotspot
 
 **Character**:
-The 3D person who presents a 3D stage page: talks, looks at the viewer and points at the pin the voice names.
+The 3D figure who presents a 3D stage page: talks, looks at the viewer and points at the pin the voice names.
 Drawn by `assets/character.js`, on or off in the defaults.
 _Avoid_: avatar, 3D avatar, mascot
 
@@ -95,6 +95,11 @@ _Avoid_: avatar, sprite, filter
 The character's head with the user's proportions, realistic: a face model bent until it matches a photo (`scripts/face_fit.py`,
 `assets/head.js`). With neither this nor a portrait the character is a **cartoon**.
 _Avoid_: scan, photo texture, face swap
+
+**Ready-made character**:
+A character that comes as a 3D file, one of the 30 in `assets/ready-made/` or the user's own, instead of being built from a
+look. Picked, not made; the look stays saved beside it.
+_Avoid_: avatar, mascot, VRM (that is the file format)
 
 **Tour**:
 A stage page with its narration and a player inside, as one HTML file (`<slug>-tour.html`), made by

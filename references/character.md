@@ -1,16 +1,16 @@
 # Make the 3D character look like someone
 
 A 3D page is presented by a person (ADR-0021). What they look like is a **look**: a short JSON file with colours,
-clothes and a hairstyle, and, when it is made from a photo, a **head** beside it. This is how to get from the
-user's photos to a character their colleagues recognise. `character.py` below is short for
+clothes and a hairstyle, and, when it is made from a photo, a **head** beside it. A character can also come ready-made. This is how to pick one, and how to
+get from the user's photos to a character their colleagues recognise. `character.py` below is short for
 `uv run --project ${CLAUDE_PLUGIN_ROOT} python ${CLAUDE_PLUGIN_ROOT}/scripts/character.py`.
 
-| | Anime portrait (offer this) | Realistic ([below](#a-realistic-head)) | Cartoon ([below](#without-a-head)) |
-|---|---|---|---|
-| Looks | A cute, friendly drawing of the person, by an image model on this computer (ADR-0023) | The person's proportions, real eyes and teeth, single hairs (ADR-0022) | A friendly figure, hardly like the person |
-| Needs | One or two photos, `uv`, 5 GB of disk. Memory: 16 GB, of which 11 GB free where there is no Apple chip | One photo, `uv`, Node, Chrome | Any photos, or none |
-| Takes | A few minutes on Apple silicon, about 15 on a computer with four slow cores, and the download the first time | About a minute | Two to five rounds of describing and comparing |
-| Adds to a page | 60 kB | 1.4 MB | Nothing |
+| | Ready-made ([below](#a-ready-made-character)), offer this | Anime portrait | Realistic ([below](#a-realistic-head)) | Cartoon ([below](#without-a-head)) |
+|---|---|---|---|---|
+| Looks | An animated character in full 3D: an animal, a robot, a creature or a thing (ADR-0026). It resembles nobody | A cute, friendly drawing of the person, by an image model on this computer (ADR-0023). Flat when it turns | The person's proportions, real eyes and teeth, single hairs (ADR-0022) | A friendly figure, hardly like the person |
+| Needs | Nothing | One or two photos, `uv`, 5 GB of disk. Memory: 16 GB, of which 11 GB free where there is no Apple chip | One photo, `uv`, Node, Chrome | Any photos, or none |
+| Takes | A minute | A few minutes on Apple silicon, about 15 on a computer with four slow cores, and the download the first time | About a minute | Two to five rounds of describing and comparing |
+| Adds to a page | 3 to 13 MB | 60 kB | 1.4 MB | Nothing |
 
 ## 1. The photos
 
@@ -108,6 +108,23 @@ character.py save look.json
 
 It is saved with the user's other settings, the head beside them, and used on every 3D page folded from then on.
 `character.py show > look.json` gets it back for a change. An older page gets it when it is folded again.
+
+## A ready-made character
+
+The user picks one of 30 by its number. `character.py choices` lists them and prints two files that show them all, talking and
+pointing: `choices.mp4`, and `choices.jpg` for a closer look.
+
+1. Open both files for the user (`open` on macOS, `xdg-open` on Linux).
+2. Suggest three that suit what they present and for whom, each with a reason in a few words. A robot suits a technical topic, a friendly
+   face nearly everything. The mouths of 12, 24, 28 and 29 are small, so talking hardly shows. 30 has small print and a QR code on it.
+3. Ask one AskUserQuestion, "Which character should present?", with your three as options and the best first. Any other number comes via Other.
+4. `character.py pick 28` downloads that one and saves it. Then picture it with `character.py preview <the file it printed> --out character.png`
+   and show that.
+
+When none is right, `character.py pick mine.vrm` takes a file of their own, for instance from VRoid Studio. A page contains
+that file, so its licence must allow sharing it; ask before you use one. The 30 are CC0.
+
+A saved look stays saved: `character.py show > look.json` and `character.py save look.json` bring it back.
 
 ## A realistic head
 
