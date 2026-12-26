@@ -12,11 +12,10 @@ import { chromePath, launch } from "../../scripts/headless.mjs";
 const HELPER = new URL("../../scripts/headless.mjs", import.meta.url).href;
 const SILENCE_MS = 5000; // set after the launch, since a cold Chrome on a CI runner can need longer than this to start
 
-/** The browsers this test started and that still run. */
-const chromes = () => {
-  const { stdout } = spawnSync("pgrep", ["-P", String(process.pid)], { encoding: "utf8" });
-  return stdout.split("\n").filter(Boolean).map(Number);
-};
+/** Only the browsers this test started: the computer's owner may have a Chrome of their own open. */
+const chromes = () => pgrep("-P", String(process.pid));
+
+const pgrep = (...by) => spawnSync("pgrep", by, { encoding: "utf8" }).stdout.split("\n").filter(Boolean).map(Number);
 
 const run = (script) => spawnSync("node", ["--input-type=module", "-e", script], { encoding: "utf8" }).stdout;
 
@@ -86,6 +85,18 @@ describe("a headless Chrome", { skip: !chromePath && "Chrome not found" }, () =>
     }
   });
 
+  test("has only the page to look at open, since a new tab beside it calls Google", async () => {
+    const { cdp, page, close } = await launch();
+    try {
+      await page.goto("data:text/html,ours");
+      const { targetInfos } = await cdp.send("Target.getTargets");
+
+      assert.deepEqual(targetInfos.filter((t) => t.type === "page").map((t) => t.url), ["data:text/html,ours"]);
+    } finally {
+      await close();
+    }
+  });
+
   test("does not outlive a script that ends without closing it", async () => {
     const script = `import { launch } from ${JSON.stringify(HELPER)};
       import { spawnSync } from "node:child_process";
@@ -110,20 +121,31 @@ describe("a Chrome that never gets as far as a page", () => {
       writeFileSync(process.env.CHROME_PATH, source, { mode: 0o755 });
       const helper = await import(`${HELPER}?${name}`); // it looks for Chrome when it is loaded
       const { error } = await end(helper.launch({ silenceMs: 1000 }), 8000);
-      return { error, left: chromes() };
+      return { error, left: pgrep("-f", folder) };
     } finally {
-      for (const pid of chromes()) process.kill(pid, "SIGKILL");
+      spawnSync("pkill", ["-KILL", "-f", folder]);
       if (before === undefined) delete process.env.CHROME_PATH;
       else process.env.CHROME_PATH = before;
       rmSync(folder, { recursive: true, force: true });
     }
   }
 
-  test("because it takes the connection and says nothing ends the launch", async () => {
-    const { error, left } = await launchFake("silent", `#!/usr/bin/env node
+  const SILENT = `
       const profile = process.argv.find((a) => a.startsWith("--user-data-dir=")).split("=")[1];
       const server = require("node:net").createServer(() => {});
-      server.listen(0, "127.0.0.1", () => require("node:fs").writeFileSync(profile + "/DevToolsActivePort", server.address().port + "\\n"));`);
+      server.listen(0, "127.0.0.1", () => require("node:fs").writeFileSync(profile + "/DevToolsActivePort", server.address().port + "\\n"));`;
+
+  test("because it takes the connection and says nothing ends the launch", async () => {
+    const { error, left } = await launchFake("silent", `#!/usr/bin/env node${SILENT}`);
+
+    assert.match(error, /no answer.*first page/);
+    assert.deepEqual(left, []);
+  });
+
+  test("because it stuck while forking a helper leaves no copy of itself", async () => {
+    const { error, left } = await launchFake("forked", `#!/bin/sh
+      ( while :; do sleep 1; done ) &
+      exec node -e '${SILENT}' -- "$@"`);
 
     assert.match(error, /no answer.*first page/);
     assert.deepEqual(left, []);
