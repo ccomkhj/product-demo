@@ -1,6 +1,6 @@
 // A headless Chrome to look at pages with, so checks need neither the recording browser nor an npm install.
 // Talks the DevTools protocol over Node's built-in WebSocket (Node 22 or newer).
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,7 +22,7 @@ export const chromePath = CHROME_CANDIDATES.find((p) => existsSync(p));
 const START = process.platform === "darwin" ? ["-NSAppSleepDisabled", "<true/>"] : ["about:blank"];
 
 const SILENCE_MS = 30_000;
-const BEAT_MS = 1000;
+const PING_MS = 1000;
 
 class Cdp {
   constructor(silenceMs) {
@@ -31,8 +31,8 @@ class Cdp {
     this.pending = new Map(); // every wait on Chrome, oldest first
     this.listeners = [];
     this.unanswered = 0;
-    // Counted in beats, not read off a clock: after a computer's sleep Chrome gets the time to answer.
-    this.heart = setInterval(() => this.beat(), BEAT_MS);
+    // Counted in pings, not read off a clock: after a computer's sleep Chrome gets the time to answer.
+    this.pinging = setInterval(() => this.ping(), PING_MS);
   }
   connect(url) {
     return this.wait("the DevTools socket", ({ resolve }) => {
@@ -52,15 +52,15 @@ class Cdp {
     });
   }
   // The browser itself answers this, also while a page is busy, so a slow page is not taken for a stuck Chrome.
-  beat() {
+  ping() {
     if (!this.pending.size) this.unanswered = 0;
-    else if (this.unanswered++ * BEAT_MS >= this.silenceMs) this.end(`Chrome gave no answer for ${this.silenceMs / 1000} s`);
+    else if (this.unanswered++ * PING_MS >= this.silenceMs) this.end(`Chrome gave no answer for ${this.silenceMs / 1000} s`);
     else if (this.ws?.readyState === WebSocket.OPEN) this.ws.send('{"id":0,"method":"Browser.getVersion"}');
   }
   end(why) {
     if (this.ended) return;
     this.ended = why;
-    clearInterval(this.heart);
+    clearInterval(this.pinging);
     const [oldest] = this.pending.values();
     for (const { reject } of this.pending.values()) reject(this.lost(oldest.name));
   }
@@ -122,7 +122,11 @@ export async function launch({ width = 1280, height = 800, args = [], silenceMs 
   const cdp = new Cdp(silenceMs);
   proc.once("exit", (code, signal) => cdp.end(`Chrome exited (${signal ?? code})`));
   // A script that fails elsewhere ends without close(), and a stuck Chrome would stay for days.
-  const kill = () => proc.kill("SIGKILL");
+  // One that stuck while forking a helper leaves a copy, which only the profile in its command line tells from other Chromes.
+  const kill = () => {
+    proc.kill("SIGKILL");
+    spawnSync("pkill", ["-KILL", "-f", profile]);
+  };
   process.once("exit", kill);
 
   async function close() {
@@ -139,11 +143,14 @@ export async function launch({ width = 1280, height = 800, args = [], silenceMs 
   if (!existsSync(portFile)) cdp.end("Chrome opened no DevTools port");
   try {
     // A page of our own: the new tab is not blank, and its load event could pass for the first goto's.
-    const { webSocketDebuggerUrl } = await cdp.wait("the first page", ({ resolve, reject }) => {
+    const { id, webSocketDebuggerUrl } = await cdp.wait("the first page", ({ resolve, reject }) => {
       const port = readFileSync(portFile, "utf8").split("\n")[0];
       fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" }).then((r) => r.json()).then(resolve, reject);
     });
     await cdp.connect(webSocketDebuggerUrl);
+    // The start page would run on beside ours, and a new tab calls Google.
+    const { targetInfos } = await cdp.send("Target.getTargets");
+    for (const { type, targetId } of targetInfos) if (type === "page" && targetId !== id) await cdp.send("Target.closeTarget", { targetId });
     await cdp.send("Page.enable");
     await cdp.send("Runtime.enable");
     // Chrome takes "reduce motion" from the computer; a check would then miss what moves, and a film would stand still.
