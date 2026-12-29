@@ -264,3 +264,40 @@ def test_a_file_without_a_character_is_refused_and_nothing_is_saved(tmp_path, ca
     assert character.main(["pick", str(tmp_path / "chair.vrm")]) == 1
     assert "is not a VRM character" in capsys.readouterr().err
     assert own_voice.read_registry() == {}
+
+
+def test_a_character_that_would_call_a_server_from_a_shared_page_is_refused(tmp_path, capsys):
+    file, images = (
+        tmp_path / "caller.vrm",
+        [{"bufferView": 0}, {"uri": "https://spy.example/a.png"}],
+    )
+    file.write_bytes(glb(extensionsUsed=["VRM"], images=images))
+
+    assert character.main(["pick", str(file)]) == 1
+    assert "loads https://spy.example/a.png" in capsys.readouterr().err
+    assert own_voice.read_registry() == {}
+
+
+WHOLE = glb(extensionsUsed=["VRM"])
+TWICE = WHOLE[:8] + (2 * len(WHOLE) - 12).to_bytes(4, "little") + 2 * WHOLE[12:]
+
+
+@pytest.mark.parametrize("data", [WHOLE[:-4], WHOLE + b"more", TWICE, glb(extensionsUsed=None)])
+def test_a_file_the_page_would_read_differently_is_refused(tmp_path, capsys, data):
+    (tmp_path / "broken.vrm").write_bytes(data)
+
+    assert character.main(["pick", str(tmp_path / "broken.vrm")]) == 1
+    assert "is not a VRM character" in capsys.readouterr().err
+
+
+def test_a_pick_that_cannot_be_written_leaves_the_character_before_it(tmp_path, monkeypatch):
+    character.pick(str(ready_made_file(tmp_path)))
+    before, write = presenter(), Path.write_bytes
+
+    def full_disk(path, data):
+        write(path, data[:10])
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(Path, "write_bytes", full_disk)
+    assert character.main(["pick", str(tmp_path / "character.vrm")]) == 1
+    assert presenter() == before

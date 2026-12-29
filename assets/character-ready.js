@@ -2,13 +2,14 @@
  * A ready-made character as the presenter: one from a VRM file, the open format for them, instead of the body character.js
  * builds. It gives character.js the same joints, so whoever stands there talks, points and looks in the same way.
  *
- *   readyMade(file)    { person, torso, neck, head, face, right, left, top, wide, ready }, the pit of the neck at the origin.
+ *   readyMade(file)    { person, torso, neck, head, face, right, left, top, wide, tall, ready }, the pit of the neck at the origin.
  *                      All but the joints is known once `ready` is kept; before that there is nothing to see.
  *   .settle()          puts what character.js turned onto the file's bones; call it before drawing
  */
 function readyMade(file) {
   const { THREE: T, GLTFLoader, VRMLoaderPlugin, VRMUtils } = VRMKit;
   const SHOWN = 3.05; // how much of the canvas's 3.2 units the visible part of the body fills
+  const ROOM = 1.7; // how wide .demo-character is in the same units on a 16:9 page: subtitles and the scene keep clear of that
   const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
   const person = new T.Group(), torso = new T.Group();
   person.add(torso);
@@ -52,7 +53,7 @@ function readyMade(file) {
     return ys.reduce((a, b) => Math.max(a, b)) - ys.reduce((a, b) => Math.min(a, b));
   }
 
-  const made = { person, torso, neck, head, face: { pose }, right, left, top: 1.66, wide: 0.8, settle };
+  const made = { person, torso, neck, head, face: { pose }, right, left, top: 1.66, wide: 0.8, tall: 3.2, settle };
   made.ready = load();
   return made;
 
@@ -66,16 +67,15 @@ function readyMade(file) {
     root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
 
     const at = (b) => torso.worldToLocal(b.getWorldPosition(V())), box = new T.Box3().setFromObject(root, true);
-    const pit = at(bone("neck")), high = box.max.y - pit.y, all = box.max.y - box.min.y;
-    const scale = SHOWN / Math.min(all, Math.max(high * 3.1, all * 0.4)); // a grown-up down to the hips, a mascot whole
+    const pit = at(bone("neck") ?? bone("head")), high = box.max.y - pit.y, all = box.max.y - box.min.y;
+    const scale = SHOWN / Math.min(all, Math.max(high * 3.1, all * 0.4)); // a grown-up down to the hips, a small one whole
     root.scale.multiplyScalar(scale);
     root.position.sub(pit).multiplyScalar(scale);
     torso.updateMatrixWorld(true);
     const mouth = (name) => opening(found.expressionManager?.getExpression(name));
     ahOpens = mouth("aa") > mouth("oh") / 2;
-    made.top = high * scale + 0.12;
 
-    follow(neck, bone("neck"));
+    if (bone("neck")) follow(neck, bone("neck")); // the format does not ask for one
     follow(head, bone("head"));
     const lowered = [];
     for (const a of [right, left]) {
@@ -101,10 +101,24 @@ function readyMade(file) {
       }));
       lowered.push(() => turner(a.shoulder)(q.setFromAxisAngle(V(0, 0, 1), -a.s * 1.3)));
     }
-    for (const lower of lowered) lower(); // how much room it needs beside it, with its arms down
+    for (const lower of lowered) lower(); // how much room it needs with its arms down
     found.humanoid.update();
     torso.updateMatrixWorld(true);
-    made.wide = box.setFromObject(root, true).max.x + 0.18; // and for an elbow that bends outwards
+    box.setFromObject(root, true);
+    let hands = 0;
+    for (const a of [right, left]) a.wrist.traverse((o) => { hands = Math.min(hands, at(o).y); });
+    const beside = 0.18, over = 0.12, under = 0.1; // for an elbow that bends outwards, and above the head and below the fingertips
+    const fit = Math.min(1, (ROOM - beside) / (box.max.x - box.min.x), (3.2 - over - under) / (high * scale - hands));
+    root.scale.multiplyScalar(fit);
+    root.position.multiplyScalar(fit);
+    for (const a of [right, left]) {
+      a.from.multiplyScalar(fit);
+      a.bones = a.bones.map((length) => length * fit);
+      a.long *= fit;
+    }
+    made.top = Math.max(high * scale * fit + over, 3.2 + box.min.y * fit); // one that is shown whole stands on the edge of the page
+    made.wide = box.max.x * fit + beside;
+    made.tall = Math.min(3.2, (box.max.y - box.min.y) * fit + over); // of what a page shows of it
     vrm = found;
   }
 

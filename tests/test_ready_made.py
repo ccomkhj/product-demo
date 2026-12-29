@@ -1,6 +1,9 @@
 """The ready-made characters a user picks by number."""
 
 import hashlib
+import http.client
+import io
+import urllib.request
 
 import pytest
 
@@ -9,6 +12,7 @@ import ready_made
 from fake_vrm import glb
 
 FILE = glb(extensionsUsed=["VRM"])
+fetch = ready_made.fetch  # before a test replaces it
 
 
 @pytest.fixture(autouse=True)
@@ -56,3 +60,49 @@ def test_a_number_nobody_has_is_refused_before_any_download(wrong, capsys, offli
     assert character.main(["pick", "--", wrong]) == 1
     assert "pick a number from 1 to 30" in capsys.readouterr().err
     assert offline == []
+
+
+class Answer(io.BytesIO):
+    def __init__(self, data, status=200, missing=0):
+        super().__init__(data)
+        self.status, self.missing = status, missing
+
+    def read(self):
+        if self.missing:
+            raise http.client.IncompleteRead(super().read(), self.missing)
+        return super().read()
+
+
+def test_a_download_that_breaks_off_is_continued_from_the_mirror(monkeypatch):
+    answers = [Answer(b"abc", missing=5), Answer(b"de", 206, missing=3), Answer(b"fgh", 206)]
+    asked = []
+    monkeypatch.setattr(
+        urllib.request, "urlopen", lambda request, timeout: asked.append(request) or answers.pop(0)
+    )
+
+    assert fetch("https://arweave.net/bee") == b"abcdefgh"
+    assert asked[0] == "https://arweave.net/bee"
+    assert [(r.full_url, r.get_header("Range")) for r in asked[1:]] == [
+        ("https://ar-io.dev/bee", "bytes=3-"),
+        ("https://ar-io.dev/bee", "bytes=5-"),
+    ]
+
+
+def test_a_server_that_starts_again_does_not_spoil_the_file(monkeypatch):
+    answers = [Answer(b"abc", missing=5), Answer(b"abcdefgh")]
+    monkeypatch.setattr(urllib.request, "urlopen", lambda request, timeout: answers.pop(0))
+
+    assert fetch("https://arweave.net/bee") == b"abcdefgh"
+
+
+@pytest.mark.parametrize("answer", [lambda: Answer(b"abc", 206, 5), lambda: 1 / 0])
+def test_a_download_that_never_ends_well_says_so(monkeypatch, answer):
+    def urlopen(request, timeout):
+        try:
+            return answer()
+        except ZeroDivisionError:
+            raise http.client.RemoteDisconnected("gone") from None
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    with pytest.raises(ready_made.ReadyMadeError, match="could not download"):
+        fetch("https://arweave.net/bee")

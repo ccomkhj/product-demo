@@ -35,9 +35,6 @@ scripts/ready_made.py downloads a character's file when a user picks it.
 
 assets/vrm.min.js is a bundle of three.js (as above) and three-vrm (https://github.com/pixiv/three-vrm), used under the MIT License:
 
-MIT License. They are not part of this
-repository, but a page that shows one contains it:
-
 MIT License
 
 Copyright (c) 2019-2026 pixiv Inc.

@@ -33,8 +33,8 @@ const readyMade = (file) => `<script type="application/json" id="character">${JS
   + "<script>{ const make = readyMade; readyMade = (file) => (window.presenting = make(file)); }</script>" // so a test can look at its joints
   + `<script>${asset("character.js")}</script>`;
 
-/** A ready-made character made of boxes with its arms spread, as base64. */
-export function boxCharacter({ ahOpens = true } = {}) {
+/** A ready-made character made of boxes with its arms spread, as base64. Its girth and the length of its arms are 1 for a usual one. */
+export function boxCharacter({ ahOpens = true, neck = true, girth = 1, reach = 1 } = {}) {
   const box = [];
   for (const [a, b, c] of [[0, 1, 2], [1, 2, 0], [2, 0, 1]]) for (const s of [-1, 1]) for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
     const p = [0, 0, 0];
@@ -50,18 +50,19 @@ export function boxCharacter({ ahOpens = true } = {}) {
   };
   const bones = {}, bone = (name, parent, translation, scale) => (bones[name] = add(name, bones[parent] ?? null, translation, scale));
   bone("hips", null, [0, 1, 0], [3, 2, 2]);
-  bone("spine", "hips", [0, 0.2, 0], [3, 4, 2]);
+  bone("spine", "hips", [0, 0.2, 0], [3 * girth, 4, 2]);
   bone("neck", "spine", [0, 0.3, 0]);
   bone("head", "neck", [0, 0.1, 0], [2, 2.4, 2]);
   for (const [side, s] of [["left", 1], ["right", -1]]) {
     bone(`${side}Eye`, "head", [s * 0.04, 0.03, 0.1], [0.3, 0.3, 0.3]);
     bone(`${side}UpperArm`, "spine", [s * 0.2, 0.25, 0], [1, 0.8, 0.8]);
-    bone(`${side}LowerArm`, `${side}UpperArm`, [s * 0.28, 0, 0], [1, 0.7, 0.7]);
-    bone(`${side}Hand`, `${side}LowerArm`, [s * 0.26, 0, 0], [1, 0.4, 0.8]);
+    bone(`${side}LowerArm`, `${side}UpperArm`, [s * 0.28 * reach, 0, 0], [1, 0.7, 0.7]);
+    bone(`${side}Hand`, `${side}LowerArm`, [s * 0.26 * reach, 0, 0], [1, 0.4, 0.8]);
     bone(`${side}UpperLeg`, "hips", [s * 0.1, -0.1, 0], [1, 4, 1]);
     bone(`${side}LowerLeg`, `${side}UpperLeg`, [0, -0.45, 0], [1, 4, 1]);
     bone(`${side}Foot`, `${side}LowerLeg`, [0, -0.42, 0], [1, 0.5, 2]);
   }
+  if (!neck) delete bones.neck;
   const shut = open.map((v) => v.map((n) => n / 10));
   const bytes = Buffer.from(new Float32Array([...box, ...open, ...shut].flat()).buffer), size = bytes.length / 3;
   const part = { attributes: { POSITION: 0 } };

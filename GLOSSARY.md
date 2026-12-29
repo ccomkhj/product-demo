@@ -77,7 +77,7 @@ The button on a part of a 3D figure: what a click hits and a snapshot names.
 _Avoid_: marker, hotspot
 
 **Character**:
-The 3D figure who presents a 3D stage page: talks, looks at the viewer and points at the pin the voice names.
+The 3D presenter of a 3D stage page, a person or not: talks, looks at the viewer and points at the pin the voice names.
 Drawn by `assets/character.js`, on or off in the defaults.
 _Avoid_: avatar, 3D avatar, mascot
 

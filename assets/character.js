@@ -710,7 +710,8 @@
     portrait(turn, whole = false) {
       Object.assign(now, { turn: (turn * Math.PI) / 180, teeth: 1 });
       const look = V(0, whole ? (anime ? -0.05 : -0.25) : real ? 0.66 : anime ? 0.84 : 0.62, 0);
-      camera.position.set(0, look.y, whole ? (anime ? 10.2 : 9.6) : anime ? 5.6 : 4.7);
+      if (made) look.y = made.top - 3.2 + made.tall / 2; // its head can be of any size, so all that a page shows of it
+      camera.position.set(0, look.y, made ? 3.1 * Math.max(made.tall, 2) : whole ? (anime ? 10.2 : 9.6) : anime ? 5.6 : 4.7);
       camera.lookAt(look);
       draw({ stiff: true });
       return canvas.toDataURL();

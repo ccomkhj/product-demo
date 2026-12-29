@@ -5,6 +5,7 @@ stay where they are until somebody picks one, so the plugin stays small. Used th
 """
 
 import hashlib
+import http.client
 import json
 import urllib.request
 from pathlib import Path
@@ -14,6 +15,8 @@ PICTURE = (
     FOLDER / "choices.jpg"
 )  # both are filmed by tools/film-choices.py, with the numbers on them
 FILM = FOLDER / "choices.mp4"
+TRIES = 8
+MIRROR = ("//arweave.net/", "//ar-io.dev/")  # the same archive
 
 
 class ReadyMadeError(ValueError):
@@ -31,11 +34,21 @@ def choice_lines():
 
 
 def fetch(url):
-    try:
-        with urllib.request.urlopen(url, timeout=120) as response:
-            return response.read()
-    except OSError as exc:
-        raise ReadyMadeError(f"could not download {url}: {exc}") from exc
+    """On a slow line arweave.net hangs up on a large file and can't continue it; its mirror can."""
+    data, request = b"", url
+    for _ in range(TRIES):
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                if response.status != http.client.PARTIAL_CONTENT:
+                    data = b""
+                return data + response.read()
+        except http.client.IncompleteRead as exc:
+            data += exc.partial
+            rest = {"Range": f"bytes={len(data)}-"}
+            request = urllib.request.Request(url.replace(*MIRROR), headers=rest)
+        except (OSError, http.client.HTTPException) as exc:
+            raise ReadyMadeError(f"could not download {url}: {exc}") from exc
+    raise ReadyMadeError(f"could not download {url}: it broke off {TRIES} times; try again")
 
 
 def download(number):

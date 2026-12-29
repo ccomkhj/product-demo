@@ -116,7 +116,7 @@ pointing: `choices.mp4`, and `choices.jpg` for a closer look.
 
 1. Open both files for the user (`open` on macOS, `xdg-open` on Linux).
 2. Suggest three that suit what they present and for whom, each with a reason in a few words. A robot suits a technical topic, a friendly
-   face nearly everything. The mouths of 12, 24, 28 and 29 are small, so talking hardly shows. 30 has small print and a QR code on it.
+   face nearly everything. The mouths of 4, 9, 12, 24, 28 and 29 hardly open or are small, so talking hardly shows. 30 has small print and a QR code on it.
 3. Ask one AskUserQuestion, "Which character should present?", with your three as options and the best first. Any other number comes via Other.
 4. `character.py pick 28` downloads that one and saves it. Then picture it with `character.py preview <the file it printed> --out character.png`
    and show that.

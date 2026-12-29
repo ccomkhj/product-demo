@@ -39,5 +39,7 @@ An older version of the plugin ignores the entry and shows the look.
 - `assets/vrm.min.js` brings a second three.js of 1 MB, only into pages with such a character: the loaders need parts that the
   subset in `three.min.js` leaves out.
 - Some of their arms are longer than the built ones, so the canvas is half as large again (`REACH`). A pointing arm can pass in front of the figure for a moment.
+- A wide one is made smaller until it fits the place kept clear for the character, so subtitles never run over it. The widest end up at
+  about half the height of the others. Giving them more room instead would have made the scene smaller and moved it once the file has loaded.
 - The file loads after the page opens. Filming waits for `__character.ready`; in a tour the character appears a moment later.
 - The numbers are what users say, so a new character goes at the end, and `tools/film-choices.py` films the picture and film again.

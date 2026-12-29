@@ -212,14 +212,34 @@ def _model(value):
 
 
 def _check_vrm(data, name):
-    """So a file with a chair in it fails here and not as an empty place on the page."""
+    """So a file with a chair in it fails here and not as an empty place on the page, and a shared page calls nobody."""
     try:
-        magic, _, _, length, _ = struct.unpack_from("<4s4I", data)
-        used = json.loads(data[20 : 20 + length])["extensionsUsed"] if magic == b"glTF" else []
-    except (struct.error, ValueError, KeyError, TypeError):
-        used = []
-    if not {"VRM", "VRMC_vrm"} & set(used):
+        model = _gltf(data)
+        character = {"VRM", "VRMC_vrm"} & set(model["extensionsUsed"])
+        parts = [part for kind in ("buffers", "images") for part in model.get(kind, [])]
+        outside = [
+            part["uri"] for part in parts if not part.get("uri", "data:").startswith("data:")
+        ]
+    except (struct.error, ValueError, KeyError, TypeError, AttributeError):
+        character = None
+    if not character:
         raise LookError(f"model {name} is not a VRM character")
+    if outside:
+        raise LookError(f"model {name} loads {outside[0]}; everything must be inside the file")
+
+
+def _gltf(data):
+    """Strict about the pieces: the page's loader reads a cut-off file, or a second description, differently."""
+    magic, _, size = struct.unpack_from("<4s2I", data)
+    kinds, texts, at = [], [], 12
+    while at < size:
+        length, kind = struct.unpack_from("<I4s", data, at)
+        kinds.append(kind)
+        texts.append(data[at + 8 : at + 8 + length])
+        at += 8 + length
+    if magic != b"glTF" or not at == size == len(data) or kinds.count(b"JSON") != 1:
+        raise ValueError("not one whole binary glTF")
+    return json.loads(texts[kinds.index(b"JSON")])
 
 
 def merged(before, look):
@@ -305,9 +325,11 @@ def _keep(file, content, entry):
     directory.mkdir(parents=True, exist_ok=True)
     data = {name: value for name, value in read_registry().items() if name != "ready_made"}
     data |= {**entry, "defaults": {**data.get("defaults", {}), "character": True}}
-    if file:
-        (directory / file).write_bytes(content)
     with tempfile.TemporaryDirectory(dir=directory) as temporary:
+        if file:  # whole or not at all: a full disk must not cost the user the one they have
+            pending = Path(temporary) / file
+            pending.write_bytes(content)
+            pending.replace(directory / file)
         write_registry(data, temporary)
 
 
