@@ -69,10 +69,10 @@ class Version(NamedTuple):
 
 
 VERSIONS = (
-    Version("How it works today", "saved"),
-    Version("Lower penalty", "saved", penalty=PENALTY),
-    Version("Lower penalty, talking-tone recording", "talk", penalty=PENALTY),
-    Version("No transcript", "saved", transcript=False),
+    Version("With the transcript", "saved"),
+    Version("With the transcript, lower penalty", "saved", penalty=PENALTY),
+    Version("With the transcript, lower penalty, talking-tone recording", "talk", penalty=PENALTY),
+    Version("How it works today: no transcript", "saved", transcript=False),
 )
 
 

@@ -34,13 +34,13 @@ def test_versions_differ_only_in_what_they_test():
     for version in VERSIONS:
         reference = REFERENCES[version.recording]
         speak(model, version, "Hello.", reference, "english", lambda path, sample_rate: path)
-    today, lower, talk, bare = model.calls
-    assert today[0] == "generate" and today[1]["ref_text"] == "saved words"
-    assert "repetition_penalty" not in today[1]
+    full, lower, talk, today = model.calls
+    assert full[0] == "generate" and full[1]["ref_text"] == "saved words"
+    assert "repetition_penalty" not in full[1]
     assert lower[0] == "icl" and lower[1]["repetition_penalty"] == 1.05
     assert lower[1]["ref_audio"] == "saved.wav"
     assert talk[1] == {**lower[1], "ref_audio": "talk.wav", "ref_text": "talk words"}
-    assert bare[0] == "generate" and "ref_text" not in bare[1]
+    assert today[0] == "generate" and "ref_text" not in today[1]
 
 
 def test_a_take_that_never_stops_is_redone_with_another_seed(tmp_path, monkeypatch):
