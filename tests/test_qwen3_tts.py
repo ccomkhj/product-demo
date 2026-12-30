@@ -88,7 +88,7 @@ def test_worker_loads_once_and_forwards_every_scene(tmp_path):
         assert list(results) == ["chunk1", "chunk2"]
         path.write_bytes(b"raw")
 
-    scenes = [{"id": name, "narration": f" {name} "} for name in ("one", "two")]
+    scenes = [{"id": "one", "narration": " one\nline "}, {"id": "two", "narration": "two"}]
     request = {
         "voice": {
             "model": QWEN_MODEL,
@@ -100,10 +100,10 @@ def test_worker_loads_once_and_forwards_every_scene(tmp_path):
     }
     qwen3_tts.synthesize(request, tmp_path, loader, writer)
     assert loads == [QWEN_MODEL]
-    assert [call["text"] for call in calls] == ["one", "two"]
-    assert all(
-        call["lang_code"] == "english" and call["ref_text"] == "Reference." for call in calls
-    )
+    assert [call["text"] for call in calls] == ["one line", "two"]
+    assert all(call["lang_code"] == "english" for call in calls)
+    assert all(call["ref_audio"] == "/reference.wav" for call in calls)
+    assert not any("ref_text" in call for call in calls), "the transcript makes it sound generated"
     assert json.loads((tmp_path / "manifest.json").read_text()) == {"one": "0.wav", "two": "1.wav"}
 
 

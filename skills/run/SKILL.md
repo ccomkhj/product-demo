@@ -161,7 +161,7 @@ It transcribes each scene locally with whisper, compares it with the narration a
 should say it (after `voice.pronounce`), and prints `ok` or `check`, the match ratio and the
 differences per scene; it exits 1 on any `check`. On `check`:
 
-- An extra word anywhere in a scene (leaked reference text at its edges, a stray word inside):
+- An extra word anywhere in a scene (at its edges or inside):
   rerun `tts.py --scenes <ids>`, then the pace and audio checks, at most twice.
 - The same word wrong on every run (a mispronunciation): propose a `voice.pronounce` entry.
 - A proper noun (product, place or person name), acronym or number: likely whisper's error,
