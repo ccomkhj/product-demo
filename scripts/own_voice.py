@@ -131,7 +131,7 @@ def status(language=None):
         "voices": voices,
         "can_clone": can_clone(),
         "photo": photo,
-        "look": bool(registry.get("character")),
+        "look": bool(registry.get("character") or registry.get("ready_made")),
         "doodle": bool(registry.get("doodle")),
         "defaults": defaults,
         **problem,

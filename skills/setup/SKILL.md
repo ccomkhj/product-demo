@@ -49,7 +49,7 @@ installs the rest themselves, go on without them, except for `uv`: stop until it
 ## 2. Show the status
 
 Command output is folded away in the terminal, so paste the status table into your reply.
-When the 3D character is `a cartoon`, add that it can now be an anime portrait drawn from their photo: a cartoon may
+When the 3D character is `a cartoon`, add that it can now be one of 30 ready-made characters or an anime portrait drawn from their photo: a cartoon may
 be older than that choice. When the 2D doodle is `none yet`, add that 2D reports can be presented by a drawing of them, made from one photo.
 When the user only asked to see the settings, stop here.
 
@@ -81,7 +81,7 @@ Then ask the follow-ups that apply, again in one call:
 | Languages to record (multiSelect) | own voice | English · German · Keep what I have (only with `ready: true`); any other via Other |
 | Which free voice | free voice | Warm woman, American (`af_heart`) · Man, American (`am_michael`) · Woman, British (`bf_emma`) · Man, British (`bm_george`) |
 | Which paid voice | OpenAI or ElevenLabs | OpenAI `alloy` · OpenAI `nova` · ElevenLabs (voice ID via Other) |
-| 3D character, who presents 3D reports in place of the photo | Presenter | Looks like me, made from a photo from the front (path via Other) · A neutral person · Nobody |
+| 3D character, who presents 3D reports in place of the photo | Presenter | One of 30 animated characters (I show them, you pick) · A drawing of me, made from a photo from the front (path via Other) · A neutral person · Nobody |
 | 2D doodle, a drawing of you who presents 2D reports in place of the photo | Presenter | Draw me from my saved photo (only with `photo: true`) · Draw me from another photo, from the front (path via Other) · Keep my doodle, change its glasses, beard or clothes (only with `doodle: true`) · No doodle |
 | Photo corner | a photo | Wherever it covers the least · Bottom left · Bottom right · Top right |
 
@@ -112,12 +112,15 @@ Save a new photo with `own_voice.py --photo <path>`.
 
 ## 5. Make the 3D character
 
-For "Looks like me", follow `${CLAUDE_PLUGIN_ROOT}/references/character.md`. The saved presenter photo counts as a front
+For "One of 30 animated characters", follow "A ready-made character" in `${CLAUDE_PLUGIN_ROOT}/references/character.md`: show all 30,
+suggest three, let the user pick by number.
+
+For "A drawing of me", follow the same file from its step 1. The saved presenter photo counts as a front
 photo; use it unless the user names a better one. An image model on this computer draws them as an anime character and the user picks
 one of four; tell them about the 5 GB download first. Offer the realistic head when they prefer it or have less than 16 GB of memory, and
 the cartoon only when both fail or they ask for it. It saves the look itself.
 
-For "A neutral person" when the status table says `on, your own look`: tell the user this replaces that look, then save
+For "A neutral person" when the status table says `on, your own look` or `on, a ready-made one`: tell the user this replaces that look, then save
 an empty one, `{}` in a temporary `look.json`, with `character.py save look.json` (short for the same command as in `character.md`).
 
 ## 6. Make the 2D doodle
@@ -148,7 +151,7 @@ whole, so repeat the parts of it that stay the same:
 ```
 
 A free voice is `{"backend": "kokoro", "voice": "am_michael"}`. No photo is `"avatar": false`.
-"Nobody" is `"character": false`, which keeps a saved look for later; a neutral person is `true` without a saved look (step 5).
+"Nobody" is `"character": false`, which keeps a saved look for later; a neutral person is `true` without a saved look or ready-made character (step 5).
 "No doodle" is `"doodle": false`, which keeps a saved one for later.
 Add `size` (0.05 to 0.5, normally 0.2) to `avatar` only when the user wants a smaller or larger photo.
 Leave out `corner` for "Wherever it covers the least". "Show my app on a phone" is

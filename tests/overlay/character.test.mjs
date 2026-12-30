@@ -2,7 +2,7 @@
 // The 3D character on the shipped 3D skeleton: it never spoils a page, and it shows what the voice names.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { asset, chromePath, DRAWN_LOOK, FITTED_LOOK, foldedSkeleton, NEUTRAL_LOOK, startBrowser } from "./harness.mjs";
+import { asset, boxCharacter, chromePath, DRAWN_LOOK, FITTED_LOOK, foldedSkeleton, NEUTRAL_LOOK, startBrowser } from "./harness.mjs";
 
 const PAGE = foldedSkeleton("stage-3d.html", NEUTRAL_LOOK);
 const fitted = (change = {}) => foldedSkeleton("stage-3d.html", { ...FITTED_LOOK, ...change });
@@ -20,7 +20,7 @@ describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
   let tab;
 
   before(async () => {
-    browser = await startBrowser({ pages: { "/3d": PAGE, "/anime": foldedSkeleton("stage-3d.html", DRAWN_LOOK), "/real": fitted(), ...VARIANTS, "/alone": foldedSkeleton("stage-3d.html"), "/flat": NO_WEBGL } });
+    browser = await startBrowser({ pages: { "/3d": PAGE, "/anime": foldedSkeleton("stage-3d.html", DRAWN_LOOK), "/real": fitted(), "/ready-made": foldedSkeleton("stage-3d.html", boxCharacter()), "/shut-ah": foldedSkeleton("stage-3d.html", boxCharacter({ ahOpens: false })), "/wide": foldedSkeleton("stage-3d.html", boxCharacter({ girth: 6, neck: false })), "/long-arms": foldedSkeleton("stage-3d.html", boxCharacter({ reach: 3 })), ...VARIANTS, "/alone": foldedSkeleton("stage-3d.html"), "/flat": NO_WEBGL } });
     tab = browser.page;
   });
   after(() => browser?.close());
@@ -146,16 +146,16 @@ describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
     }
   });
 
-  for (const [who, path] of [["it", "/3d"], ["one with a drawn head", "/anime"], ["one with a realistic head", "/real"]]) test(`${who} moves while the voice speaks and is still when it stops`, async () => {
+  for (const [who, path, share = 0.02] of [["it", "/3d"], ["one with a drawn head", "/anime"], ["one with a realistic head", "/real"], ["a ready-made one", "/ready-made", 0.008]]) test(`${who} moves while the voice speaks and is still when it stops`, async () => {
     await open(`${path}#step=0`);
     const before = await tab.picture();
     await say("speaking", true);
     let moved = 0;
-    for (let i = 0; i < 40 && moved < 0.02; i++) {
+    for (let i = 0; i < 40 && moved < share; i++) {
       await framesAsked();
       moved = await apart(before, await tab.picture());
     }
-    assert.ok(moved >= 0.02, `${moved} of it moved`);
+    assert.ok(moved >= share, `${moved} of it moved`);
 
     await say("speaking", false);
     assert.ok(await atRest());
@@ -206,6 +206,68 @@ describe("3D character", { skip: !chromePath && "Chrome not found" }, () => {
     for (const [count, top, bottom] of [blink, gaze]) assert.ok(count > 15 && top > row(eyes[0][1]) - 45 && bottom < row(mouth[1]), JSON.stringify(moved));
     for (const [count, top, bottom] of mouths) assert.ok(count > 30 && top > row(mouth[1]) - 8 && bottom < row(mouth[1] + mouth[3]) + 8, JSON.stringify(moved));
   });
+
+  test("a ready-made one whose file has an \"ah\" that is as good as shut still opens its mouth", async () => {
+    await open("/shut-ah#step=0");
+    await tab.eval('presenting.face.pose({ open: 1, round: 0, smile: 0, teeth: 0, blink: 0, lift: 0, gaze: [0, 0] })');
+    const wide = await tab.eval("(() => { let most = 0; presenting.settle(); presenting.torso.traverse((o) => { most = Math.max(most, o.morphTargetInfluences?.[0] ?? 0); }); return most; })()");
+    assert.ok(wide > 0.5, `the mouth is open by ${wide}`);
+  });
+
+  test("a ready-made one stands on the page with its arms down, opens the mouth and points", async () => {
+    await open("/ready-made#step=0");
+    const wrist = () => tab.eval(`(() => {
+      const made = window.presenting, at = (o) => made.torso.worldToLocal(o.getWorldPosition(new VRMKit.THREE.Vector3()));
+      const { x, y } = at(made.right.wrist), from = at(made.right.shoulder);
+      return [x - from.x, y - from.y].map((v) => v / made.right.long);
+    })()`);
+    const [across, down] = await wrist();
+    assert.ok(Math.abs(across) < 0.4 && down < -0.8, `the wrist hangs at ${across}, ${down}`);
+
+    await tab.eval('presenting.face.pose({ open: 1, round: 0, smile: 0, teeth: 0, blink: 0, lift: 0, gaze: [0, 0] })');
+    const mouth = await tab.eval("(() => { let most = 0; presenting.settle(); presenting.torso.traverse((o) => { most = Math.max(most, ...(o.morphTargetInfluences ?? [])); }); return most; })()");
+    assert.ok(mouth > 0.5, `the mouth is open by ${mouth}`);
+
+    await open("/ready-made#step=0");
+    await say("speaking", true);
+    await say("aim", { part: "store" });
+    let [left, up] = [0, 0];
+    for (let i = 0; i < 20 && up < 0.6; i++) {
+      await framesAsked();
+      [left, up] = await wrist();
+    }
+    assert.ok(left < 0 && up >= 0.6, `the wrist is at ${left}, ${up}, and the Store is above and to the left`);
+    const [seen, cut] = await tab.eval(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const c = document.querySelector(".demo-character canvas"), pen = document.createElement("canvas").getContext("2d");
+      const { width: w, height: h } = Object.assign(pen.canvas, { width: c.width, height: c.height });
+      pen.drawImage(c, 0, 0);
+      const any = (...area) => pen.getImageData(...area).data.some((v) => v);
+      done([any(0, 0, w, h), any(0, 0, w, 1) || any(0, 0, 1, h)]);
+    })))`);
+    assert.deepEqual({ seen, cut }, { seen: true, cut: false }, "the hand is cut off at the canvas's edge");
+    await say("speaking", false);
+  });
+
+  for (const [path, what] of [["/wide", "a wide ready-made one without a neck"], ["/long-arms", "a ready-made one with arms longer than its body"]])
+    test(`${what} stays in the place kept clear for it, hands and all`, async () => {
+      const { width, height } = await tab.eval("({ width: innerWidth, height: innerHeight })");
+      try {
+        await tab.resize(1280, 720);
+        await open(path + "#step=0");
+        const [past, below] = await tab.eval(`(() => {
+          __character.portrait(0); // the body is measured where its joints are, not by its pixels
+          const { torso, right, left, wide, top } = presenting, T = VRMKit.THREE, box = new T.Box3().setFromObject(torso, true);
+          const canvas = document.querySelector(".demo-character canvas").getBoundingClientRect(), unit = canvas.height / 4.8;
+          const room = document.querySelector(".demo-character").getBoundingClientRect().width / unit;
+          const hand = Math.min(...[right, left].map((a) => a.wrist.getWorldPosition(new T.Vector3()).y));
+          return [wide - box.min.x - room, top - 3.2 - hand];
+        })()`);
+        assert.ok(past < 0.05, `it stands ${past} past its place`);
+        assert.ok(below < 0, `a hand is ${below} below the page`);
+      } finally {
+        await tab.resize(width, height);
+      }
+    });
 
   test("without WebGL it leaves, and the page still tells its story", async () => {
     await open("/flat#step=1");

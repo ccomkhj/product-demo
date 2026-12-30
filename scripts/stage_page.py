@@ -46,13 +46,15 @@ class PageError(RuntimeError):
     """Raised when a page can't be made self-contained."""
 
 
-def inline(html, folder, presented=False):
+def inline(html, folder, presented=False, look=None):
     """A page opened from disk may not read its neighbours, so it has to carry them.
 
-    With ``presented`` a figure also brings its presenter, so no page can forget it."""
+    With ``presented`` a figure also brings its presenter, so no page can forget it; a ``look`` is shown
+    in place of the saved one."""
     figure = FIGURE_3D if FIGURE_3D in _SCRIPT.findall(html) else "stage.js"
     maker, drawing = PRESENTERS[figure]
-    look = maker.presenter() if presented else None
+    if presented and look is None:
+        look = maker.presenter()
 
     def script(match):
         tag = f"<script>\n{script_text(_read(match[1], folder))}\n</script>"

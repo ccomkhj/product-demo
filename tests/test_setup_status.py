@@ -5,10 +5,12 @@ from pathlib import Path
 
 import pytest
 
+import character
 import doodle
 import own_voice
 import setup_status
 from character import HEAD_FILE, HEAD_VERSION
+from fake_vrm import ready_made_file
 
 
 @pytest.fixture
@@ -144,3 +146,11 @@ def test_the_table_says_who_presents_a_flat_page(tmp_path, monkeypatch, saved, c
 
     mark, now = row
     assert (mark, "2D doodle", now) in setup_status.settings_rows(own_voice.status())
+
+
+def test_the_table_tells_a_ready_made_character_from_a_look(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    character.pick(str(ready_made_file(tmp_path)))
+
+    row = ("✓", "3D character", "on, a ready-made one")
+    assert row in setup_status.settings_rows(own_voice.status())

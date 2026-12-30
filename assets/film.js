@@ -70,6 +70,7 @@
     async open(frame) {
       film = JSON.parse(document.getElementById("film-data").textContent);
       await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
+      await window.__character?.ready;
       await sleep(50); // whoever waited for a picture has it now
       const from = Math.max(0, Math.round(frame - RUN_UP_S * film.fps));
       await moveTo(0, () => { view = film.scenes[0].state; history.replaceState(null, "", `#${view}`); dispatchEvent(new HashChangeEvent("hashchange")); });

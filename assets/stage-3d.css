@@ -28,6 +28,12 @@
 .pin.spoken span, .pin.aimed span { background: var(--hue, var(--accent)); color: #fff; }
 .pin.aimed { opacity: 1; animation: pin-in .3s .65s backwards, aimed 1.1s ease-out; } /* without its first animation the pin would come in again afterwards */
 @keyframes aimed { from { box-shadow: 0 0 0 0 var(--hue, var(--accent)); } to { box-shadow: 0 0 0 1.6rem transparent; } }
+/* The 3D character is smaller than the doodle, whose box stage.css sets; an upright page keeps that one's size. */
+@media (min-aspect-ratio: 1/1) {
+  body:has(.demo-character) { --person: 12vw; }
+  .demo-character { height: 40vh; }
+}
+.demo-character.reaching canvas { width: 300%; height: 150%; } /* REACH in character.js: the arms of a ready-made one are longer */
 .pin:focus-visible, .reset-view:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .reset-view {
   position: absolute; z-index: 9999; right: calc(var(--person, 0px) + 1.2rem); bottom: 1.2rem; font: inherit; font-weight: 600; cursor: pointer; color: var(--text);

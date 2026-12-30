@@ -192,7 +192,9 @@ See [`references/demo-spec.md`](../references/demo-spec.md).
 A 3D report is presented by a 3D person instead of the bubble. They talk with the voice, look at the viewer and
 point at each part as it is named, in the video and in the tour. App demos keep the bubble.
 
-- **Make them look like you.** `/product-demo:setup turn my photo into a 3D character`. Give one or two photos from the front. An
+- **Pick one of 30.** `/product-demo:setup pick a 3D character`. Animals, robots, creatures and things, shown in
+  [one picture](../assets/ready-made/choices.jpg) and a short film; Claude suggests three, you say the number. Your own `.vrm` character works too.
+- **Or have yourself drawn.** `/product-demo:setup turn my photo into a 3D character`. Give one or two photos from the front. An
   image model on your computer draws you as a friendly anime character that makes a little more of what is typical of your face, four times; you pick the one that is you, and it learns to
   talk, blink and turn. The photo never leaves your computer and is never put into a page. The model is a 5 GB download and wants
   a computer with 16 GB of memory. What makes a good photo, and what to do when none looks like you:
@@ -258,6 +260,8 @@ are burned in with `rsvg-convert` (`brew install librsvg`).
 | `scripts/likeness.py` | Finds what is unusual about a face, exaggerates it in the photo and corrects the drawing |
 | `assets/head.js`, `head-mesh.json` | The same head drawn realistically, for a look with `"style": "real"` |
 | `scripts/face_fit.py`, `assets/face-model.npz` | Measures a face in a photo and fits the head to it |
+| `scripts/ready_made.py`, `assets/ready-made/` | The 30 ready-made characters: the list, and the picture and film that show them (`tools/film-choices.py`) |
+| `assets/character-ready.js`, `vrm.min.js` | What makes a ready-made character talk and point |
 | `scripts/character.py` | The character's look: its fields, making one from a photo, a preview beside photos, saving it |
 | `scripts/doodle.py`, `doodle_fit.py` | The doodle's look: measuring a photo, the choices, a preview, saving it |
 | `references/doodle.md` | How to make and dress the doodle, step by step |

@@ -64,7 +64,8 @@ claims, and asks you when both would work. Or decide yourself:
 | **You type** | `/product-demo:report-2d benchmark.md` | `/product-demo:report-3d how our camera module is built` |
 
 A 3D report is presented by a **3D character** who talks and points at each part, and a 2D report by a **doodle**, a pen drawing of
-you that does the same. `/product-demo:setup` makes both from one photo, on your own computer, or switches them off.
+you that does the same. `/product-demo:setup` lets you pick the character from [one of 30](assets/ready-made/choices.jpg), makes
+either from one photo on your own computer, or switches them off.
 
 With the video comes a **tour**: the same page as one HTML file that talks. Your viewer can stop it, click a
 part to hear about it, and answer a question before the voice does.
