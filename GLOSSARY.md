@@ -84,23 +84,13 @@ _Avoid_: avatar, 3D avatar, mascot
 **Doodle**:
 The pen drawing of the user who presents a 2D stage page and does there what the character does on a 3D one. Measured from a
 photo (`scripts/doodle_fit.py`), drawn by `assets/doodle.js`, on or off in the defaults.
-_Avoid_: avatar, 2D character, cartoon (that is the character without a head)
+_Avoid_: avatar, 2D character, cartoon (that is the character built from a look)
 
 **Look**:
-The JSON the character or the doodle is built from. The character's has colours, shapes, hairstyle, and a head if one was made; the
-doodle's has colours, beard, glasses, clothes and the measured face. Made from a photo of the user and kept in the registry; the
+The JSON the character or the doodle is built from. The character's has colours, shapes and a hairstyle,
+and makes a **cartoon**; the doodle's has colours, beard, glasses, clothes and the measured face. Made from a photo of the user and kept in the registry; the
 fields are in `scripts/character.py` and `scripts/doodle.py`.
 _Avoid_: model, 3D scan, profile
-
-**Portrait**:
-The character's head as an anime drawing that an image model made of the user's photo (`scripts/portrait.py`), with patches for
-shut eyes and a talking mouth (`assets/head-anime.js`).
-_Avoid_: avatar, sprite, filter
-
-**Fitted head**:
-The character's head with the user's proportions, realistic: a face model bent until it matches a photo (`scripts/face_fit.py`,
-`assets/head.js`). With neither this nor a portrait the character is a **cartoon**.
-_Avoid_: scan, photo texture, face swap
 
 **Ready-made character**:
 A character that comes as a 3D file, one of the 30 in `assets/ready-made/` or the user's own, instead of being built from a

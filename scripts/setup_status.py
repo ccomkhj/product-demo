@@ -117,9 +117,7 @@ def character_row(state):
         return Row(MISSING, "3D character", "the saved look can't be used")
     if "model" in look:
         return Row(READY, "3D character", "on, a ready-made one")
-    head = look.get("head")
-    style = "a cartoon" if not head else "an anime portrait" if "drawn" in head else "realistic"
-    return Row(READY, "3D character", f"on, your own look: {style}")
+    return Row(READY, "3D character", "on, your own look: a cartoon")
 
 
 def doodle_row(state):

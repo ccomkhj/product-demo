@@ -1,6 +1,6 @@
 # 0022: The character's head is fitted to a photo
 
-Status: accepted (2026-12-25). Extends ADR-0021, whose sculpted head stays for looks without a photo.
+Status: superseded by ADR-0028 (2026-12-30), accepted 2026-12-25. Extends ADR-0021, whose sculpted head stays for looks without a photo.
 Extended by ADR-0023: the anime portrait is offered first, and this head to those who prefer it.
 
 ## Context

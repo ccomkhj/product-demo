@@ -9,7 +9,6 @@ import character
 import doodle
 import own_voice
 import setup_status
-from character import HEAD_FILE, HEAD_VERSION
 from fake_vrm import ready_made_file
 
 
@@ -100,23 +99,18 @@ def test_node_support_matches_the_browser_tool(version, supported):
 
 
 @pytest.mark.parametrize(
-    ("look", "head", "on", "row"),
+    ("look", "on", "row"),
     [
-        ({}, None, True, ("✓", "on, a neutral person")),
-        ({"skin": "#112233"}, None, True, ("✓", "on, your own look: a cartoon")),
-        ({}, {"drawn": {}}, True, ("✓", "on, your own look: an anime portrait")),
-        ({}, {"mesh": {}}, True, ("✓", "on, your own look: realistic")),
-        ({}, {"drawn": {}, "version": 0}, True, ("✗", "the saved look can't be used")),
-        ({"skin": "#112233"}, None, False, ("✓", "off")),
+        ({}, True, ("✓", "on, a neutral person")),
+        ({"skin": "#112233"}, True, ("✓", "on, your own look: a cartoon")),
+        ({"head": "head.json"}, True, ("✗", "the saved look can't be used")),
+        ({"skin": "#112233"}, False, ("✓", "off")),
     ],
 )
-def test_the_table_says_who_presents_a_3d_page(tmp_path, monkeypatch, look, head, on, row):
+def test_the_table_says_who_presents_a_3d_page(tmp_path, monkeypatch, look, on, row):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     folder = tmp_path / "product-demo"
     folder.mkdir()
-    if head:
-        look = {**look, "head": HEAD_FILE}
-        (folder / HEAD_FILE).write_text(json.dumps({"version": HEAD_VERSION, **head}))
     (folder / "config.json").write_text(
         json.dumps({"character": look, "defaults": {"character": on}})
     )

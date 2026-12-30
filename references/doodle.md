@@ -31,6 +31,7 @@ the glasses it saw.
 | `no face found`, `more than one face found` | Crop the photo to the one person, with the hair and some room around it |
 | `the face is too small` | Use a larger photo; enlarging this one adds nothing |
 | `the head is turned by … degrees` | Another photo, from the front |
+| A library such as `libGL.so.1` or `libEGL.so.1` is missing (Linux) | `sudo apt-get install -y libgl1 libglib2.0-0 libegl1 libgles2` |
 
 ## 3. Look and correct
 
