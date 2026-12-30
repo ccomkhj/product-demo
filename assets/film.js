@@ -8,7 +8,7 @@
  */
 (() => {
   const BEFORE_MS = 5000; // the first view has settled long before the video starts
-  const RUN_UP_S = 5; // a browser that starts in the middle plays this much first; all motion is shorter
+  const RUN_UP_S = 8; // a browser that starts in the middle plays this much first: a gesture is held for 3.4 s, then settles
   const realTimeout = window.setTimeout.bind(window);
   const sleep = (ms) => new Promise((r) => realTimeout(r, ms));
 
