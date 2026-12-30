@@ -9,12 +9,10 @@ import pytest
 
 import character
 import own_voice
-from character import LookError, complete, markup, merged, presenter, save
+from character import LookError, complete, markup, presenter, save
 from fake_vrm import glb, ready_made_file
 
 FIXTURE = Path(__file__).parent / "fixtures" / "neutral-look.json"
-HEAD = FIXTURE.with_name("average-head.json")
-PORTRAIT = FIXTURE.with_name("drawn-head.json")
 
 
 @pytest.fixture(autouse=True)
@@ -123,103 +121,17 @@ def test_every_field_is_listed_with_what_it_takes(capsys):
     assert "nose.width\t1.0\t0.7 to 1.4" in out
 
 
-def fitted_look(folder):
-    folder.mkdir()
-    (folder / "head.json").write_text(HEAD.read_text())
-    look = folder / "look.json"
-    look.write_text('{"head": "head.json", "skin": "#112233"}')
-    return look
-
-
-def test_a_fitted_head_is_kept_with_the_settings_and_survives_its_folder(tmp_path):
-    look = fitted_look(tmp_path / "work")
-    assert character.main(["save", str(look)]) == 0
-
-    look.with_name("head.json").unlink()
-
-    assert presenter()["head"] == json.loads(HEAD.read_text())
-    assert presenter()["skin"] == "#112233"
-
-
-def test_the_shown_look_can_be_saved_again_from_anywhere(tmp_path, capsys):
-    character.main(["save", str(fitted_look(tmp_path / "work"))])
-    capsys.readouterr()
-    character.main(["show"])
-    shown = tmp_path / "shown.json"
-    shown.write_text(capsys.readouterr().out)
-
-    assert character.main(["save", str(shown)]) == 0
-    assert presenter()["head"] == json.loads(HEAD.read_text())
-
-
-def test_a_look_without_a_head_brings_the_cartoon_back(tmp_path):
-    character.main(["save", str(fitted_look(tmp_path / "work"))])
-
+def test_a_head_saved_before_they_were_dropped_says_what_to_do():
     save({"skin": "#112233"})
+    settings = own_voice.registry_path()
+    settings.write_text(settings.read_text().replace('"skin"', '"head": "head.json", "skin"'))
 
-    assert "head" not in presenter()
-
-
-@pytest.mark.parametrize(
-    ("head", "message"),
-    [
-        ("missing.json", "head .*missing.json"),
-        (5, "head must be the path"),
-        ("old.json", "make it again"),
-    ],
-)
-def test_a_head_that_cannot_be_drawn_is_refused(tmp_path, monkeypatch, head, message):
-    monkeypatch.chdir(tmp_path)
-    Path("old.json").write_text('{"version": 0}')
-
-    with pytest.raises(LookError, match=message):
-        complete({"head": head})
+    with pytest.raises(LookError, match="character.py choices"):
+        presenter()
 
 
-def test_only_a_page_with_a_realistic_head_carries_its_weight():
+def test_a_page_with_a_cartoon_carries_only_its_look():
     assert "<script>" not in markup(complete({}))
-
-    drawn = markup(complete({"head": str(PORTRAIT)}))
-    real = markup(complete({"head": str(HEAD)}))
-
-    assert "function animeHead(" in drawn
-    assert "function buildHead(" in real
-    assert 'id="head-mesh"' in real
-    assert len(drawn) < 100_000 < len(real)
-
-
-def test_fitting_again_keeps_what_was_set_by_hand():
-    before = {"skin": "#112233", "hair": {"length": 0.5}, "top": {"kind": "shirt"}}
-
-    look = merged(before, {"skin": "#445566", "hair": {"top": "parted"}})
-
-    assert look == {
-        "head": "head.json",
-        "skin": "#445566",
-        "hair": {"length": 0.5, "top": "parted"},
-        "top": {"kind": "shirt"},
-    }
-
-
-@pytest.mark.parametrize(
-    ("given", "script", "passed"),
-    [
-        (["fit", "me.jpg", "--out", "look.json"], "face_fit.py", ["me.jpg", "--out", "look.json"]),
-        (["draw", "me.jpg", "beach.jpg", "--traits", "round face"], "portrait.py", None),
-        (["draw", "me.jpg", "--funny", "0.6", "--angular", "1"], "portrait.py", None),
-        (["animate", "portrait-2.png", "--seed", "5"], "portrait.py", None),
-    ],
-)
-def test_a_photo_is_read_in_an_environment_of_its_own(monkeypatch, given, script, passed):
-    calls = []
-    monkeypatch.setattr(
-        character.subprocess, "run", lambda c: calls.append(c) or argparse.Namespace(returncode=3)
-    )
-
-    assert character.main(given) == 3
-    assert calls[0][:3] == ["uv", "run", "--script"]
-    assert Path(calls[0][3]).name == script
-    assert calls[0][4:] == (passed or given)
 
 
 def test_a_ready_made_character_is_kept_with_the_settings_and_survives_its_folder(tmp_path):
@@ -235,7 +147,7 @@ def test_a_ready_made_character_is_kept_with_the_settings_and_survives_its_folde
 
 
 def test_trying_a_ready_made_character_loses_no_look(tmp_path, capsys):
-    character.main(["save", str(fitted_look(tmp_path / "work"))])
+    save({"skin": "#112233"})
     character.main(["pick", str(ready_made_file(tmp_path))])
     capsys.readouterr()
 
@@ -244,7 +156,7 @@ def test_trying_a_ready_made_character_loses_no_look(tmp_path, capsys):
     shown.write_text(capsys.readouterr().out)
     character.main(["save", str(shown)])
 
-    assert presenter()["head"] == json.loads(HEAD.read_text())
+    assert presenter()["skin"] == "#112233"
     assert "model" not in presenter()
 
 

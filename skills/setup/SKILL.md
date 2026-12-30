@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up product-demo on this computer. Checks and installs the tools it needs, shows the current settings, and interviews the user about voice, presenter (photo, 3D character and 2D doodle), subtitles and video format. Use when the user wants to set up or configure product-demo, see its settings, change a saved one (voice, photo, 3D character, doodle, subtitles, size), turn photos into a 3D character or a doodle, or when a product-demo command is missing.
+description: Set up product-demo on this computer. Checks and installs the tools it needs, shows the current settings, and interviews the user about voice, presenter (photo, 3D character and 2D doodle), subtitles and video format. Use when the user wants to set up or configure product-demo, see its settings, change a saved one (voice, photo, 3D character, doodle, subtitles, size), pick a 3D character, turn a photo into a doodle, or when a product-demo command is missing.
 argument-hint: "[what to change]"
 ---
 
@@ -49,8 +49,8 @@ installs the rest themselves, go on without them, except for `uv`: stop until it
 ## 2. Show the status
 
 Command output is folded away in the terminal, so paste the status table into your reply.
-When the 3D character is `a cartoon`, add that it can now be one of 30 ready-made characters or an anime portrait drawn from their photo: a cartoon may
-be older than that choice. When the 2D doodle is `none yet`, add that 2D reports can be presented by a drawing of them, made from one photo.
+When the 3D character is `a cartoon`, add that it can now be one of 30 ready-made characters: a cartoon may
+be older than that choice. When its look `can't be used`, it has a head made from a photo, which is no longer drawn: offer the 30. When the 2D doodle is `none yet`, add that 2D reports can be presented by a drawing of them, made from one photo.
 When the user only asked to see the settings, stop here.
 
 ## 3. Interview
@@ -81,7 +81,7 @@ Then ask the follow-ups that apply, again in one call:
 | Languages to record (multiSelect) | own voice | English · German · Keep what I have (only with `ready: true`); any other via Other |
 | Which free voice | free voice | Warm woman, American (`af_heart`) · Man, American (`am_michael`) · Woman, British (`bf_emma`) · Man, British (`bm_george`) |
 | Which paid voice | OpenAI or ElevenLabs | OpenAI `alloy` · OpenAI `nova` · ElevenLabs (voice ID via Other) |
-| 3D character, who presents 3D reports in place of the photo | Presenter | One of 30 animated characters (I show them, you pick) · A drawing of me, made from a photo from the front (path via Other) · A neutral person · Nobody |
+| 3D character, who presents 3D reports in place of the photo | Presenter | One of 30 animated characters (I show them, you pick) · A cartoon person like me, described from photos (paths via Other) · A neutral person · Nobody |
 | 2D doodle, a drawing of you who presents 2D reports in place of the photo | Presenter | Draw me from my saved photo (only with `photo: true`) · Draw me from another photo, from the front (path via Other) · Keep my doodle, change its glasses, beard or clothes (only with `doodle: true`) · No doodle |
 | Photo corner | a photo | Wherever it covers the least · Bottom left · Bottom right · Top right |
 
@@ -115,10 +115,7 @@ Save a new photo with `own_voice.py --photo <path>`.
 For "One of 30 animated characters", follow "A ready-made character" in `${CLAUDE_PLUGIN_ROOT}/references/character.md`: show all 30,
 suggest three, let the user pick by number.
 
-For "A drawing of me", follow the same file from its step 1. The saved presenter photo counts as a front
-photo; use it unless the user names a better one. An image model on this computer draws them as an anime character and the user picks
-one of four; tell them about the 5 GB download first. Offer the realistic head when they prefer it or have less than 16 GB of memory, and
-the cartoon only when both fail or they ask for it. It saves the look itself.
+For "A cartoon person like me", follow "A cartoon" in the same file. The saved presenter photo counts; use it unless the user names better ones.
 
 For "A neutral person" when the status table says `on, your own look` or `on, a ready-made one`: tell the user this replaces that look, then save
 an empty one, `{}` in a temporary `look.json`, with `character.py save look.json` (short for the same command as in `character.md`).
@@ -127,7 +124,7 @@ an empty one, `{}` in a temporary `look.json`, with `character.py save look.json
 
 Follow `${CLAUDE_PLUGIN_ROOT}/references/doodle.md`: it measures the photo in seconds, you set the kind of clothes from what you see, and the
 user picks glasses, beard and clothes from pictures. For a change to a saved doodle, start with `doodle.py show` at its step 4. It
-saves the doodle itself. When the user makes a 3D character too, one photo from the front does for both.
+saves the doodle itself.
 
 ## 7. Save and confirm
 

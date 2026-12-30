@@ -26,8 +26,6 @@ export const foldedSkeleton = (name, look = null) => {
 const doodle = (look) => `<script type="application/json" id="doodle">${JSON.stringify(look)}</script>`
   + ["presenter.js", "doodle.js"].map((js) => `<script>${asset(js)}</script>`).join("");
 const character = (look) => typeof look === "string" ? readyMade(look) : `<script type="application/json" id="character">${JSON.stringify(look)}</script>`
-  + (look.head?.places ? `<script type="application/json" id="head-mesh">${asset("head-mesh.json")}</script>` : "")
-  + (look.head ? `<script>${asset(look.head.drawn ? "head-anime.js" : "head.js")}</script>` : "")
   + ["presenter.js", "character.js"].map((js) => `<script>${asset(js)}</script>`).join("");
 
 const readyMade = (file) => `<script type="application/json" id="character">${JSON.stringify(NEUTRAL_LOOK)}</script>`
@@ -92,10 +90,6 @@ export function boxCharacter({ ahOpens = true, neck = true, girth = 1, reach = 1
 }
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`../fixtures/${name}`, import.meta.url), "utf8"));
-/** The face model's average, so nobody's: tests/fixtures/average-head.json. */
-export const FITTED_LOOK = { ...fixture("neutral-look.json"), head: fixture("average-head.json") };
-/** A portrait of a person who doesn't exist. */
-export const DRAWN_LOOK = { ...fixture("neutral-look.json"), head: fixture("drawn-head.json") };
 /** The doodle of a person who doesn't exist, measured by scripts/doodle_fit.py. */
 export const DOODLE_LOOK = fixture("doodle-look.json");
 export const NEUTRAL_LOOK = fixture("neutral-look.json");
