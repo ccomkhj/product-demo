@@ -102,7 +102,7 @@
       else names.set(name, (names.get(name) ?? 0) + 1);
       const r = el.getBoundingClientRect();
       targets.push({ el, box: r });
-      if (presenter?.width && [r, ...labelsOf(el)].some((box) => collide(presenter, box))) add("presenter", `${describe(el)} is under the 3D character`);
+      if (presenter?.width && [r, ...labelsOf(el)].some((box) => collide(presenter, box))) add("presenter", `${describe(el)} is under the presenter`);
       if (Math.min(r.width, r.height) < MIN_TARGET_PX) {
         add("target-size", `${describe(el)} is ${Math.round(r.width)}x${Math.round(r.height)} px, under ${MIN_TARGET_PX}`);
       }

@@ -148,9 +148,10 @@ export async function launch({ width = 1280, height = 800, args = [], silenceMs 
       fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" }).then((r) => r.json()).then(resolve, reject);
     });
     await cdp.connect(webSocketDebuggerUrl);
-    // The start page would run on beside ours, and a new tab calls Google.
-    const { targetInfos } = await cdp.send("Target.getTargets");
-    for (const { type, targetId } of targetInfos) if (type === "page" && targetId !== id) await cdp.send("Target.closeTarget", { targetId });
+    // The start page would run on beside ours, and a new tab calls Google. Chrome answers a close before the page is gone.
+    const others = async () => (await cdp.send("Target.getTargets")).targetInfos.filter((t) => t.type === "page" && t.targetId !== id);
+    for (const { targetId } of await others()) await cdp.send("Target.closeTarget", { targetId });
+    for (let i = 0; i < 100 && (await others()).length; i++) await sleep(20);
     await cdp.send("Page.enable");
     await cdp.send("Runtime.enable");
     // Chrome takes "reduce motion" from the computer; a check would then miss what moves, and a film would stand still.

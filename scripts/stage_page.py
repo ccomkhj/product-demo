@@ -8,8 +8,9 @@ Reads demos/<slug>/page/src/index.html and writes demos/<slug>/page/index.html w
 script, stylesheet and image inside it. A name in the source is looked up next to it, then in
 the plugin's assets/, so a page refers to shared code instead of copying it.
 
-A page with a 3D figure also gets the 3D character that presents it (character.py), unless the
-user switched it off in setup; ``--no-character`` leaves it out of this page only.
+A page with a 3D figure also gets the 3D character that presents it (character.py), and any other
+page the user's doodle, if they made one (doodle.py), unless they switched it off in setup;
+``--no-character`` leaves either out of this page only.
 
 Stdlib only.
 """
@@ -23,9 +24,12 @@ from pathlib import Path
 
 import character
 import demo_paths
+import doodle
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 FIGURE_3D = "stage-3d.js"
+# The script each presenter comes with, and what makes it: a 3D page loads both, and gets the first.
+PRESENTERS = {FIGURE_3D: (character, "character.js"), "stage.js": (doodle, "doodle.js")}
 
 _COMMENT = re.compile(r"(<!--.*?-->)", re.DOTALL)
 _SCRIPT = re.compile(r"""<script\s+src=["']([^"']+)["']\s*>\s*</script>""")
@@ -42,17 +46,22 @@ class PageError(RuntimeError):
     """Raised when a page can't be made self-contained."""
 
 
-def inline(html, folder, look=None):
+def inline(html, folder, presented=False):
     """A page opened from disk may not read its neighbours, so it has to carry them.
 
-    With a ``look``, a 3D figure also brings its presenter, so no page can forget it."""
+    With ``presented`` a figure also brings its presenter, so no page can forget it."""
+    figure = FIGURE_3D if FIGURE_3D in _SCRIPT.findall(html) else "stage.js"
+    maker, drawing = PRESENTERS[figure]
+    look = maker.presenter() if presented else None
 
     def script(match):
         tag = f"<script>\n{script_text(_read(match[1], folder))}\n</script>"
-        if match[1] != FIGURE_3D or look is None:
+        if match[1] != figure or look is None:
             return tag
-        presenter = script_text(_read("character.js", folder))
-        return f"{character.markup(look)}\n<script>\n{presenter}\n</script>\n{tag}"
+        parts = [script_text(_read(name, folder)) for name in ("presenter.js", drawing)]
+        return "\n".join(
+            [maker.markup(look), *(f"<script>\n{part}\n</script>" for part in parts), tag]
+        )
 
     def style(match):
         return f"<style>\n{_CSS_URL.sub(picture, _read(match[1], folder))}\n</style>"
@@ -99,12 +108,12 @@ def _read(name, folder):
     return _find(name, folder).read_text(encoding="utf-8")
 
 
-def build(demo_dir, look=None):
+def build(demo_dir, presented=False):
     source = demo_paths.page_source(demo_dir)
     if not source.is_file():
         raise PageError(f"no page source {source}")
     page = demo_paths.page(demo_dir)
-    html = inline(source.read_text(encoding="utf-8"), source.parent, look)
+    html = inline(source.read_text(encoding="utf-8"), source.parent, presented)
     page.write_text(html, encoding="utf-8")
     return page
 
@@ -113,11 +122,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("demo_dir", type=Path, help="the demo folder, demos/<slug>")
     parser.add_argument(
-        "--no-character", action="store_true", help="leave the 3D character out of this page"
+        "--no-character", action="store_true", help="leave the presenter out of this page"
     )
     args = parser.parse_args(argv)
     try:
-        page = build(args.demo_dir, None if args.no_character else character.presenter())
+        page = build(args.demo_dir, not args.no_character)
     except (PageError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

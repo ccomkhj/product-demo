@@ -308,7 +308,7 @@ def film_plan(spec, durations):
     for scene in spec["scenes"]:
         if scene.get("device", spec.get("device", "desktop")) == "phone":
             raise PlanError(
-                f"scene '{scene['id']}': a page with the 3D character has no phone scenes"
+                f"scene '{scene['id']}': a page with the 3D character or the doodle has no phone scenes"
             )
         audio_s = _duration(durations, scene["id"])
         phrases = [action["at"] for action in scene.get("actions", []) if "at" in action]

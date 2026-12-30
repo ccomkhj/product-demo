@@ -85,7 +85,7 @@ comes out the same. Every operation, with examples: [post-processing](postproces
 /product-demo:report-3d how our request pipeline is layered, for new hires
 ```
 
-A report becomes one interactive page, and the video shows that page: a flat one is recorded, one with the [3D character](#3d-character) is drawn frame by frame. `report` picks a flat (2D)
+A report becomes one interactive page, and the video shows that page: it is recorded, or drawn frame by frame when the [3D character](#3d-character) or your [doodle](#2d-doodle) presents it. `report` picks a flat (2D)
 or a 3D figure from what the report claims, and asks when both would work. Use `report-2d` or `report-3d` to
 decide yourself. With the video you get a **tour**, `<slug>-tour.html`: the same page with its narration inside,
 which a viewer can stop, look around in, and click to hear about a part.
@@ -108,7 +108,7 @@ there once. Uploading a file needs a Loom Business plan or higher.
 /product-demo:setup change my voice
 ```
 
-Shows your tools and settings in one table, asks about voice, presenter (photo and 3D character), subtitles and
+Shows your tools and settings in one table, asks about voice, presenter (photo, 3D character and 2D doodle), subtitles and
 video format, and lets you hear a voice before you keep it. The answers become the defaults for
 later `/product-demo:run` runs. `/product-demo:run --configure` opens the same setup. The defaults stay in the
 per-user `~/.config/product-demo/config.json` (under `$XDG_CONFIG_HOME` when set), so they survive plugin updates.
@@ -190,7 +190,7 @@ See [`references/demo-spec.md`](../references/demo-spec.md).
 ## 3D character
 
 A 3D report is presented by a 3D person instead of the bubble. They talk with the voice, look at the viewer and
-point at each part as it is named, in the video and in the tour. 2D reports and app demos keep the bubble.
+point at each part as it is named, in the video and in the tour. App demos keep the bubble.
 
 - **Make them look like you.** `/product-demo:setup turn my photo into a 3D character`. Give one or two photos from the front. An
   image model on your computer draws you as a friendly anime character that makes a little more of what is typical of your face, four times; you pick the one that is you, and it learns to
@@ -202,6 +202,18 @@ point at each part as it is named, in the video and in the tour. 2D reports and 
 - Without photos you get a neutral person.
 
 Such a page is not recorded. Compose draws the video frame by frame, so the lips are on the voice.
+
+## 2D doodle
+
+A 2D report can be presented by a pen drawing of you. It talks with the voice, looks at the viewer, moves its hands, and points at
+each part as it is named, in the video and in the tour.
+
+- **Make it.** `/product-demo:setup draw my doodle`. One photo from the front is enough. Your face is measured on your computer in
+  a few seconds; the photo is never uploaded and never put into a page.
+- **Dress it.** Setup shows you every choice of glasses, beard and clothes, and you pick. Change them later without the photo.
+- **Switch it off** in `/product-demo:setup`. Without a doodle a 2D report keeps the photo bubble.
+
+Details: [`references/doodle.md`](../references/doodle.md).
 
 ## How it works
 
@@ -240,13 +252,17 @@ are burned in with `rsvg-convert` (`brew install librsvg`).
 | `assets/stage-2d.html`, `stage-3d.html` | The two skeletons a stage page starts from |
 | `assets/stage-3d.js`, `stage-3d.css` | The 3D figure: parts, pins and camera moves |
 | `assets/character.js` | The 3D character: builds the person from their look, moves lips, eyes and arms |
+| `assets/doodle.js` | The doodle: draws the person from their look, moves lips, eyes and hands |
+| `assets/presenter.js` | What both hear from a tour or a film, and how they find the part the voice names |
 | `scripts/portrait.py`, `assets/head-anime.js` | Draws the user as an anime portrait with a local image model, and makes the drawing talk |
 | `scripts/likeness.py` | Finds what is unusual about a face, exaggerates it in the photo and corrects the drawing |
 | `assets/head.js`, `head-mesh.json` | The same head drawn realistically, for a look with `"style": "real"` |
 | `scripts/face_fit.py`, `assets/face-model.npz` | Measures a face in a photo and fits the head to it |
 | `scripts/character.py` | The character's look: its fields, making one from a photo, a preview beside photos, saving it |
+| `scripts/doodle.py`, `doodle_fit.py` | The doodle's look: measuring a photo, the choices, a preview, saving it |
+| `references/doodle.md` | How to make and dress the doodle, step by step |
 | `references/character.md` | How to make the character look like someone, step by step |
-| `scripts/film.py`, `film.mjs`, `assets/film.js` | Draws a page with the character frame by frame, for `compose.py` |
+| `scripts/film.py`, `film.mjs`, `assets/film.js` | Draws a page with the character or the doodle frame by frame, for `compose.py` |
 | `scripts/picture.mjs` | Pictures one page, for the look's preview |
 | `assets/three.min.js` | The subset of three.js it draws with, rebuilt by `tools/bundle-three.sh` |
 | `scripts/stage_page.py` | Folds a page source, its pictures and shared code into one file |

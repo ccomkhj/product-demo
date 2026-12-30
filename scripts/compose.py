@@ -26,9 +26,9 @@ the narration reaches its action's `at` phrase, and the scene is fitted to its
 narration (see edit_plan). The scenes are joined in spec order and muxed with
 the narration as 30 fps H.264 + AAC. The output names the file of every scene
 that is cut from a re-take, and each used take's sync flash.
-A 3D page with the character (character.py) is not recorded: compose films it (film.py) from the
-page, the spec and the narration, so it needs no RAW or TIMELINE, and the character stands where the
-bubble would. --raw composes a recording of it instead.
+A page with the 3D character or the doodle (character.py, doodle.py) is not recorded: compose films
+it (film.py) from the page, the spec and the narration, so it needs no RAW or TIMELINE, and that
+presenter stands where the bubble would. --raw composes a recording of it instead.
 Every ffmpeg command is built as an argument list by a ``*_cmd`` function and
 run separately by ``run``; ``Recordings`` hands the edit plan each take's
 ``RawVideo``, which is how the plan measures a recording.
@@ -628,7 +628,7 @@ def compose(spec, timeline, durations, videos, audio_dir, out, work_dir, method=
 
 
 def compose_film(spec, page, durations, audio_dir, out, work_dir, method=None):
-    """The same video for a page the 3D character presents, which is filmed instead of recorded."""
+    """The same video for a page someone on it presents, which is filmed instead of recorded."""
     work_dir = Path(work_dir)
     plan = film_plan(spec, durations)
     audio = work_dir / "audio.wav"
@@ -776,7 +776,7 @@ def main(argv=None):
 
 
 def presented_page(demo_dir):
-    """The demo's stage page when the 3D character presents it, else None."""
+    """The demo's stage page when the 3D character or the doodle presents it, else None."""
     page = demo_paths.page(demo_dir)
     text = page.read_text(encoding="utf-8") if page.is_file() else ""
     return text if presents(text) else None
