@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.12"
 # dependencies = ["mediapipe==1.5.0", "numpy==2.5.5", "scipy==1.18.1"]
 # ///
 """Turn a photo of a person's face into the measured head assets/head.js draws.
