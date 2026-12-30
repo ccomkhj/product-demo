@@ -64,7 +64,7 @@ SAMPLES = {
 }
 MAX_UPLOAD = 16 * 1024 * 1024
 SPEC_FIELDS = ("voice", "avatar", "viewport", "device")
-SWITCHES = ("burn_subs", "character")
+SWITCHES = ("burn_subs", "character", "doodle")
 DEFAULT_FIELDS = SPEC_FIELDS + SWITCHES
 
 
@@ -132,6 +132,7 @@ def status(language=None):
         "can_clone": can_clone(),
         "photo": photo,
         "look": bool(registry.get("character") or registry.get("ready_made")),
+        "doodle": bool(registry.get("doodle")),
         "defaults": defaults,
         **problem,
     }
@@ -176,7 +177,8 @@ def save_defaults(settings):
     """Merge ``settings`` into the saved defaults after checking them as a demo spec would.
 
     ``avatar: false`` means no presenter even when own_photo exists; ``burn_subs`` is compose's
-    subtitle policy, ``character`` whether 3D pages have theirs (character.py). Pronunciations belong to a product's demo, not to every demo."""
+    subtitle policy, ``character`` whether 3D pages have theirs (character.py) and ``doodle`` whether
+    2D pages do (doodle.py). Pronunciations belong to a product's demo, not to every demo."""
     if not isinstance(settings, dict) or set(settings) - set(DEFAULT_FIELDS):
         raise ValueError(f"defaults must be a JSON object with only {', '.join(DEFAULT_FIELDS)}")
     for switch in SWITCHES:

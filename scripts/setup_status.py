@@ -7,6 +7,7 @@ import shutil
 from pathlib import Path
 from typing import NamedTuple
 
+import doodle
 from character import LookError, presenter
 from compose import ComposeError, burn_method
 from demo_spec import DEFAULT_VIEWPORT
@@ -121,6 +122,18 @@ def character_row(state):
     return Row(READY, "3D character", f"on, your own look: {style}")
 
 
+def doodle_row(state):
+    if not state["doodle"]:
+        return Row(READY, "2D doodle", "none yet")
+    if not state["defaults"].get("doodle", True):
+        return Row(READY, "2D doodle", "off")
+    try:
+        doodle.presenter()
+    except LookError:
+        return Row(MISSING, "2D doodle", "the saved doodle can't be used")
+    return Row(READY, "2D doodle", "on, drawn from your photo")
+
+
 def settings_rows(state):
     defaults = state["defaults"]
     viewport = defaults.get("viewport", DEFAULT_VIEWPORT)
@@ -131,6 +144,7 @@ def settings_rows(state):
         *recording_rows(state),
         presenter_row(state),
         character_row(state),
+        doodle_row(state),
         Row(READY, "Subtitles", subtitles),
         Row(
             READY,

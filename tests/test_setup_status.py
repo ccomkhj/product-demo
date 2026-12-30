@@ -1,10 +1,12 @@
 """The status table tells a user which tools are missing and what is saved."""
 
 import json
+from pathlib import Path
 
 import pytest
 
 import character
+import doodle
 import own_voice
 import setup_status
 from character import HEAD_FILE, HEAD_VERSION
@@ -121,6 +123,29 @@ def test_the_table_says_who_presents_a_3d_page(tmp_path, monkeypatch, look, head
 
     mark, now = row
     assert (mark, "3D character", now) in setup_status.settings_rows(own_voice.status())
+
+
+@pytest.mark.parametrize(
+    ("saved", "change", "row"),
+    [
+        (False, {}, ("✓", "none yet")),
+        (True, {}, ("✓", "on, drawn from your photo")),
+        (True, {"doodle": False}, ("✓", "off")),
+        (True, {"face": 0}, ("✗", "the saved doodle can't be used")),
+    ],
+)
+def test_the_table_says_who_presents_a_flat_page(tmp_path, monkeypatch, saved, change, row):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    if saved:
+        look = Path(__file__).parent / "fixtures" / "doodle-look.json"
+        doodle.save(json.loads(look.read_text()))
+    if "doodle" in change:
+        own_voice.save_defaults(change)
+    if "face" in change:
+        (tmp_path / "product-demo" / doodle.FACE_FILE).write_text("{}")
+
+    mark, now = row
+    assert (mark, "2D doodle", now) in setup_status.settings_rows(own_voice.status())
 
 
 def test_the_table_tells_a_ready_made_character_from_a_look(tmp_path, monkeypatch):

@@ -19,7 +19,7 @@ body {
 /* Words on the left, figure on the right. <body class="wide"> puts the words above, for a figure as wide as the window. */
 .panel { position: absolute; left: 3.2vw; top: 5vh; width: 29vw; height: 73vh; display: flex; flex-direction: column; pointer-events: none; }
 .panel > * { pointer-events: auto; }
-.figure { position: absolute; left: 36vw; right: 3.2vw; top: 5vh; height: 73vh; }
+.figure { position: absolute; left: 36vw; right: max(3.2vw, var(--person, 0px) + 1.2vw); top: 5vh; height: 73vh; }
 .wide .panel { width: 93.6vw; height: 20vh; }
 .wide .figure { left: 3.2vw; top: 27vh; height: 51vh; }
 /* <body class="indexed">: subjects at the left that stay in view, words above the figure on the rest. For a different exhibit per
@@ -71,11 +71,21 @@ td { padding: .5em .8em .5em 0; border-bottom: 1px solid var(--border); }
 [data-on], [data-in] { transition: opacity .35s, visibility .35s; }
 .dim { opacity: .22; }
 .out { opacity: 0; visibility: hidden; }
-.figure [data-part].spoken { box-shadow: 0 0 0 .3rem color-mix(in srgb, var(--accent) 45%, transparent); }
+.figure [data-part].spoken, .figure .aimed { box-shadow: 0 0 0 .3rem color-mix(in srgb, var(--accent) 45%, transparent); }
+.figure svg .spoken, .figure svg .aimed { filter: drop-shadow(0 0 .3rem var(--accent)); }
+.figure .aimed { opacity: 1; } /* what the presenter points at is lit before its step is */
+
+/* The person who presents the figure (character.js in 3D, doodle.js on a flat page) stands at the right, on the frame's lower
+   edge. The canvas is twice as wide as the box: the box is the body, which nothing may be under, and the rest is where the arm reaches. */
+body:has(.demo-character) { --person: 17vw; }
+.demo-character { position: absolute; right: 0; bottom: 0; width: var(--person); height: 57vh; pointer-events: none; z-index: 5; }
+.demo-character canvas { position: absolute; right: 0; bottom: 0; width: 200%; height: 100%; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (max-aspect-ratio: 1/1) { /* a tour is often opened on a phone: the figure above, the words below */
   html { font-size: clamp(13px, 3.6vw, 20px); }
+  body:has(.demo-character) { --person: 12vh; } /* small, in the subtitle band: beside the figure it would leave no room */
+  .demo-character { height: 22vh; }
   .panel, .wide .panel { left: 5vw; right: 5vw; width: auto; top: 44vh; height: 36vh; }
   .figure, .wide .figure { left: 5vw; right: 5vw; top: 3vh; height: 38vh; }
   .steps, .wide .steps { margin-bottom: 1rem; }

@@ -13,25 +13,28 @@ export const OVERLAY_SOURCE = readFileSync(
 export const asset = (name) => readFileSync(new URL(`../../assets/${name}`, import.meta.url), "utf8");
 
 // A shipped skeleton as scripts/stage_page.py folds it, without needing Python here; test_stage_page.py covers the script.
-// With a look, a 3D figure gets its presenter.
-export const foldedSkeleton = (name, look = null) =>
-  asset(name)
+// With a look, a figure gets its presenter: the 3D character on a 3D one, the doodle on a flat one.
+export const foldedSkeleton = (name, look = null) => {
+  const [figure, presenter] = name === "stage-3d.html" ? ["stage-3d.js", character] : ["stage.js", doodle];
+  return asset(name)
     .replace(/<!--.*?-->/gs, "")
     .replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, css) => `<style>${asset(css)}</style>`)
     .replace(/<script src="([^"]+)"><\/script>/g, (_, js) =>
-      (look && js === "stage-3d.js" ? presenter(look) : "")
-      + `<script>${asset(js)}</script>`);
+      (look && js === figure ? presenter(look) : "") + `<script>${asset(js)}</script>`);
+};
 
-const presenter = (look) => typeof look === "string" ? readyMade(look) : `<script type="application/json" id="character">${JSON.stringify(look)}</script>`
+const doodle = (look) => `<script type="application/json" id="doodle">${JSON.stringify(look)}</script>`
+  + ["presenter.js", "doodle.js"].map((js) => `<script>${asset(js)}</script>`).join("");
+const character = (look) => typeof look === "string" ? readyMade(look) : `<script type="application/json" id="character">${JSON.stringify(look)}</script>`
   + (look.head?.places ? `<script type="application/json" id="head-mesh">${asset("head-mesh.json")}</script>` : "")
   + (look.head ? `<script>${asset(look.head.drawn ? "head-anime.js" : "head.js")}</script>` : "")
-  + `<script>${asset("character.js")}</script>`;
+  + ["presenter.js", "character.js"].map((js) => `<script>${asset(js)}</script>`).join("");
 
 const readyMade = (file) => `<script type="application/json" id="character">${JSON.stringify(NEUTRAL_LOOK)}</script>`
   + `<script type="application/json" id="character-model">${file}</script>`
   + `<script>${asset("vrm.min.js")}</script><script>${asset("character-ready.js")}</script>`
   + "<script>{ const make = readyMade; readyMade = (file) => (window.presenting = make(file)); }</script>" // so a test can look at its joints
-  + `<script>${asset("character.js")}</script>`;
+  + ["presenter.js", "character.js"].map((js) => `<script>${asset(js)}</script>`).join("");
 
 /** A ready-made character made of boxes with its arms spread, as base64. Its girth and the length of its arms are 1 for a usual one. */
 export function boxCharacter({ ahOpens = true, neck = true, girth = 1, reach = 1 } = {}) {
@@ -93,6 +96,8 @@ const fixture = (name) => JSON.parse(readFileSync(new URL(`../fixtures/${name}`,
 export const FITTED_LOOK = { ...fixture("neutral-look.json"), head: fixture("average-head.json") };
 /** A portrait of a person who doesn't exist. */
 export const DRAWN_LOOK = { ...fixture("neutral-look.json"), head: fixture("drawn-head.json") };
+/** The doodle of a person who doesn't exist, measured by scripts/doodle_fit.py. */
+export const DOODLE_LOOK = fixture("doodle-look.json");
 export const NEUTRAL_LOOK = fixture("neutral-look.json");
 
 const PAGES = {

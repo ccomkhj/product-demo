@@ -98,7 +98,7 @@ def main(downloads):
             if not file.exists():
                 file.write_bytes(ready_made.download(str(number)))
             page = stage_page.inline(
-                skeleton, stage_page.ASSETS, character.complete({"model": file})
+                skeleton, stage_page.ASSETS, look=character.complete({"model": file})
             ).replace("</head>", f"{ALONE}</head>", 1)
             source, clip = work / f"{number}.html", work / f"{number}.mp4"
             source.write_text(film.direct(page, SPEC, plan, work / "hum.wav"), encoding="utf-8")

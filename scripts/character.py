@@ -268,13 +268,15 @@ def presenter():
     return complete(saved(registry))
 
 
+def carried(name, data):
+    """JSON a page's scripts can read, whatever is in it."""
+    inert = data.replace("</", "<\\/")
+    return f'<script type="application/json" id="{name}">{inert}</script>'
+
+
 def markup(look):
     """How a page carries its look; assets/character.js reads it from there."""
     from stage_page import ASSETS, script_text
-
-    def carried(name, data):
-        inert = data.replace("</", "<\\/")
-        return f'<script type="application/json" id="{name}">{inert}</script>'
 
     if "model" in look:
         seen = {name: value for name, value in look.items() if name != "model"}
@@ -292,8 +294,11 @@ def markup(look):
 
 
 def presents(page_html):
-    """A page with the character is filmed; any other is recorded."""
-    return '<script type="application/json" id="character">' in page_html
+    """A page with a presenter, this one or the doodle, is filmed; any other is recorded."""
+    return any(
+        f'<script type="application/json" id="{name}">' in page_html
+        for name in ("character", "doodle")
+    )
 
 
 def save(look):
@@ -301,11 +306,7 @@ def save(look):
     if "model" in look:
         raise LookError("a ready-made character is not a look; use `character.py pick`")
     head = complete(look).get("head")
-    if head:
-        text = json.dumps(head, separators=(",", ":")) + "\n"
-        _keep(HEAD_FILE, text.encode(), {"character": {**look, "head": HEAD_FILE}})
-    else:
-        _keep(None, None, {"character": look})
+    keep("character", {**look, "head": HEAD_FILE} if head else look, HEAD_FILE, head)
 
 
 def pick(choice):
@@ -313,20 +314,28 @@ def pick(choice):
     file = Path(choice).expanduser()
     data = file.read_bytes() if _is_vrm(file) else ready_made.download(choice)
     _check_vrm(data, choice)
-    _keep(READY_MADE_FILE, data, {"ready_made": READY_MADE_FILE})
+    _keep("character", {"ready_made": READY_MADE_FILE}, READY_MADE_FILE, data)
     return registry_path().parent / READY_MADE_FILE
 
 
-def _keep(file, content, entry):
-    """Exactly one of a look and a ready-made character presents, so the entry that comes switches the other off."""
+def keep(name, look, file, points):
+    """A presenter's look goes into the registry; what is too long to read, into a file beside it."""
+    text = json.dumps(points, separators=(",", ":")) + "\n" if points else None
+    _keep(name, {name: look}, file, text and text.encode())
+
+
+def _keep(switch, entry, file, content):
+    """Exactly one of a look and a ready-made character presents in 3D, so the one that comes switches the other off."""
     from own_voice import write_registry
 
     directory = registry_path().parent
     directory.mkdir(parents=True, exist_ok=True)
-    data = {name: value for name, value in read_registry().items() if name != "ready_made"}
-    data |= {**entry, "defaults": {**data.get("defaults", {}), "character": True}}
+    data = read_registry()
+    if switch == "character":
+        data.pop("ready_made", None)
+    data |= {**entry, "defaults": {**data.get("defaults", {}), switch: True}}
     with tempfile.TemporaryDirectory(dir=directory) as temporary:
-        if file:  # whole or not at all: a full disk must not cost the user the one they have
+        if content:  # whole or not at all: a full disk must not cost the user the one they have
             pending = Path(temporary) / file
             pending.write_bytes(content)
             pending.replace(directory / file)
@@ -347,7 +356,7 @@ def photo_argument(text):
 
 def preview(look, photos, out):
     """One picture to judge the likeness from: each photo beside the character at the same angle."""
-    from stage_page import ASSETS, data_uri, script_text
+    from stage_page import data_uri
 
     tiles = []
     for path, turn in photos or [(None, 0), (None, 35), (None, 90)]:
@@ -356,24 +365,36 @@ def preview(look, photos, out):
         tiles.append(f'<img data-turn="{turn}">')
     if photos:
         tiles.append('<img data-body="1">')
-    scripts = "".join(
+    return sheet(
+        f"""<style>
+          .demo-character {{ position: fixed; left: -3000px; top: 0; }}
+          .demo-character canvas {{ width: 800px; height: 800px; }}
+        </style>{"".join(tiles)}{markup(complete(look))}""",
+        ("three.min.js", "presenter.js", "character.js"),
+        """return Promise.resolve(__character.ready).then(() => {
+          for (const img of document.querySelectorAll("[data-turn], [data-body]"))
+            img.src = __character.portrait(+img.dataset.turn || 0, Boolean(img.dataset.body));
+        });""",
+        len(tiles),
+        out,
+    )
+
+
+def sheet(body, scripts, fill, tiles, out):
+    """A picture of square tiles; ``fill`` is the script that draws the presenter into its own."""
+    from stage_page import ASSETS, script_text
+
+    loaded = "".join(
         f"<script>\n{script_text((ASSETS / name).read_text(encoding='utf-8'))}\n</script>\n"
-        for name in ("three.min.js", "character.js")
+        for name in scripts
     )
     page = f"""<!doctype html><meta charset="utf-8"><style>
       body {{ margin: 0; background: #f3f0e9; display: flex; flex-wrap: wrap; }}
-      img {{ width: {TILE_PX}px; height: {TILE_PX}px; object-fit: cover; }}
-      .demo-character {{ position: fixed; left: -3000px; top: 0; }}
-      .demo-character canvas {{ width: 800px; height: 800px; }}
-    </style>{"".join(tiles)}{markup(complete(look))}{scripts}<script>
-      window.ready = Promise.resolve(__character.ready).then(() => {{
-        for (const img of document.querySelectorAll("[data-turn], [data-body]"))
-          img.src = __character.portrait(+img.dataset.turn || 0, Boolean(img.dataset.body));
-      }});
-    </script>"""
-    columns = min(4, len(tiles))
-    rows = -(-len(tiles) // columns)
-    with tempfile.TemporaryDirectory(prefix="character-") as work:
+      img {{ display: block; width: {TILE_PX}px; height: {TILE_PX}px; object-fit: cover; }}
+    </style>{body}{loaded}<script>window.ready = (() => {{ {fill} }})();</script>"""
+    columns = min(4, tiles)
+    rows = -(-tiles // columns)
+    with tempfile.TemporaryDirectory(prefix="presenter-") as work:
         source = Path(work) / "sheet.html"
         source.write_text(page, encoding="utf-8")
         size = f"{columns * TILE_PX}x{rows * TILE_PX}"

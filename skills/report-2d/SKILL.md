@@ -24,6 +24,21 @@ The page is HTML and CSS. Copy `${CLAUDE_PLUGIN_ROOT}/assets/stage-2d.html` to
 | Both of these | `wide` for the whole page; a layout that changes between states loses the viewer |
 | A different real thing per scene (a PR, a list of findings) | `<body class="indexed">`: the subjects stay in view at the left; one block per scene, shown with `data-in` |
 
+## The doodle
+
+When the user has made one, folding adds a drawing of them at the right who presents the page: it talks, looks at the viewer and
+points (ADR-0026). `stage_page.py` then prints `character on`; `--no-character` leaves it out of this page. Without one the page is
+recorded with the photo bubble, as an app is. Say once that setup can draw it (`/product-demo:setup draw my doodle`), and go on.
+
+Nothing on the page has to be written for it. What it needs:
+
+- Every `click` and `point` in the spec has an `at`, and a `state` or `part`. The arm goes to the element on show with that `data-part` or
+  `data-go`, which gets a ring, so give one to each thing the voice names: a box, a bar, a table row.
+- When several elements lead to the same state, `target` decides: name the one you mean as it is written on the page.
+- Point at what the voice names. Between two moves the doodle talks with its hands, so don't add moves to keep it busy.
+- The figure is narrower, 17 % of the window less, and the doodle stands on its lower right. Fold first and look before you place things,
+  and use shares of the figure, not of the window. An exhibit that needs the full width, such as a long timeline, goes without it.
+
 ## What makes a flat figure work
 
 - **Draw data, not boxes.** An inline SVG whose `viewBox` is in the data's own units (seconds, rows)

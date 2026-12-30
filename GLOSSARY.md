@@ -81,9 +81,15 @@ The 3D presenter of a 3D stage page, a person or not: talks, looks at the viewer
 Drawn by `assets/character.js`, on or off in the defaults.
 _Avoid_: avatar, 3D avatar, mascot
 
+**Doodle**:
+The pen drawing of the user who presents a 2D stage page and does there what the character does on a 3D one. Measured from a
+photo (`scripts/doodle_fit.py`), drawn by `assets/doodle.js`, on or off in the defaults.
+_Avoid_: avatar, 2D character, cartoon (that is the character without a head)
+
 **Look**:
-The JSON the character is built from: colours, shapes, hairstyle, and a head if one was made. Made from a photo of the
-user and kept in the registry; its fields are in `scripts/character.py`.
+The JSON the character or the doodle is built from. The character's has colours, shapes, hairstyle, and a head if one was made; the
+doodle's has colours, beard, glasses, clothes and the measured face. Made from a photo of the user and kept in the registry; the
+fields are in `scripts/character.py` and `scripts/doodle.py`.
 _Avoid_: model, 3D scan, profile
 
 **Portrait**:
@@ -147,7 +153,7 @@ Cutting each scene from its take, dropping frozen frames, fitting it to its narr
 burning in subtitles.
 
 **Film**:
-Drawing a page the character presents frame by frame against its narration, inside compose. Such a page has no take.
+Drawing a page the character or the doodle presents frame by frame against its narration, inside compose. Such a page has no take.
 _Avoid_: render, record
 
 **Phone frame**:

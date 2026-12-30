@@ -5,13 +5,7 @@
  * the user switched it off. A look with a head gets that one, an anime portrait (head-anime.js) or a realistic one
  * fitted to a photo (head.js); any other gets the sculpted one below.
  *
- * It knows nothing of the figure. It listens on the document to what a tour (tour-player.js) and a film (film.js) say:
- *   tour:speaking  true or false   it moves only while the voice speaks: a page at rest must be still
- *   tour:voice     0 to 1          how loud the voice is now, which opens the mouth
- *   tour:aim       a move or null  what the voice is about to name: { part } or { state }, and the spec's words for it
- *                                  in { target }. The arm goes to the [data-part] or [data-go] on show and follows it;
- *                                  that element has .aimed meanwhile
- * and it gives the page .demo-character, the box it stands in, so a figure can keep clear of it.
+ * What it listens to, and how it finds what the voice names, is in presenter.js, which comes before it.
  */
 (() => {
   const look = JSON.parse(document.getElementById("character").textContent);
@@ -570,9 +564,8 @@
   }
 
   // --- what it does
-  const HOLD_S = 2.6; // how long it keeps pointing at a part nobody mentions again
-  const still = matchMedia("(prefers-reduced-motion: reduce)");
-  let speaking = false, loud = 0, aim = null, target = null, frame = 0, last = null, clock = 0;
+  const heard = presenter(() => wake());
+  let frame = 0, last = null, clock = 0;
 
   // Everything that moves is one number or vector here, chasing where it should be; the pose is drawn from these.
   /** A place for the wrist, given for the built body, where another body's arm has it. */
@@ -589,23 +582,8 @@
     return V(x, y, 0).sub(right.from);
   }
 
-  /** The element a move is about: the one its words name, else the first on show. */
-  function find({ part, state, target: words = "" }) {
-    const all = [...document.querySelectorAll(part ? `[data-part="${CSS.escape(part)}"]` : `[data-go="${CSS.escape(state)}"]`)].filter((e) => e.getClientRects().length);
-    const named = (e) => { const name = (e.getAttribute("aria-label") ?? e.textContent).trim().toLowerCase(); return words.toLowerCase().includes(name) ? name.length : 0; };
-    const step = (e) => (e.closest(".steps") ? 1 : 0); // the row of step numbers leads everywhere, so it is the last guess
-    return all.sort((a, b) => named(b) - named(a) || step(a) - step(b))[0] ?? null;
-  }
-  function follow() {
-    if (aim && performance.now() / 1000 - aim.since > HOLD_S) aim = null;
-    const on = aim && target && target.isConnected && target.getClientRects().length ? target : aim && find(aim.move);
-    if (on === target) return;
-    target?.classList.remove("aimed");
-    on?.classList.add("aimed");
-    target = on || null;
-  }
-
   function wanted() {
+    const { speaking, loud, target } = heard;
     const w = { sway: speaking ? 1 : 0, mouth: loud, round: speaking ? 0.5 + 0.5 * wave(7.3) : 0, teeth: speaking ? 0 : 1, lift: 0, turn: -0.12, yaw: 0, pitch: 0, roll: 0, gaze: [0, 0], right: rest(right), left: rest(left) };
     if (!speaking) return w;
     w.lift = smooth(0.55, 1, loud);
@@ -650,7 +628,7 @@
 
   function blinkNow() {
     const every = 3.7, turn = Math.floor(clock / every), at = turn * every + 1.2 + 1.6 * Math.abs(Math.sin(turn * 12.9));
-    return speaking ? 1 - clamp(Math.abs(clock - at) / 0.09, 0, 1) : 0;
+    return heard.speaking ? 1 - clamp(Math.abs(clock - at) / 0.09, 0, 1) : 0;
   }
 
   function draw({ stiff = false } = {}) {
@@ -673,30 +651,15 @@
     const dt = last === null ? 0 : Math.min((time - last) / 1000, 0.1);
     last = time;
     clock = time / 1000;
-    follow();
+    heard.follow();
     const share = (rate) => 1 - Math.exp(-dt * rate);
     // A shut mouth is shut at once: a lip still closing in a pause looks like a word nobody hears.
-    const gap = chase(now, wanted(), { mouth: loud > now.mouth ? share(38) : share(26), gaze: share(16), teeth: share(5), rest: share(8.5) });
+    const gap = chase(now, wanted(), { mouth: heard.loud > now.mouth ? share(38) : share(26), gaze: share(16), teeth: share(5), rest: share(8.5) });
     draw();
-    if (speaking || aim || gap > 0.004) wake();
+    if (heard.speaking || heard.aim || gap > 0.004) wake();
     else last = null;
   }
   const wake = () => { frame ||= requestAnimationFrame(tick); };
-
-  document.addEventListener("tour:speaking", ({ detail }) => {
-    if (still.matches) return;
-    speaking = detail;
-    if (!detail) { loud = 0; aim = null; }
-    wake();
-  });
-  document.addEventListener("tour:voice", ({ detail }) => { if (speaking) loud = detail; });
-  document.addEventListener("tour:aim", ({ detail }) => {
-    target?.classList.remove("aimed");
-    target = null;
-    aim = detail && !still.matches ? { move: detail, since: performance.now() / 1000 } : null; // it may come just before the voice
-    follow();
-    if (aim) wake();
-  });
 
   const ready = Promise.resolve(made?.ready.then(() => {
     Object.assign(now, { right: rest(right), left: rest(left) });

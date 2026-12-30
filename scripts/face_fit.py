@@ -124,12 +124,17 @@ class Detector:
             )
         )
 
-    def look(self, image):
-        """Points in pixels and expression scores of the one face in an image."""
+    def found(self, image):
+        """What the detector says about the one face in an image."""
         found = self.points.detect(_picture(image))
         if len(found.face_landmarks) != 1:
             seen = "no face" if not found.face_landmarks else "more than one face"
             raise FitError(f"{seen} found; use a photo of one person, seen from the front")
+        return found
+
+    def look(self, image):
+        """Points in pixels and expression scores of the one face in an image."""
+        found = self.found(image)
         height, width = image.shape[:2]
         points = np.array([[p.x * width, p.y * height] for p in found.face_landmarks[0]])
         return points, {c.category_name: c.score for c in found.face_blendshapes[0]}

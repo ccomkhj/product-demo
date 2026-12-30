@@ -2,7 +2,9 @@ import base64
 
 import pytest
 
+import character
 import stage_page
+from fake_vrm import ready_made_file
 from stage_page import PageError, build, inline
 
 
@@ -118,3 +120,12 @@ def test_each_shipped_skeleton_folds_into_one_file(source, skeleton, has_3d):
 def test_a_missing_source_is_one_clear_line(tmp_path, capsys):
     assert stage_page.main([str(tmp_path)]) == 1
     assert "error: no page source" in capsys.readouterr().err
+
+
+def test_a_page_shows_the_look_it_is_given_and_not_the_saved_one(tmp_path):
+    look = character.complete({"model": ready_made_file(tmp_path)})
+    html = (stage_page.ASSETS / "stage-3d.html").read_text(encoding="utf-8")
+
+    page = inline(html, stage_page.ASSETS, look=look)
+
+    assert look["model"] in page

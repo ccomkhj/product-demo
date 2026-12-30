@@ -199,12 +199,12 @@ must appear in the narration in the same order as their actions.
 
 Fields that make a stage page's narration interactive (ADR-0017). `tour.py` turns them into the page;
 `tts.py`, `check_audio.py` and `preflight.py` also cover the asides. A recorded video ignores them. A film (a page the 3D character
-presents) follows `state` and `part`: it shows only `click` and `point` actions that have an `at` and one of the two, and compose refuses others.
+or the doodle presents) follows `state` and `part`: it shows only `click` and `point` actions that have an `at` and one of the two, and compose refuses others.
 
 | Field | Where | Meaning |
 |-------|-------|---------|
 | `state` | a `click` action with `at` | The hash the click leads to, such as `step=2`. Every such click needs one, and the next scene's `url` must start there. |
-| `part` | any action with `at` | The page part (`data-part`) to light up as the voice names it. The 3D character points at it. |
+| `part` | any action with `at` | The page part (`data-part`) to light up as the voice names it. The 3D character or the doodle points at it. |
 | `ask` | a scene | `{ "at", "question", "answer", "miss" }`: right before the phrase `at`, the voice stops and the viewer clicks the parts listed in `answer`. `miss` is the reply to a wrong part. Ask what the next words answer, and make the state on screen not give it away. |
 | `asides` | top level | List of `{ "id", "part", "state", "narration" }`: what a viewer hears on clicking a part, and the view it is heard in. One per part. Ids are unique among scenes and asides, because each names an audio file. |
 

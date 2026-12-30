@@ -1,4 +1,4 @@
-# 0026: The character can be one of 30 ready-made ones
+# 0027: The character can be one of 30 ready-made ones
 
 Status: accepted (2026-12-26). Extends ADR-0021, which rejected loading a model. Portraits and looks stay.
 

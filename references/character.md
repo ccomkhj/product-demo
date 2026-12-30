@@ -7,7 +7,7 @@ get from the user's photos to a character their colleagues recognise. `character
 
 | | Ready-made ([below](#a-ready-made-character)), offer this | Anime portrait | Realistic ([below](#a-realistic-head)) | Cartoon ([below](#without-a-head)) |
 |---|---|---|---|---|
-| Looks | An animated character in full 3D: an animal, a robot, a creature or a thing (ADR-0026). It resembles nobody | A cute, friendly drawing of the person, by an image model on this computer (ADR-0023). Flat when it turns | The person's proportions, real eyes and teeth, single hairs (ADR-0022) | A friendly figure, hardly like the person |
+| Looks | An animated character in full 3D: an animal, a robot, a creature or a thing (ADR-0027). It resembles nobody | A cute, friendly drawing of the person, by an image model on this computer (ADR-0023). Flat when it turns | The person's proportions, real eyes and teeth, single hairs (ADR-0022) | A friendly figure, hardly like the person |
 | Needs | Nothing | One or two photos, `uv`, 5 GB of disk. Memory: 16 GB, of which 11 GB free where there is no Apple chip | One photo, `uv`, Node, Chrome | Any photos, or none |
 | Takes | A minute | A few minutes on Apple silicon, about 15 on a computer with four slow cores, and the download the first time | About a minute | Two to five rounds of describing and comparing |
 | Adds to a page | 3 to 13 MB | 60 kB | 1.4 MB | Nothing |
