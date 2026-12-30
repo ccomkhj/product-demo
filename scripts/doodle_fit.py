@@ -7,10 +7,10 @@
 Usage:
     uv run --script scripts/doodle_fit.py PHOTO [--out DOODLE.json]
 
-doodle.py fit runs this; it is a separate script for the reason face_fit.py is, whose detectors it
-shares. The photo is read here, on this computer, and goes nowhere: what is written are points,
-lines and colours. Settings that are there already and that a photo doesn't settle, such as the
-kind of clothes, are kept.
+doodle.py fit runs this; it is a separate script so that doodle.py stays stdlib only and uv installs
+MediaPipe into its own cached environment. The photo is read here, on this computer, and goes
+nowhere: what is written are points, lines and colours. Settings that are there already and that a
+photo doesn't settle, such as the kind of clothes, are kept.
 
 Every face is brought to one frame: upright, the chin at y = 178, and the face (not the hair)
 always the same size. What is unusual about it is made a little stronger, as a caricaturist would.
@@ -27,19 +27,11 @@ import numpy as np
 from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates
 
 from doodle import FACE_FILE, FACE_VERSION
-from face_fit import (
-    FACE_SKIN,
-    HAIR,
-    MIN_FACE_PX,
-    MOST_TURNED,
-    OVAL,
-    Detector,
-    FitError,
-    fetch,
-    read_photo,
-)
+from face_detector import Detector, FitError, fetch, read_photo
 
-CLOTHES, THINGS = 4, 5  # what the segmenter calls them; glasses are things
+HAIR, FACE_SKIN, CLOTHES, THINGS = 1, 3, 4, 5  # what the segmenter calls them; glasses are things
+MIN_FACE_PX = 120
+MOST_TURNED = 20  # degrees; beyond it the far eye and mouth corner are hidden, and are drawn wrong
 SIZE = 900  # the photo is brought to this many pixels on its longer side
 FACE_SIZE, CHIN_Y = 251, 178
 STRONGER = 0.35  # how much further a feature goes from the average face than it really does
@@ -60,6 +52,10 @@ NOSTRILS = [129, 98, 97, 2, 326, 327, 358]
 BRIDGE = [193, 122, 174, 198]
 MOUTH = [61, 0, 291, 17]  # corner, top, corner, bottom
 CHIN = 152
+OVAL = [
+    127, 234, 93, 132, 58, 172, 136, 150, 149, 176, 148, 152, 377, 400, 378, 379, 365, 397, 288,
+    361, 323, 454, 356,
+]  # fmt: skip
 # Patches of skin: no beard reaches the first ones, whiskers grow on the others.
 UNDER_EYES = ([118, 101, 36, 205, 50, 117], [347, 330, 266, 425, 280, 346])
 FOREHEAD = ([109, 108, 107, 66, 105, 104], [338, 337, 336, 296, 334, 333])

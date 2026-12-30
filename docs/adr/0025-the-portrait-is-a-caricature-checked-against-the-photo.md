@@ -1,6 +1,6 @@
 # 0025: The portrait is a caricature, checked against the photo
 
-Status: accepted (2026-12-25). Replaces how ADR-0023 bends the photo; the rest of it stays.
+Status: superseded by ADR-0028 (2026-12-30), accepted 2026-12-25. Replaces how ADR-0023 bends the photo; the rest of it stays.
 
 ## Context
 
