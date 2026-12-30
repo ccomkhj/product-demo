@@ -63,11 +63,11 @@ fingertip with the ripple, and a `point` shows a fingertip hovering on its targe
 arrow cursor, or the desktop layout, in a phone scene means the switch or the
 `__demo.device('phone')` call after injection was missed.
 
-**A page the 3D character presents** is filmed, so its sheet differs. There is no cursor and no ripple. In each row:
+**A page the 3D character or the doodle presents** is filmed, so its sheet differs. There is no cursor and no ripple. In each row:
 
-- column 1: the arm is up and points towards the pin the voice names, and that pin's name is filled with its colour;
-- the character covers no name, no lit part and no subtitle;
-- column 4: the arm is down again, or already on its way to the next pin.
+- column 1: the arm is up and points towards the part the voice names, and that part is lit: a pin's name is filled with its colour, a flat part has a ring;
+- the presenter covers no name, no lit part and no subtitle;
+- column 4: the arm is down again, or already on its way to the next part.
 
 Then look at one pause between two scenes: the mouth is shut while nothing is said.
 

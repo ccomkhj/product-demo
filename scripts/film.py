@@ -1,4 +1,4 @@
-"""Film a 3D page whose character presents it, frame by frame, against the finished narration (stdlib).
+"""Film a page someone on it presents, frame by frame, against the finished narration (stdlib).
 
 A recording runs in real time, so a mouth could never be kept on the voice. Here the page's clock
 is ours (assets/film.js): each frame of the video is drawn for its own moment, however long that

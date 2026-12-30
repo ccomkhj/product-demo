@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up product-demo on this computer. Checks and installs the tools it needs, shows the current settings, and interviews the user about voice, presenter (photo and 3D character), subtitles and video format. Use when the user wants to set up or configure product-demo, see its settings, change a saved one (voice, photo, 3D character, subtitles, size), turn photos into a 3D character, or when a product-demo command is missing.
+description: Set up product-demo on this computer. Checks and installs the tools it needs, shows the current settings, and interviews the user about voice, presenter (photo, 3D character and 2D doodle), subtitles and video format. Use when the user wants to set up or configure product-demo, see its settings, change a saved one (voice, photo, 3D character, doodle, subtitles, size), turn photos into a 3D character or a doodle, or when a product-demo command is missing.
 argument-hint: "[what to change]"
 ---
 
@@ -50,7 +50,7 @@ installs the rest themselves, go on without them, except for `uv`: stop until it
 
 Command output is folded away in the terminal, so paste the status table into your reply.
 When the 3D character is `a cartoon`, add that it can now be an anime portrait drawn from their photo: a cartoon may
-be older than that choice.
+be older than that choice. When the 2D doodle is `none yet`, add that 2D reports can be presented by a drawing of them, made from one photo.
 When the user only asked to see the settings, stop here.
 
 ## 3. Interview
@@ -82,6 +82,7 @@ Then ask the follow-ups that apply, again in one call:
 | Which free voice | free voice | Warm woman, American (`af_heart`) · Man, American (`am_michael`) · Woman, British (`bf_emma`) · Man, British (`bm_george`) |
 | Which paid voice | OpenAI or ElevenLabs | OpenAI `alloy` · OpenAI `nova` · ElevenLabs (voice ID via Other) |
 | 3D character, who presents 3D reports in place of the photo | Presenter | Looks like me, made from a photo from the front (path via Other) · A neutral person · Nobody |
+| 2D doodle, a drawing of you who presents 2D reports in place of the photo | Presenter | Draw me from my saved photo (only with `photo: true`) · Draw me from another photo, from the front (path via Other) · Keep my doodle, change its glasses, beard or clothes (only with `doodle: true`) · No doodle |
 | Photo corner | a photo | Wherever it covers the least · Bottom left · Bottom right · Top right |
 
 When a language already has a voice, say so in its label ("German (already recorded)"): picking it
@@ -119,7 +120,13 @@ the cartoon only when both fail or they ask for it. It saves the look itself.
 For "A neutral person" when the status table says `on, your own look`: tell the user this replaces that look, then save
 an empty one, `{}` in a temporary `look.json`, with `character.py save look.json` (short for the same command as in `character.md`).
 
-## 6. Save and confirm
+## 6. Make the 2D doodle
+
+Follow `${CLAUDE_PLUGIN_ROOT}/references/doodle.md`: it measures the photo in seconds, you set the kind of clothes from what you see, and the
+user picks glasses, beard and clothes from pictures. For a change to a saved doodle, start with `doodle.py show` at its step 4. It
+saves the doodle itself. When the user makes a 3D character too, one photo from the front does for both.
+
+## 7. Save and confirm
 
 ```bash
 own_voice.py --save-defaults '<json>'
@@ -135,12 +142,14 @@ whole, so repeat the parts of it that stay the same:
   "viewport": {"width": 1920, "height": 1080},
   "device": "desktop",
   "burn_subs": true,
-  "character": true
+  "character": true,
+  "doodle": true
 }
 ```
 
 A free voice is `{"backend": "kokoro", "voice": "am_michael"}`. No photo is `"avatar": false`.
 "Nobody" is `"character": false`, which keeps a saved look for later; a neutral person is `true` without a saved look (step 5).
+"No doodle" is `"doodle": false`, which keeps a saved one for later.
 Add `size` (0.05 to 0.5, normally 0.2) to `avatar` only when the user wants a smaller or larger photo.
 Leave out `corner` for "Wherever it covers the least". "Show my app on a phone" is
 `"device": "phone"`; every other format is `"device": "desktop"`. An own voice needs no
@@ -148,7 +157,7 @@ Leave out `corner` for "Wherever it covers the least". "Show my app on a phone" 
 
 Run the status table again and paste it. Done when it shows every answer.
 
-## 7. Continue
+## 8. Continue
 
 When you added the chrome-devtools tools or changed Node, stop here: tell the user to restart Claude
 Code, and give them the exact `/product-demo:run` line to paste afterward.

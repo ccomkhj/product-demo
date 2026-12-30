@@ -1,4 +1,4 @@
-"""A 3D page the character presents becomes a video without a recording."""
+"""A page the 3D character or the doodle presents becomes a video without a recording."""
 
 import json
 import math
@@ -15,8 +15,8 @@ import compose
 import film
 import proc
 from avatar import mouth_levels
-from character import complete
 from demo_spec import validate_spec
+from doodle import save
 from edit_plan import PlanError, film_plan
 from stage_page import ASSETS, build
 from tour import LEAD_S
@@ -127,7 +127,7 @@ def test_a_wait_has_nothing_to_show_so_a_film_takes_it():
 
 
 def test_a_phone_scene_cannot_be_filmed():
-    with pytest.raises(PlanError, match="'one': a page with the 3D character has no phone scenes"):
+    with pytest.raises(PlanError, match="'one': a page with the 3D character or the doodle has no"):
         film_plan(spec(device="phone"), SECONDS)
 
 
@@ -153,13 +153,18 @@ def test_silence_has_no_mouth_to_open():
     assert mouth_levels(array("h", [0] * 3200), 48000, 30) == "00"
 
 
-@pytest.fixture
-def demo(tmp_path):
+DOODLE = Path(__file__).parent / "fixtures" / "doodle-look.json"
+
+
+@pytest.fixture(params=["stage-3d.html"])
+def demo(tmp_path, monkeypatch, request):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    save(json.loads(DOODLE.read_text()))
     folder = tmp_path / "filmed"
     (folder / "page" / "src").mkdir(parents=True)
     (folder / "audio").mkdir()
-    shutil.copy(ASSETS / "stage-3d.html", folder / "page" / "src" / "index.html")
-    build(folder, complete({}))
+    shutil.copy(ASSETS / request.param, folder / "page" / "src" / "index.html")
+    build(folder, presented=True)
     avatar = {"image": "no-such.png", "corner": "bottom-left"}
     (folder / "demo.json").write_text(json.dumps(spec(avatar=avatar)))
     (folder / "audio" / "durations.json").write_text(json.dumps(SECONDS))
@@ -175,6 +180,7 @@ def demo(tmp_path):
 
 @needs_chrome
 @needs_ffmpeg
+@pytest.mark.parametrize("demo", ["stage-2d.html", "stage-3d.html"], indirect=True)
 def test_compose_films_the_page_without_a_recording(demo, capsys):
     assert compose.main([str(demo / "demo.json"), "--no-burn-subs"]) == 0, capsys.readouterr().err
 

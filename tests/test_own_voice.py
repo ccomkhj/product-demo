@@ -367,6 +367,7 @@ def test_status_lists_voices_and_picks_one_for_the_language(registry, capsys):
         ],
         "photo": False,
         "look": False,
+        "doodle": False,
         "defaults": data["defaults"],
     }
 
