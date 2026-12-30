@@ -179,6 +179,32 @@ def demo(tmp_path, monkeypatch, request):
 
 
 @needs_chrome
+@pytest.mark.parametrize("demo", ["stage-2d.html"], indirect=True)
+def test_a_browser_that_joins_late_draws_what_the_others_do(demo, tmp_path):
+    told = spec()
+    one = {**told["scenes"][0], "actions": told["scenes"][0]["actions"][:1]}
+    told["scenes"] = [{**one, "id": f"again-{i}"} for i in range(6)]
+    plan = film_plan(told, {s["id"]: 2.5 for s in told["scenes"]})
+    voice = tmp_path / "voice.wav"
+    with wave.open(str(voice), "wb") as wav:
+        wav.setparams((1, 2, SAMPLE_RATE, 0, "NONE", ""))
+        loud = (3000 + 9000 * abs(math.sin(i / 9000)) for i in range(15 * SAMPLE_RATE))
+        wav.writeframes(
+            array("h", (round(a * math.sin(i / 20)) for i, a in enumerate(loud))).tobytes()
+        )
+    page = tmp_path / "film.html"
+    html = (demo / "page" / "index.html").read_text()
+    page.write_text(film.direct(html, told, plan, voice))
+
+    def frames(start, end=400):
+        shot = ["node", str(SCRIPTS / "film.mjs"), str(page), "480x270", str(start), str(end)]
+        return subprocess.run(shot, capture_output=True, check=True).stdout
+
+    alone, joined = frames(200), frames(396)
+    assert alone.endswith(joined)
+
+
+@needs_chrome
 @needs_ffmpeg
 @pytest.mark.parametrize("demo", ["stage-2d.html", "stage-3d.html"], indirect=True)
 def test_compose_films_the_page_without_a_recording(demo, capsys):

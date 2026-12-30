@@ -171,6 +171,7 @@
       passes.forEach((ends, i) => {
         const [a, b] = i % 2 ? [ends[1], ends[0]] : ends, long = far(a, b);
         if (long < gap * 0.8) return; // in a corner a dab this broad would stick out
+        if (!fixed) this.waves.set(id + i, 1); // which passes a moving sleeve has first differs from browser to browser
         const [e0, e1] = [0, 7].map((k) => (ragged * noise(i * 2.3, from + k)) / long), at = (k) => [mix(a[0], b[0], k), mix(a[1], b[1], k)];
         this.ink(line(at(e0), at(1 - e1), 3 * noise(i, from + 3)).map(place), id + i, { w: (gap * w) / 0.86, color, much: 0.9, taper: [4, 9], live: 0.22, press: () => 0.74, alpha });
       });
@@ -748,7 +749,12 @@
   }
   const wake = () => { frame ||= requestAnimationFrame(tick); };
 
+  // A line keeps the number of waves it is first drawn with. So every browser first draws all of them, in one order, or two
+  // that film parts of one video would disagree about an open mouth.
+  const ONCE = [{}, { eye: 0, mouth: [40, 40, 5, 1, 1] }, ...TALK, { left: { ...REST.left, hand: HANDS.one } }];
+
   new ResizeObserver(() => { measure(); draw(); }).observe(canvas);
   measure();
+  for (const more of ONCE) paintPose(pose(more));
   draw();
 })();
