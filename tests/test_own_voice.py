@@ -164,6 +164,23 @@ def test_recorder_page_disables_voice_processing(registry):
         thread.join()
 
 
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node on PATH")
+def test_recorder_page_shows_whether_it_hears_the_user(registry):
+    server, url = own_voice.recorder_server()
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    script = Path(__file__).parent / "overlay" / "recorder-flow.mjs"
+    try:
+        result = subprocess.run(["node", script, url], capture_output=True, text=True, timeout=60)
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+    if "no Chrome" in result.stdout:
+        pytest.skip("needs Chrome")
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 def test_recorder_page_and_save_require_same_origin(registry):
     server, url = own_voice.recorder_server()
     thread = threading.Thread(target=server.serve_forever, daemon=True)
