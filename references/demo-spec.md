@@ -120,8 +120,8 @@ The model defaults to the 0.6B Base identifier above; `mlx-community/Qwen3-TTS-1
 is also accepted (about 4.5 GB, not better at English speaker similarity per its model
 card). Language defaults to English.
 Record roughly 10–20 seconds of clean speech and supply its exact transcript. The narration is
-spoken from the audio alone, which sounds less generated; `scripts/voice_test.py` uses the
-transcript to compare other ways of cloning by ear.
+spoken from the audio alone, which sounds less generated; ADR-0007 says why the
+transcript is still required.
 Reference paths are relative to `demo.json` (absolute paths also work). Keep recordings
 inside the ignored `demos/` directory. `model` also accepts a local snapshot directory
 of a 0.6B or 1.7B Base model, resolved relative to the spec. Other model IDs and preset
