@@ -36,6 +36,9 @@ fine and needs no new recording.
 
 ## 1. Interview
 
+When the request names a doodle or a 3D character, settle **Doodle or 3D character** (under **Settings**) first: it can make this
+a `/product-demo:report` instead.
+
 Infer the purpose from the request and read only the selected template:
 
 | Purpose | Template | Suggested target |
@@ -294,6 +297,19 @@ request wins, then `defaults`, then the fallback:
 
 Place a presenter without a saved `corner` in the corner the scenes' actions don't use
 (keycaps take bottom-right, the Back badge top-left).
+
+**Doodle or 3D character**: the doodle is a pen drawing of the user that talks, looks at the viewer and points at the part the voice
+names. It presents 2D stage pages, as the 3D character presents 3D ones. It can't stand in a recording of an app, because it is drawn
+into the page and an app's page isn't ours. So when a request names one, what is shown decides:
+
+- An explanation (a report, a design, how something works): follow `${CLAUDE_PLUGIN_ROOT}/skills/report/SKILL.md`, in 2D for the
+  doodle and 3D for the character. It comes back here with a draft spec.
+- An app being used: say that the photo bubble (**Presenter** above) presents apps, and go on with it.
+- Unclear: ask which of the two it is.
+
+For the doodle, look at the status first. With `doodle: false` there is none yet: offer to make it from one photo with
+`${CLAUDE_PLUGIN_ROOT}/references/doodle.md`. With `defaults.doodle: false` it is switched off: ask before switching it on for every
+2D page, with `own_voice.py --save-defaults '{"doodle": true}'`.
 
 **Voice**: a voice named in the request wins, then `voice`. A request for "my own voice" without
 a name, when `voice` isn't a clone, means the ready voice recorded in the narration's language;
