@@ -29,9 +29,10 @@ the default because its model card scores higher on English speaker similarity.
 
 Amended 2026-12-30: the worker no longer passes the transcript to the model. Cloning with it
 copies the recording's delivery and, in mlx-audio, forces a repetition penalty of 1.5. In a blind
-test of four versions by `scripts/voice_test.py`, two takes each, the user picked the one without
-the transcript as the most like them talking. One listener and one scene, so it is easy to test again: the
-transcript is still recorded and required, which also keeps going back a one-line change.
+test of four versions, two samples each, the user picked the one without the transcript as the
+most like them talking. That was one listener and one scene, so the transcript is still recorded
+and required, which keeps going back a small change. The test script did its job and was removed;
+`git show fae2a3e:scripts/voice_test.py` has it.
 
 ## Consequences
 

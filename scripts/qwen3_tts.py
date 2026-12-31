@@ -55,7 +55,7 @@ def synthesize(request, out_dir, loader=load_local_model, writer=write_audio):
         name = f"{index}.wav"
         try:
             # Without ref_text on purpose: the voice then paces itself (ADR-0007, 2026-12-30).
-            # On one line, because the model speaks each line as a separate take.
+            # On one line, because the model starts afresh on each line.
             results = model.generate(
                 text=" ".join(scene["narration"].split()),
                 ref_audio=config["reference_audio"],

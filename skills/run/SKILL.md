@@ -317,7 +317,7 @@ built-in passage; for another language, write one that takes 10–20 seconds to 
 with `--text`. It opens a local recording page and waits.
 Tell the user to click Record, read the passage, pause a moment, stop, check the transcript
 matches word-for-word, and click Save my voice. A recording that ends mid-speech is
-rejected, because Qwen would speak the missing words at the start of every scene. The user
+rejected, because it no longer matches its transcript. The user
 controls microphone permission and recording; never press Record on their behalf. The
 command registers the validated audio and transcript in `~/.config/product-demo/config.json`
 and exits after save. Use `--no-open` and share the printed URL when opening a browser is

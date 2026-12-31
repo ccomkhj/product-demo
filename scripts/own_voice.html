@@ -83,13 +83,15 @@ function listen() {
 async function review(recording) {
   const reader = new AudioContext();
   try {
-    const samples = (await reader.decodeAudioData(await recording.arrayBuffer())).getChannelData(0);
+    const decoded = await reader.decodeAudioData(await recording.arrayBuffer());
     if (blob !== recording) return;  // already recording again
-    const bars = barCount(), step = Math.ceil(samples.length / bars);
-    draw(Array.from({length: bars}, (_, i) => peak(samples.subarray(i * step, (i + 1) * step))), '#1f6feb');
-    const seconds = Math.round(samples.length / reader.sampleRate);
+    const channels = Array.from({length: decoded.numberOfChannels}, (_, i) => decoded.getChannelData(i));
+    const loudest = (from, to) => Math.max(...channels.map(samples => peak(samples.subarray(from, to))));  // a voice can be on one side only
+    const bars = barCount(), step = Math.ceil(decoded.length / bars);
+    draw(Array.from({length: bars}, (_, i) => loudest(i * step, (i + 1) * step)), '#1f6feb');
+    const seconds = Math.round(decoded.duration);
     state.textContent = `Recorded ${seconds} second${seconds === 1 ? '' : 's'}`;
-    if (peak(samples) <= HEARD) say('This recording is almost silent. Check your microphone, then record again.', true);
+    if (loudest(0, decoded.length) <= HEARD) say('This recording is almost silent. Check your microphone, then record again.', true);
   } catch { if (blob === recording) say('This recording can\'t be read. Please record again.', true); }
   finally { reader.close(); }
 }
@@ -113,7 +115,8 @@ record.onclick = async () => {
     };
     recorder.start(); showRecording(true); state.textContent = 'Recording';
     mic.textContent = `Microphone: ${stream.getAudioTracks()[0].label || 'your browser\'s default'}`;
-    listen();
+    try { listen(); }
+    catch { say('Recording, but the wave can\'t be shown. Read the passage, pause a moment, then press Stop.'); }  // the voice matters more
     timer = setTimeout(() => { if (recorder.state === 'recording') recorder.stop(); }, LIMIT * 1000);
   } catch (error) { release(); showRecording(false); state.textContent = 'Not recording'; say('Microphone unavailable: ' + error.message, true); }
 };

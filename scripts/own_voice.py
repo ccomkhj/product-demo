@@ -263,7 +263,7 @@ def register(payload, name=DEFAULT_VOICE, language=DEFAULT_LANGUAGE, replace=Fal
         rms = math.sqrt(sum(value * value for value in samples) / len(samples))
         if rms < 30:
             raise ValueError("The recording is too quiet. Check your microphone and try again")
-        # A clip cut off mid-word makes qwen3 speak the missing words at the start of every scene.
+        # A clip cut off mid-word no longer matches its transcript, which cloning with it relies on.
         tail = samples[-int(0.3 * 24000) :]
         if math.sqrt(sum(value * value for value in tail) / len(tail)) > 0.25 * rms:
             raise ValueError(

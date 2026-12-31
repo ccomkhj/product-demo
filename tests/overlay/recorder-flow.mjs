@@ -48,6 +48,27 @@ try {
   assert.ok((await page.eval(tallest)) < 0.1, "silence stays flat");
   await page.eval("stop.click()");
   await until(says("almost silent"));
+
+  await page.goto(process.argv[2]);
+  await page.eval(`navigator.mediaDevices.getUserMedia = async () => {
+    const stereo = new AudioContext(), tone = stereo.createOscillator(), sides = stereo.createChannelMerger(2);
+    const out = stereo.createMediaStreamDestination();
+    tone.connect(sides, 0, 1); sides.connect(out); tone.start();
+    return out.stream;
+  }; record.click()`);
+  await until(says("I can hear you"));
+  await sleep(1200);
+  await page.eval("stop.click()");
+  await until("/^Recorded \\d+ second/.test(state.textContent)");
+  assert.ok(await page.eval(says("Listen to the preview")), "a voice on the right channel only is not silence");
+  assert.ok((await page.eval(tallest)) > 0.2, "and it is drawn");
+
+  await page.goto(process.argv[2]);
+  await page.eval("AudioContext.prototype.createMediaStreamSource = () => { throw new Error('no wave'); }; record.click()");
+  await until(says("the wave can't be shown"));
+  await sleep(1200);
+  await page.eval("stop.click()");
+  await until("/^Recorded \\d+ second/.test(state.textContent)");
   console.log("recorder flow ok");
 } finally {
   await close();
