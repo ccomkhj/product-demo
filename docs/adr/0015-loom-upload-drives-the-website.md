@@ -1,6 +1,6 @@
 # 0015: The Loom upload drives Loom's website
 
-Status: accepted (2026-12-22).
+Status: superseded by ADR-0029 (2027-01-01), accepted 2026-12-22. The website stays as the fallback.
 
 ## Context
 

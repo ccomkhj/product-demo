@@ -108,11 +108,12 @@ def test_the_shared_report_guides_leave_the_figure_to_its_module():
             assert own not in text, f"{guide}: {own}"
 
 
-def test_loom_skill_uploads_through_the_recording_browser():
+def test_loom_skill_uploads_through_the_mcp_server_or_the_recording_browser():
     assert skill_front_matter("loom")["name"] == "loom"
     text = (ROOT / "skills/loom/SKILL.md").read_text(encoding="utf-8")
     assert "upload_file" in text
     assert "https://www.loom.com/share/" in text
+    assert "createLoomObjectUpload" in text and "publishLoomObject" in text
 
 
 def test_stage_page_rules_name_every_rule_the_stage_check_reports():

@@ -98,8 +98,9 @@ which a viewer can stop, look around in, and click to hear about a part.
 ```
 
 Uploads `<slug>-post.mp4` when there is one, else `<slug>.mp4`, to your Loom library and hands
-back the share link. It uses Loom's website in the recording browser, so you sign in to Loom
-there once. Uploading a file needs a Loom Business plan or higher.
+back the share link. With the optional [Loom connection](../README.md#more) it uploads directly.
+Without it, it uses Loom's website in the recording browser, where you sign in to Loom once.
+Uploading a file needs a Loom Business plan or higher.
 
 ### Set up
 

@@ -98,6 +98,13 @@ part to hear about it, and answer a question before the voice does.
   ```
 
 - **Share it on Loom** with `/product-demo:loom csv-export` (uploading a file needs a Loom Business plan).
+  Optional: connect Loom, and the upload needs no browser. Your Loom workspace must be linked to an Atlassian site.
+  Run this in a terminal, restart Claude Code, then sign in with `/mcp`:
+
+  ```
+  claude mcp add --scope user --transport http atlassian https://mcp.atlassian.com/v2/mcp
+  ```
+
 - **Change your settings** with `/product-demo:setup change my voice`.
 - **Go deeper:** voices, presenter, checks and internals are in the [guide](docs/guide.md).
 - **Found a bug, or want to help?** See [CONTRIBUTING](CONTRIBUTING.md).
